@@ -24,8 +24,8 @@ export default defineConfig(({ command }) => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: basePath,
-          name: 'Rafiqul Islam — RANGPUR DEPOT',
-          short_name: 'Rafiqul',
+          name: 'RANGPUR DEPOT',
+          short_name: 'RANGPUR DEPOT',
           description: 'RANGPUR DEPOT team hierarchy, ledger, Taka Joma, monthly sales, and companion mobile web app.',
           theme_color: '#070E1A',
           background_color: '#070E1A',

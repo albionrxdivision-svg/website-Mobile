@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { MapPin, Trash2 } from 'lucide-react';
 import {
   DepotNetSummary,
   HisabTransaction,
@@ -12,6 +12,8 @@ import {
   TakaJomaStatus,
 } from '../types/depot';
 import {
+  buildDepotWiseReport,
+  buildScopedMemberSummaries,
   formatDisplayDate,
   formatTaka,
   todayIso,
@@ -33,14 +35,52 @@ interface OverviewTabProps {
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
+  members,
   transactions,
+  monthlySales,
   submissions,
   netSummary,
+  selectedMonth,
+  scope,
   onUpdateDepositStatus,
   onDeleteDeposit,
   onNavigate,
 }) => {
   const today = useMemo(() => todayIso(), []);
+  const [selectedDepotKey, setSelectedDepotKey] = useState<string>('ALL');
+
+  const depotWiseRows = useMemo(() => {
+    const scopedSummaries = buildScopedMemberSummaries(
+      members,
+      monthlySales,
+      submissions,
+      selectedMonth,
+      scope
+    );
+    return buildDepotWiseReport(scopedSummaries);
+  }, [members, monthlySales, submissions, selectedMonth, scope]);
+
+  const activeDepotRow = useMemo(() => {
+    if (selectedDepotKey === 'ALL') return null;
+    return depotWiseRows.find((r) => r.key === selectedDepotKey) || null;
+  }, [depotWiseRows, selectedDepotKey]);
+
+  const topSummary = useMemo(() => {
+    if (activeDepotRow) {
+      return {
+        label: activeDepotRow.title,
+        monthlySales: activeDepotRow.totalTpPlusVat,
+        deposit: activeDepotRow.approvedJoma,
+        dues: activeDepotRow.dues,
+      };
+    }
+    return {
+      label: 'All Depots / Zones',
+      monthlySales: netSummary.totalSales,
+      deposit: netSummary.totalDeposits,
+      dues: netSummary.totalDues,
+    };
+  }, [activeDepotRow, netSummary]);
 
   const todayStats = useMemo(() => {
     const todayTx = transactions.filter((t) => t.date === today);
@@ -89,29 +129,126 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       <div className="w-full rounded-xl border border-[#1E3352] bg-[#0E1B2E] overflow-hidden divide-y divide-[#1E3352]">
         {/* KPI Cards: Monthly Sales, Deposit, Dues flush in one slim row */}
         <section aria-label="Depot summary metrics">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 border-b border-[#1E3352]">
+            <div className="flex items-center gap-2 min-w-0">
+              <MapPin className="h-4 w-4 text-[#00D4FF] shrink-0" />
+              <h2 className="text-sm sm:text-base font-semibold text-[#F8FBFF] truncate">
+                {topSummary.label}
+              </h2>
+            </div>
+            {depotWiseRows.length > 0 && (
+              <select
+                aria-label="Filter dashboard by Depot or Zone"
+                value={activeDepotRow ? activeDepotRow.key : 'ALL'}
+                onChange={(e) => setSelectedDepotKey(e.target.value)}
+                className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1 text-xs font-medium text-[#D4E2F4] focus:border-[#00D4FF] focus:outline-none min-h-[32px] cursor-pointer"
+              >
+                <option value="ALL">All Depots / Zones ({depotWiseRows.length})</option>
+                {depotWiseRows.map((row) => (
+                  <option key={row.key} value={row.key}>
+                    {row.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
           <div className="grid grid-cols-3 divide-x divide-[#1E3352] bg-[#091322]">
             <article className="px-3 py-2 sm:px-4 sm:py-2.5 min-w-0">
               <p className="truncate text-[11px] font-medium text-[#9CB3D1]">Monthly Sales</p>
               <p className="mt-0.5 truncate font-mono-num text-sm sm:text-base md:text-lg font-bold text-[#00D4FF] tracking-tight">
-                {formatTaka(netSummary.totalSales)}
+                {formatTaka(topSummary.monthlySales)}
               </p>
             </article>
 
             <article className="px-3 py-2 sm:px-4 sm:py-2.5 min-w-0">
               <p className="truncate text-[11px] font-medium text-[#9CB3D1]">Deposit</p>
               <p className="mt-0.5 truncate font-mono-num text-sm sm:text-base md:text-lg font-bold text-[#34F59B] tracking-tight">
-                {formatTaka(netSummary.totalDeposits)}
+                {formatTaka(topSummary.deposit)}
               </p>
             </article>
 
             <article className="px-3 py-2 sm:px-4 sm:py-2.5 min-w-0">
               <p className="truncate text-[11px] font-medium text-[#9CB3D1]">Dues</p>
               <p className="mt-0.5 truncate font-mono-num text-sm sm:text-base md:text-lg font-bold text-[#FB7185] tracking-tight">
-                {formatTaka(netSummary.totalDues)}
+                {formatTaka(topSummary.dues)}
               </p>
             </article>
           </div>
         </section>
+
+        {/* Depot / Zone Wise Breakdown */}
+        {depotWiseRows.length > 0 && (
+          <section aria-label="Depot and Zone wise summary">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 border-b border-[#1E3352]">
+              <h2 className="text-sm sm:text-base font-semibold text-[#F8FBFF]">
+                Depot / Zone Wise ({depotWiseRows.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('reports')}
+                className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1 text-xs font-medium text-[#00D4FF] hover:bg-[#13243C] min-h-[32px] cursor-pointer"
+              >
+                Full Report
+              </button>
+            </div>
+
+            <div className="divide-y divide-[#1E3352] bg-[#091322]">
+              {depotWiseRows.map((row) => {
+                const isSelected = activeDepotRow?.key === row.key;
+                return (
+                  <div
+                    key={row.key}
+                    className={`transition-colors ${
+                      isSelected ? 'bg-[#10223A]' : 'hover:bg-[#0D1A2D]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedDepotKey((prev) => (prev === row.key ? 'ALL' : row.key))
+                      }
+                      className="w-full text-left px-3 pt-2.5 pb-1.5 sm:px-4 flex flex-wrap items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-semibold text-[#F8FBFF] truncate">
+                          {row.title}
+                        </p>
+                        <p className="text-[11px] text-[#738BA8] truncate">
+                          {row.leaderLabel}
+                        </p>
+                      </div>
+                      <span className="font-mono-num text-[11px] font-semibold text-[#00D4FF] shrink-0">
+                        {row.collectionPercent}% Collected
+                      </span>
+                    </button>
+
+                    <div className="grid grid-cols-3 divide-x divide-[#1E3352] border-t border-[#172842]">
+                      <div className="px-3 py-2 sm:px-4 min-w-0">
+                        <p className="truncate text-[11px] text-[#9CB3D1]">Monthly Sales</p>
+                        <p className="mt-0.5 truncate font-mono-num text-xs sm:text-sm font-bold text-[#00D4FF]">
+                          {formatTaka(row.totalTpPlusVat)}
+                        </p>
+                      </div>
+                      <div className="px-3 py-2 sm:px-4 min-w-0">
+                        <p className="truncate text-[11px] text-[#9CB3D1]">Deposit</p>
+                        <p className="mt-0.5 truncate font-mono-num text-xs sm:text-sm font-bold text-[#34F59B]">
+                          {formatTaka(row.approvedJoma)}
+                        </p>
+                      </div>
+                      <div className="px-3 py-2 sm:px-4 min-w-0">
+                        <p className="truncate text-[11px] text-[#9CB3D1]">Dues</p>
+                        <p className="mt-0.5 truncate font-mono-num text-xs sm:text-sm font-bold text-[#FB7185]">
+                          {formatTaka(row.dues)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Today's Summary */}
         <section aria-label="Today's summary">

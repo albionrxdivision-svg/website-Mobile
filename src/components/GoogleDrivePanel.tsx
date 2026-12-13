@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  Check,
   CheckCircle2,
-  Copy,
   Download,
   ExternalLink,
   FolderOpen,
@@ -18,7 +16,11 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { DepotAppState } from '../types/depot';
-import { DEFAULT_CLOUD_SYNC_EMAIL, FIREBASE_PROJECT_ID } from '../services/cloudSync';
+import {
+  FIREBASE_PROJECT_ID,
+  clearDriveAccessToken,
+  refreshDriveAccessTokenSilently,
+} from '../services/cloudSync';
 import {
   DRIVE_FOLDER_NAME,
   DRIVE_PRIMARY_FILE_NAME,
@@ -39,6 +41,7 @@ interface GoogleDrivePanelProps {
   cloudUser: User | null;
   driveAccessToken: string | null;
   driveBusy: boolean;
+  driveSyncing?: boolean;
   driveError: string;
   drivePrefs: DriveBackupPrefs;
   preferredCloudEmail: string;
@@ -99,6 +102,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
   cloudUser,
   driveAccessToken,
   driveBusy,
+  driveSyncing = false,
   driveError,
   drivePrefs,
   preferredCloudEmail,
@@ -114,26 +118,68 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
   const [actionBusy, setActionBusy] = useState(false);
   const [panelError, setPanelError] = useState('');
   const [panelNotice, setPanelNotice] = useState('');
-  const [copiedEmail, setCopiedEmail] = useState('');
   const [pendingConfirm, setPendingConfirm] = useState<PendingDriveConfirm | null>(null);
+  const [localRefreshedToken, setLocalRefreshedToken] = useState<string | null>(null);
 
-  const isDriveConnected = Boolean(driveAccessToken);
-  const connectedEmail = cloudUser?.email || drivePrefs.driveEmail || preferredCloudEmail;
+  const activeDriveToken = driveAccessToken || localRefreshedToken;
+  const hasActiveToken = Boolean(activeDriveToken);
+  const isDriveConnected = Boolean(drivePrefs.driveConnected || activeDriveToken);
+  const isDriveAutoSyncEnabled = drivePrefs.autoBackupEnabled !== false;
+  const connectedEmail = drivePrefs.driveEmail || cloudUser?.email || preferredCloudEmail;
   const currentDataSummary = formatDriveSummaryText(appState);
 
+  useEffect(() => {
+    if (driveAccessToken) {
+      setLocalRefreshedToken(null);
+    }
+  }, [driveAccessToken]);
+
+  const executeWithDriveToken = useCallback(
+    async <T,>(task: (token: string) => Promise<T>): Promise<T> => {
+      let token = activeDriveToken;
+      if (!token) {
+        token = await refreshDriveAccessTokenSilently(connectedEmail || undefined);
+        if (token) {
+          setLocalRefreshedToken(token);
+        }
+      }
+      if (!token) {
+        throw new DriveAuthExpiredError(
+          'Google Drive session token needs a quick 1-click refresh (account stays logged in). Click "Refresh Drive Access".'
+        );
+      }
+      try {
+        return await task(token);
+      } catch (err) {
+        if (err instanceof DriveAuthExpiredError) {
+          clearDriveAccessToken();
+          setLocalRefreshedToken(null);
+          const refreshed = await refreshDriveAccessTokenSilently(connectedEmail || undefined);
+          if (refreshed) {
+            setLocalRefreshedToken(refreshed);
+            return await task(refreshed);
+          }
+        }
+        throw err;
+      }
+    },
+    [activeDriveToken, connectedEmail]
+  );
+
   const handleLoadFiles = useCallback(async () => {
-    if (!driveAccessToken) {
+    if (!isDriveConnected) {
       setDriveFiles([]);
       return;
     }
     setLoadingFiles(true);
     setPanelError('');
     try {
-      const files = await listDepotDriveBackups(driveAccessToken);
+      const files = await executeWithDriveToken((token) => listDepotDriveBackups(token));
       setDriveFiles(files);
     } catch (err) {
       if (err instanceof DriveAuthExpiredError) {
-        onDisconnectDrive();
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
       }
       setPanelError(
         err instanceof Error ? err.message : 'Could not load backup files from Google Drive.'
@@ -141,15 +187,15 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
     } finally {
       setLoadingFiles(false);
     }
-  }, [driveAccessToken, onDisconnectDrive]);
+  }, [executeWithDriveToken, isDriveConnected]);
 
   useEffect(() => {
-    if (driveAccessToken) {
+    if (isDriveConnected && activeDriveToken) {
       void handleLoadFiles();
-    } else {
+    } else if (!isDriveConnected) {
       setDriveFiles([]);
     }
-  }, [driveAccessToken, handleLoadFiles]);
+  }, [isDriveConnected, activeDriveToken, handleLoadFiles]);
 
   const primaryExistingFile =
     driveFiles.find((f) => f.id === drivePrefs.lastFileId) ||
@@ -158,7 +204,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
     null;
 
   const performSaveToDrive = async (existingFile?: DriveBackupFileMeta | null) => {
-    if (!driveAccessToken) return;
+    if (!isDriveConnected) return;
     setActionBusy(true);
     setPanelError('');
     setPanelNotice('');
@@ -168,17 +214,20 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
         ? existingFile.name
         : driveFiles.length === 0
           ? DRIVE_PRIMARY_FILE_NAME
-          : `rafiqul-hisab-backup-${stamp}.json`;
+          : `rangpur-depot-backup-${stamp}.json`;
 
-      const saved = await saveDepotBackupToDrive(driveAccessToken, appState, {
-        existingFileId: existingFile?.id,
-        fileName,
-        userEmail: connectedEmail,
-      });
+      const saved = await executeWithDriveToken((token) =>
+        saveDepotBackupToDrive(token, appState, {
+          existingFileId: existingFile?.id,
+          fileName,
+          userEmail: connectedEmail,
+        })
+      );
 
       const nowMs = Date.now();
       const summary = formatDriveSummaryText(appState);
       onUpdateDrivePrefs({
+        driveConnected: true,
         lastBackupAtMs: nowMs,
         lastBackupSummary: summary,
         lastFileId: saved.id,
@@ -204,7 +253,8 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
       await handleLoadFiles();
     } catch (err) {
       if (err instanceof DriveAuthExpiredError) {
-        onDisconnectDrive();
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
       }
       setPanelError(err instanceof Error ? err.message : 'Failed to save backup to Google Drive.');
     } finally {
@@ -225,12 +275,14 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
   };
 
   const handleRequestRestoreFile = async (file: DriveBackupFileMeta) => {
-    if (!driveAccessToken) return;
+    if (!isDriveConnected) return;
     setActionBusy(true);
     setPanelError('');
     setPanelNotice('');
     try {
-      const payload = await downloadDepotBackupFromDrive(driveAccessToken, file.id);
+      const payload = await executeWithDriveToken((token) =>
+        downloadDepotBackupFromDrive(token, file.id)
+      );
       const summaryText = `${Array.isArray(payload.members) ? payload.members.length : 0} members · ${
         Array.isArray(payload.transactions) ? payload.transactions.length : 0
       } ledger · ${
@@ -245,7 +297,8 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
       });
     } catch (err) {
       if (err instanceof DriveAuthExpiredError) {
-        onDisconnectDrive();
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
       }
       setPanelError(
         err instanceof Error ? err.message : 'Could not read backup file from Google Drive.'
@@ -283,12 +336,14 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
       return;
     }
 
-    if (action.kind === 'delete' && driveAccessToken) {
+    if (action.kind === 'delete' && isDriveConnected) {
       setActionBusy(true);
       setPanelError('');
       setPanelNotice('');
       try {
-        await deleteDepotBackupFromDrive(driveAccessToken, action.targetFile.id);
+        await executeWithDriveToken((token) =>
+          deleteDepotBackupFromDrive(token, action.targetFile.id)
+        );
         if (drivePrefs.lastFileId === action.targetFile.id) {
           onUpdateDrivePrefs({ lastFileId: '', lastFileName: '' });
         }
@@ -296,7 +351,8 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
         await handleLoadFiles();
       } catch (err) {
         if (err instanceof DriveAuthExpiredError) {
-          onDisconnectDrive();
+          clearDriveAccessToken();
+          setLocalRefreshedToken(null);
         }
         setPanelError(
           err instanceof Error ? err.message : 'Could not delete backup file from Google Drive.'
@@ -342,7 +398,11 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 isDriveConnected ? 'bg-[#34F59B]' : 'bg-[#657D9D]'
               }`}
             />
-            {isDriveConnected ? `Connected (${connectedEmail})` : 'Not Connected'}
+            {isDriveConnected
+              ? driveSyncing
+                ? `Auto-Syncing (${connectedEmail || 'Drive'})...`
+                : `Connected (${connectedEmail || 'Google Drive'})`
+              : 'Not Connected'}
           </span>
         </div>
 
@@ -378,8 +438,8 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
           <div className="rounded-xl border border-[#243B5E] bg-[#091322] p-4 space-y-3">
             <p className="text-xs text-[#D4E2F4] leading-relaxed">
               {cloudUser
-                ? `Signed in as ${cloudUser.email || 'Google user'}, but Google Drive session permission needs to be unlocked for this browser session. Click below to connect Google Drive.`
-                : 'Sign in with your Google account to save, update, and restore your Rangpur Depot data directly in Google Drive.'}
+                ? `Signed in as ${cloudUser.email || 'Google user'}, connect Google Drive storage once to keep your data auto-backed up and synced until you disconnect.`
+                : 'Sign in with your Google account to automatically save, sync, and restore your Rangpur Depot data directly in Google Drive.'}
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -444,31 +504,11 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 Seeing &ldquo;Access blocked: has not completed the Google verification process&rdquo;?
               </p>
               <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                Add your Gmail address under <strong>Google Auth Platform → Audience → Test users</strong> for project{' '}
+                For Google Drive access while in Testing mode, add your Gmail address under{' '}
+                <strong>Google Auth Platform → Audience → Test users</strong> for project{' '}
                 <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>, then click Sign in with Google again.
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                {Array.from(new Set([preferredCloudEmail || DEFAULT_CLOUD_SYNC_EMAIL, 'netai.nemai@gmail.com'])).map(
-                  (email) => (
-                    <button
-                      key={email}
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(email).catch(() => {});
-                        setCopiedEmail(email);
-                        setTimeout(() => setCopiedEmail(''), 1800);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1 text-[11px] font-mono-num text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
-                    >
-                      {copiedEmail === email ? (
-                        <Check className="h-3 w-3" />
-                      ) : (
-                        <Copy className="h-3 w-3 text-[#00D4FF]" />
-                      )}
-                      <span>{copiedEmail === email ? `Copied ${email}` : email}</span>
-                    </button>
-                  )
-                )}
                 <a
                   href={`https://console.cloud.google.com/auth/audience?project=${FIREBASE_PROJECT_ID}`}
                   target="_blank"
@@ -482,60 +522,107 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={actionBusy}
-              onClick={handleRequestSavePrimary}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[42px] cursor-pointer"
-            >
-              {actionBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4" />
-              )}
-              <span>
-                {primaryExistingFile
-                  ? 'Update Backup in Google Drive'
-                  : 'Save Backup to Google Drive'}
-              </span>
-            </button>
+          <div className="space-y-3">
+            <label className="flex items-start justify-between gap-3 rounded-xl border border-[#1E3352] bg-[#091322] p-3.5 cursor-pointer max-w-xl">
+              <div className="space-y-0.5">
+                <span className="block text-xs font-semibold text-[#F8FBFF]">
+                  Auto-Sync Depot Data to Google Drive
+                </span>
+                <span className="block text-[11px] text-[#9CB3D1]">
+                  Automatically backs up any new changes to Google Drive and keeps your Drive account connected until you click Disconnect Drive.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={isDriveAutoSyncEnabled}
+                onChange={(e) =>
+                  onUpdateDrivePrefs({
+                    driveConnected: true,
+                    autoBackupEnabled: e.target.checked,
+                  })
+                }
+                className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+              />
+            </label>
 
-            {primaryExistingFile && (
-              <button
-                type="button"
-                disabled={actionBusy}
-                onClick={() => void performSaveToDrive(null)}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#34F59B] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Save New Snapshot</span>
-              </button>
+            {!hasActiveToken && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/35 bg-amber-400/10 px-3 py-2.5 text-xs text-amber-100">
+                <span>
+                  Google Drive login is saved ({connectedEmail || 'Connected'}). Click Refresh Drive Access if prompted by Google to resume live Drive file access.
+                </span>
+                <button
+                  type="button"
+                  disabled={driveBusy}
+                  onClick={() => {
+                    onClearDriveError();
+                    setPanelError('');
+                    void onConnectDrive(connectedEmail || '');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 cursor-pointer shrink-0"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${driveBusy ? 'animate-spin' : ''}`} />
+                  <span>{driveBusy ? 'Refreshing...' : 'Refresh Drive Access'}</span>
+                </button>
+              </div>
             )}
 
-            <button
-              type="button"
-              disabled={loadingFiles || actionBusy}
-              onClick={() => void handleLoadFiles()}
-              className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
-            >
-              <RefreshCw
-                className={`h-4 w-4 text-[#00D4FF] ${loadingFiles ? 'animate-spin' : ''}`}
-              />
-              <span>Refresh Drive Files</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={actionBusy || driveSyncing}
+                onClick={handleRequestSavePrimary}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[42px] cursor-pointer"
+              >
+                {actionBusy || driveSyncing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                <span>
+                  {primaryExistingFile
+                    ? 'Update Backup in Google Drive'
+                    : 'Save Backup to Google Drive'}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                onDisconnectDrive();
-                setPanelNotice('Disconnected Google Drive session.');
-              }}
-              className="inline-flex items-center gap-2 rounded-lg border border-[#FB7185]/40 px-3.5 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[42px] cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Disconnect Drive</span>
-            </button>
+              {primaryExistingFile && (
+                <button
+                  type="button"
+                  disabled={actionBusy || driveSyncing}
+                  onClick={() => void performSaveToDrive(null)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#34F59B] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Save New Snapshot</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={loadingFiles || actionBusy}
+                onClick={() => void handleLoadFiles()}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+              >
+                <RefreshCw
+                  className={`h-4 w-4 text-[#00D4FF] ${loadingFiles ? 'animate-spin' : ''}`}
+                />
+                <span>Refresh Drive Files</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalRefreshedToken(null);
+                  setDriveFiles([]);
+                  onDisconnectDrive();
+                  setPanelNotice('Disconnected Google Drive session.');
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#FB7185]/40 px-3.5 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[42px] cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Disconnect Drive</span>
+              </button>
+            </div>
           </div>
         )}
 

@@ -145,9 +145,9 @@ export function buildApkDownloadUrl(customBaseUrl?: string): string {
   try {
     const cleanBase = rawBase.replace(/index\.html$/i, '');
     const normalized = cleanBase.endsWith('/') ? cleanBase : `${cleanBase}/`;
-    return new URL('download/RafiqulIslam-RangpurDepot.apk', normalized).toString();
+    return new URL('download/RangpurDepot.apk', normalized).toString();
   } catch {
-    return `${rawBase.replace(/\/+$/, '')}/download/RafiqulIslam-RangpurDepot.apk`;
+    return `${rawBase.replace(/\/+$/, '')}/download/RangpurDepot.apk`;
   }
 }
 
@@ -509,8 +509,14 @@ export function calculateMemberSummary(
     code: String(member.code || '').trim(),
     name: String(member.name || '').trim(),
     designation: String(member.designation || '').trim(),
-    area: String(member.area || '').trim(),
-    depot: String(member.depot || member.zone || '').trim(),
+    area: String(member.area || matchedSales.find((s) => s.area)?.area || '').trim(),
+    depot: String(
+      member.depot ||
+        member.zone ||
+        matchedSales.find((s) => s.zone)?.zone ||
+        matchedSubs.find((s) => s.depot)?.depot ||
+        ''
+    ).trim(),
     uploadedTpSales,
     uploadedSales: uploadedTpPlusVat,
     manualSales,

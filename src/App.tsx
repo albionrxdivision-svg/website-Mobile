@@ -38,7 +38,9 @@ import {
   deleteCloudTransaction,
   extractCloudErrorMessage,
   getDriveAccessToken,
+  hasAnyCloudDepotData,
   pushAllLocalStateToCloud,
+  refreshDriveAccessTokenSilently,
   setupCapacitorGoogleAuthListener,
   signInWithGoogleCloud,
   signInWithGoogleForApkBridge,
@@ -54,7 +56,17 @@ import {
   writeCloudTakaJoma,
   writeCloudTransaction,
 } from './services/cloudSync';
-import { DriveBackupPayload, DriveBackupPrefs } from './services/googleDriveSync';
+import {
+  DRIVE_PRIMARY_FILE_NAME,
+  DriveAuthExpiredError,
+  DriveBackupPayload,
+  DriveBackupPrefs,
+  computeDepotDataFingerprint,
+  downloadDepotBackupFromDrive,
+  hasLocalDepotData,
+  listDepotDriveBackups,
+  saveDepotBackupToDrive,
+} from './services/googleDriveSync';
 import {
   hashPasswordPbkdf2,
   normalizeMemberCode,
@@ -121,18 +133,21 @@ const CLOUD_EMAIL_HINT_KEY = 'rangpur_depot_cloud_email_v1';
 const DRIVE_PREFS_KEY = 'rangpur_depot_drive_prefs_v1';
 const AUTO_SYNC_KEY = 'rangpur_depot_auto_sync_v1';
 const AUTO_APP_UPDATE_KEY = 'rangpur_depot_auto_app_update_v1';
+const DIRTY_CLOUD_SYNC_KEY = 'rangpur_depot_dirty_cloud_v1';
 
 function loadBooleanPref(key: string, fallback: boolean): boolean {
   try {
     const raw = localStorage.getItem(key);
     if (raw === null) return fallback;
-    return raw !== 'false';
+    return raw !== 'false' && raw !== '0';
   } catch {
     return fallback;
   }
 }
 
 const DEFAULT_DRIVE_PREFS: DriveBackupPrefs = {
+  driveConnected: false,
+  autoBackupEnabled: true,
   lastBackupAtMs: 0,
   lastBackupSummary: '',
   lastFileId: '',
@@ -143,8 +158,23 @@ const DEFAULT_DRIVE_PREFS: DriveBackupPrefs = {
 function loadDrivePrefs(): DriveBackupPrefs {
   try {
     const raw = localStorage.getItem(DRIVE_PREFS_KEY);
-    if (!raw) return DEFAULT_DRIVE_PREFS;
-    return { ...DEFAULT_DRIVE_PREFS, ...JSON.parse(raw) };
+    if (!raw) {
+      return {
+        ...DEFAULT_DRIVE_PREFS,
+        driveConnected: Boolean(getDriveAccessToken()),
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<DriveBackupPrefs>;
+    const hasSavedConnection =
+      typeof parsed.driveConnected === 'boolean'
+        ? parsed.driveConnected
+        : Boolean(getDriveAccessToken() || parsed.lastFileId || parsed.driveEmail);
+    return {
+      ...DEFAULT_DRIVE_PREFS,
+      ...parsed,
+      driveConnected: hasSavedConnection || Boolean(getDriveAccessToken()),
+      autoBackupEnabled: parsed.autoBackupEnabled !== false,
+    };
   } catch {
     return DEFAULT_DRIVE_PREFS;
   }
@@ -153,6 +183,7 @@ function loadDrivePrefs(): DriveBackupPrefs {
 interface SavedAppSession {
   role: 'admin' | 'member';
   memberId?: string;
+  memberSnapshot?: Member;
 }
 
 function loadSavedSession(): SavedAppSession | null {
@@ -162,7 +193,11 @@ function loadSavedSession(): SavedAppSession | null {
     const parsed = JSON.parse(raw) as Partial<SavedAppSession>;
     if (parsed.role === 'admin') return { role: 'admin' };
     if (parsed.role === 'member' && parsed.memberId) {
-      return { role: 'member', memberId: String(parsed.memberId) };
+      return {
+        role: 'member',
+        memberId: String(parsed.memberId),
+        memberSnapshot: parsed.memberSnapshot,
+      };
     }
     return null;
   } catch {
@@ -245,15 +280,20 @@ export default function App() {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [cloudError, setCloudError] = useState<string>('');
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
-  // In-memory only OAuth token state (never persisted to localStorage or sessionStorage)
+  // Persisted Google Drive OAuth token state across reloads until explicit disconnect
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() => getDriveAccessToken());
   const [driveBusy, setDriveBusy] = useState<boolean>(false);
+  const [driveSyncing, setDriveSyncing] = useState<boolean>(false);
   const [driveError, setDriveError] = useState<string>('');
   const [drivePrefs, setDrivePrefs] = useState<DriveBackupPrefs>(loadDrivePrefs);
   const [preferredCloudEmail, setPreferredCloudEmail] = useState<string>(() => {
     try {
-      const saved = localStorage.getItem(CLOUD_EMAIL_HINT_KEY);
-      return saved && saved.trim() ? saved.trim() : DEFAULT_CLOUD_SYNC_EMAIL;
+      const saved = (localStorage.getItem(CLOUD_EMAIL_HINT_KEY) || '').trim();
+      if (!saved || saved.toLowerCase() === 'albionrxdivision@gmail.com') {
+        localStorage.removeItem(CLOUD_EMAIL_HINT_KEY);
+        return DEFAULT_CLOUD_SYNC_EMAIL;
+      }
+      return saved;
     } catch {
       return DEFAULT_CLOUD_SYNC_EMAIL;
     }
@@ -272,7 +312,7 @@ export default function App() {
     return new URLSearchParams(window.location.search).get('apk_auth') === '1';
   }, []);
 
-  // Mobile-identical persistent login session (admin | member | login)
+  // Persistent login session (stays logged in until explicit logout)
   const initialSession = useMemo(() => loadSavedSession(), []);
   const [appViewMode, setAppViewMode] = useState<'admin' | 'member' | 'login'>(() =>
     initialSession ? initialSession.role : 'login'
@@ -280,25 +320,49 @@ export default function App() {
   const [activeMemberId, setActiveMemberId] = useState<string | null>(() =>
     initialSession?.role === 'member' ? initialSession.memberId || null : null
   );
+  const [savedMemberSnapshot, setSavedMemberSnapshot] = useState<Member | null>(() =>
+    initialSession?.role === 'member' ? initialSession.memberSnapshot || null : null
+  );
   const [canDismissSwitchLogin, setCanDismissSwitchLogin] = useState<boolean>(false);
 
   const cloudUserRef = useRef<User | null>(null);
   cloudUserRef.current = cloudUser;
   const appStateRef = useRef<DepotAppState>(appState);
   appStateRef.current = appState;
+  const autoSyncEnabledRef = useRef<boolean>(autoSyncEnabled);
+  autoSyncEnabledRef.current = autoSyncEnabled;
+  const drivePrefsRef = useRef<DriveBackupPrefs>(drivePrefs);
+  drivePrefsRef.current = drivePrefs;
   const autoLinkedUidRef = useRef<string | null>(null);
+  const lastDriveFingerprintRef = useRef<string>('');
+  const driveInitialCheckedRef = useRef<boolean>(false);
 
-  const persistState = useCallback((updater: (prev: DepotAppState) => DepotAppState) => {
-    setAppState((prev) => {
-      const next = updater(prev);
-      try {
-        localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore quota errors
+  const persistState = useCallback(
+    (updater: (prev: DepotAppState) => DepotAppState, options?: { fromCloud?: boolean }) => {
+      if (
+        !options?.fromCloud &&
+        (!cloudUserRef.current ||
+          !autoSyncEnabledRef.current ||
+          (typeof navigator !== 'undefined' && !navigator.onLine))
+      ) {
+        try {
+          localStorage.setItem(DIRTY_CLOUD_SYNC_KEY, '1');
+        } catch {
+          // Ignore storage errors
+        }
       }
-      return next;
-    });
-  }, []);
+      setAppState((prev) => {
+        const next = updater(prev);
+        try {
+          localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore quota errors
+        }
+        return next;
+      });
+    },
+    []
+  );
 
   const handleUpdateVoicePrefs = useCallback((next: VoiceCallCenterPrefs) => {
     setVoicePrefs(next);
@@ -440,7 +504,9 @@ export default function App() {
     const unsubAuth = subscribeAuthUser((user, accessToken) => {
       if (!active) return;
       setCloudUser(user);
-      setDriveAccessToken(user ? accessToken : null);
+      if (accessToken) {
+        setDriveAccessToken(accessToken);
+      }
       if (user) {
         setCloudError('');
         setDriveError('');
@@ -451,7 +517,10 @@ export default function App() {
       (user) => {
         if (!active) return;
         setCloudUser(user);
-        setDriveAccessToken(getDriveAccessToken());
+        const token = getDriveAccessToken();
+        if (token) {
+          setDriveAccessToken(token);
+        }
         setCloudError('');
         setDriveError('');
         setCloudBusy(false);
@@ -476,6 +545,20 @@ export default function App() {
         setCloudUser(user);
         if (accessToken) {
           setDriveAccessToken(accessToken);
+          setDrivePrefs((prev) => {
+            const next: DriveBackupPrefs = {
+              ...prev,
+              driveConnected: true,
+              autoBackupEnabled: prev.autoBackupEnabled !== false,
+              driveEmail: user.email || prev.driveEmail,
+            };
+            try {
+              localStorage.setItem(DRIVE_PREFS_KEY, JSON.stringify(next));
+            } catch {
+              // Ignore storage errors
+            }
+            return next;
+          });
         }
         setCloudError('');
         setDriveError('');
@@ -502,149 +585,222 @@ export default function App() {
 
   useEffect(() => {
     if (!cloudUser || !autoSyncEnabled) return;
-    const detach = attachDepotCloudListeners(cloudUser.uid, {
-      onTransactions: (transactions) => {
-        setCloudError('');
-        setLastCloudSyncAtMs(Date.now());
-        persistState((prev) => ({ ...prev, transactions }));
-      },
-      onMembers: (members) => {
-        setCloudError('');
-        setLastCloudSyncAtMs(Date.now());
-        persistState((prev) => {
-          const existingById = new Map(prev.members.map((m) => [m.id, m]));
-          const existingByCode = new Map(
-            prev.members
-              .filter((m) => m.code && m.code.trim())
-              .map((m) => [m.code.trim().toLowerCase(), m])
-          );
-          const mergedMembers = members.map((incoming) => {
-            const localMatch =
-              existingById.get(incoming.id) ||
-              (incoming.code ? existingByCode.get(incoming.code.trim().toLowerCase()) : undefined);
-            if (!localMatch) return incoming;
-            return {
-              ...localMatch,
-              ...incoming,
-              market: incoming.market || localMatch.market || '',
-              role: incoming.role || localMatch.role || '',
-              joiningDate: incoming.joiningDate || localMatch.joiningDate || '',
-              zone: incoming.zone || incoming.depot || localMatch.zone || localMatch.depot || '',
-              active:
-                incoming.active ?? incoming.isActive ?? localMatch.active ?? localMatch.isActive ?? true,
-            };
-          });
-          return { ...prev, members: mergedMembers };
-        });
-      },
-      onTakaJoma: (memberTakaJoma) => {
-        setCloudError('');
-        setLastCloudSyncAtMs(Date.now());
-        persistState((prev) => ({ ...prev, memberTakaJoma }));
-      },
-      onMonthlySales: (monthlySales) => {
-        setCloudError('');
-        setLastCloudSyncAtMs(Date.now());
-        persistState((prev) => {
-          const prevById = new Map(prev.monthlySales.map((s) => [s.id, s]));
-          const prevByCodeMonth = new Map(
-            prev.monthlySales
-              .filter((s) => s.code && s.yearMonth)
-              .map((s) => [`${s.yearMonth}:${s.code.trim().toLowerCase()}`, s])
-          );
-          const mergedSales = monthlySales.map((incoming) => {
-            const localMatch =
-              prevById.get(incoming.id) ||
-              (incoming.code
-                ? prevByCodeMonth.get(
-                    `${incoming.yearMonth}:${incoming.code.trim().toLowerCase()}`
-                  )
-                : undefined);
-            if (!localMatch) return incoming;
-            return {
-              ...localMatch,
-              ...incoming,
-              designation: incoming.designation || localMatch.designation || '',
-              area: incoming.area || localMatch.area || '',
-              market: incoming.market || localMatch.market || '',
-              zone: incoming.zone || localMatch.zone || '',
-            };
-          });
-          return { ...prev, monthlySales: mergedSales };
-        });
-      },
-      onAppConfig: (docs) => {
-        setLastCloudSyncAtMs(Date.now());
-        const authDoc = docs.find((d) => d.id === 'admin_auth');
-        const linkDoc = docs.find((d) => d.id === 'member_app_link');
-        const payDoc = docs.find((d) => d.id === 'online_payment');
+    let cancelled = false;
+    let detach: (() => void) | null = null;
 
-        // Auto-register public live website URL into appConfig/member_app_link when empty
-        // or still pointing to a temporary dev host (never overwrite with ais-dev-)
-        const liveUrl = getLiveWebsiteBaseUrl();
-        const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
-        const isPublicWebHost =
-          typeof window !== 'undefined' &&
-          window.location.protocol === 'https:' &&
-          hostname !== 'appassets.local' &&
-          !hostname.startsWith('ais-dev-');
-        const remoteLinkUrl =
-          linkDoc && typeof linkDoc.downloadUrl === 'string' ? linkDoc.downloadUrl.trim() : '';
-        if (
-          isPublicWebHost &&
-          autoLinkedUidRef.current !== cloudUser.uid &&
-          (!remoteLinkUrl || remoteLinkUrl.includes('ais-dev-'))
-        ) {
-          autoLinkedUidRef.current = cloudUser.uid;
-          void writeCloudMemberAppLink(cloudUser.uid, liveUrl).catch(() => {
-            // Non-blocking background auto-link
-          });
+    const startSync = async () => {
+      try {
+        const cloudHasData = await hasAnyCloudDepotData(cloudUser.uid);
+        if (cancelled) return;
+        const hasDirtyLocal = loadBooleanPref(DIRTY_CLOUD_SYNC_KEY, false);
+        if ((!cloudHasData && hasLocalDepotData(appStateRef.current)) || hasDirtyLocal) {
+          await pushAllLocalStateToCloud(cloudUser.uid, appStateRef.current);
+          try {
+            localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
+          } catch {
+            // Ignore
+          }
         }
+      } catch {
+        // Proceed with attaching listeners
+      }
+      if (cancelled) return;
 
-        persistState((prev) => {
-          let nextOnlinePayment = prev.onlinePaymentConfig;
-          if (payDoc) {
-            let parsedAccounts: OnlinePaymentAccount[] = prev.onlinePaymentConfig.accounts;
-            if (typeof payDoc.accountsJson === 'string' && payDoc.accountsJson.trim()) {
+      detach = attachDepotCloudListeners(cloudUser.uid, {
+        onTransactions: (transactions) => {
+          setCloudError('');
+          setLastCloudSyncAtMs(Date.now());
+          persistState((prev) => ({ ...prev, transactions }), { fromCloud: true });
+        },
+        onMembers: (members) => {
+          setCloudError('');
+          setLastCloudSyncAtMs(Date.now());
+          persistState(
+            (prev) => {
+              const existingById = new Map(prev.members.map((m) => [m.id, m]));
+              const existingByCode = new Map(
+                prev.members
+                  .filter((m) => m.code && m.code.trim())
+                  .map((m) => [m.code.trim().toLowerCase(), m])
+              );
+              const mergedMembers = members.map((incoming) => {
+                const localMatch =
+                  existingById.get(incoming.id) ||
+                  (incoming.code ? existingByCode.get(incoming.code.trim().toLowerCase()) : undefined);
+                if (!localMatch) return incoming;
+                return {
+                  ...localMatch,
+                  ...incoming,
+                  market: incoming.market || localMatch.market || '',
+                  role: incoming.role || localMatch.role || '',
+                  joiningDate: incoming.joiningDate || localMatch.joiningDate || '',
+                  zone: incoming.zone || incoming.depot || localMatch.zone || localMatch.depot || '',
+                  active:
+                    incoming.active ??
+                    incoming.isActive ??
+                    localMatch.active ??
+                    localMatch.isActive ??
+                    true,
+                };
+              });
+              return { ...prev, members: mergedMembers };
+            },
+            { fromCloud: true }
+          );
+        },
+        onTakaJoma: (memberTakaJoma) => {
+          setCloudError('');
+          setLastCloudSyncAtMs(Date.now());
+          persistState((prev) => ({ ...prev, memberTakaJoma }), { fromCloud: true });
+        },
+        onMonthlySales: (monthlySales) => {
+          setCloudError('');
+          setLastCloudSyncAtMs(Date.now());
+          persistState(
+            (prev) => {
+              const prevById = new Map(prev.monthlySales.map((s) => [s.id, s]));
+              const prevByCodeMonth = new Map(
+                prev.monthlySales
+                  .filter((s) => s.code && s.yearMonth)
+                  .map((s) => [`${s.yearMonth}:${s.code.trim().toLowerCase()}`, s])
+              );
+              const mergedSales = monthlySales.map((incoming) => {
+                const localMatch =
+                  prevById.get(incoming.id) ||
+                  (incoming.code
+                    ? prevByCodeMonth.get(
+                        `${incoming.yearMonth}:${incoming.code.trim().toLowerCase()}`
+                      )
+                    : undefined);
+                if (!localMatch) return incoming;
+                return {
+                  ...localMatch,
+                  ...incoming,
+                  designation: incoming.designation || localMatch.designation || '',
+                  area: incoming.area || localMatch.area || '',
+                  market: incoming.market || localMatch.market || '',
+                  zone: incoming.zone || localMatch.zone || '',
+                };
+              });
+              return { ...prev, monthlySales: mergedSales };
+            },
+            { fromCloud: true }
+          );
+        },
+        onAppConfig: (docs) => {
+          setLastCloudSyncAtMs(Date.now());
+          const authDoc = docs.find((d) => d.id === 'admin_auth');
+          const linkDoc = docs.find((d) => d.id === 'member_app_link');
+          const payDoc = docs.find((d) => d.id === 'online_payment');
+          const driveDoc = docs.find((d) => d.id === 'drive_backup');
+
+          if (driveDoc) {
+            setDrivePrefs((prev) => {
+              const cloudTime = Number(driveDoc.lastBackupAtMs) || 0;
+              const shouldAdoptCloudMeta = cloudTime > (prev.lastBackupAtMs || 0);
+              const next: DriveBackupPrefs = {
+                ...prev,
+                driveEmail:
+                  prev.driveEmail ||
+                  (typeof driveDoc.driveEmail === 'string' ? driveDoc.driveEmail : ''),
+                lastFileId:
+                  shouldAdoptCloudMeta && typeof driveDoc.driveFileId === 'string'
+                    ? driveDoc.driveFileId
+                    : prev.lastFileId ||
+                      (typeof driveDoc.driveFileId === 'string' ? driveDoc.driveFileId : ''),
+                lastBackupAtMs: shouldAdoptCloudMeta ? cloudTime : prev.lastBackupAtMs,
+                lastBackupSummary:
+                  shouldAdoptCloudMeta && typeof driveDoc.lastBackupSummary === 'string'
+                    ? driveDoc.lastBackupSummary
+                    : prev.lastBackupSummary,
+              };
               try {
-                const rawList = JSON.parse(payDoc.accountsJson);
-                if (Array.isArray(rawList)) {
-                  parsedAccounts = rawList;
-                }
+                localStorage.setItem(DRIVE_PREFS_KEY, JSON.stringify(next));
               } catch {
-                // Keep existing accounts if JSON is malformed
+                // Ignore
               }
-            }
-            nextOnlinePayment = {
-              isOnlinePaymentEnabled:
-                typeof payDoc.onlinePaymentEnabled === 'boolean'
-                  ? payDoc.onlinePaymentEnabled
-                  : prev.onlinePaymentConfig.isOnlinePaymentEnabled,
-              accounts: parsedAccounts,
-            };
+              return next;
+            });
           }
 
-          return {
-            ...prev,
-            adminAuth:
-              authDoc && typeof authDoc.loginId === 'string' && typeof authDoc.passwordHash === 'string'
-                ? {
-                    loginId: authDoc.loginId,
-                    passwordHash: authDoc.passwordHash,
-                    defaultPassword: Boolean(authDoc.defaultPassword),
+          // Auto-register public live website URL into appConfig/member_app_link when empty
+          // or still pointing to a temporary dev host (never overwrite with ais-dev-)
+          const liveUrl = getLiveWebsiteBaseUrl();
+          const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+          const isPublicWebHost =
+            typeof window !== 'undefined' &&
+            window.location.protocol === 'https:' &&
+            hostname !== 'appassets.local' &&
+            !hostname.startsWith('ais-dev-');
+          const remoteLinkUrl =
+            linkDoc && typeof linkDoc.downloadUrl === 'string' ? linkDoc.downloadUrl.trim() : '';
+          if (
+            isPublicWebHost &&
+            autoLinkedUidRef.current !== cloudUser.uid &&
+            (!remoteLinkUrl || remoteLinkUrl.includes('ais-dev-'))
+          ) {
+            autoLinkedUidRef.current = cloudUser.uid;
+            void writeCloudMemberAppLink(cloudUser.uid, liveUrl).catch(() => {
+              // Non-blocking background auto-link
+            });
+          }
+
+          persistState(
+            (prev) => {
+              let nextOnlinePayment = prev.onlinePaymentConfig;
+              if (payDoc) {
+                let parsedAccounts: OnlinePaymentAccount[] = prev.onlinePaymentConfig.accounts;
+                if (typeof payDoc.accountsJson === 'string' && payDoc.accountsJson.trim()) {
+                  try {
+                    const rawList = JSON.parse(payDoc.accountsJson);
+                    if (Array.isArray(rawList)) {
+                      parsedAccounts = rawList;
+                    }
+                  } catch {
+                    // Keep existing accounts if JSON is malformed
                   }
-                : prev.adminAuth,
-            memberAppDownloadUrl: remoteLinkUrl || prev.memberAppDownloadUrl || liveUrl,
-            onlinePaymentConfig: nextOnlinePayment,
-          };
-        });
-      },
-      onError: (msg) => setCloudError(msg),
-    });
-    return () => detach();
+                }
+                nextOnlinePayment = {
+                  isOnlinePaymentEnabled:
+                    typeof payDoc.onlinePaymentEnabled === 'boolean'
+                      ? payDoc.onlinePaymentEnabled
+                      : prev.onlinePaymentConfig.isOnlinePaymentEnabled,
+                  accounts: parsedAccounts,
+                };
+              }
+
+              return {
+                ...prev,
+                adminAuth:
+                  authDoc &&
+                  typeof authDoc.loginId === 'string' &&
+                  typeof authDoc.passwordHash === 'string'
+                    ? {
+                        loginId: authDoc.loginId,
+                        passwordHash: authDoc.passwordHash,
+                        defaultPassword: Boolean(authDoc.defaultPassword),
+                      }
+                    : prev.adminAuth,
+                memberAppDownloadUrl: remoteLinkUrl || prev.memberAppDownloadUrl || liveUrl,
+                onlinePaymentConfig: nextOnlinePayment,
+              };
+            },
+            { fromCloud: true }
+          );
+        },
+        onError: (msg) => setCloudError(msg),
+      });
+    };
+
+    void startSync();
+
+    return () => {
+      cancelled = true;
+      if (detach) detach();
+    };
   }, [cloudUser, autoSyncEnabled, cloudRefreshNonce, persistState]);
 
-  // Cross-tab localStorage sync + foreground resume check so Admin changes reflect immediately
+  // Cross-tab localStorage sync + foreground/online resume flush (never logs out or tears down live listeners)
   useEffect(() => {
     const handleStorageSync = (e: StorageEvent) => {
       if (e.key !== STORAGE_STATE_KEY || !e.newValue) return;
@@ -668,8 +824,26 @@ export default function App() {
       if (autoAppUpdateEnabled) {
         void handleCheckAppUpdate();
       }
-      if (autoSyncEnabled && cloudUserRef.current) {
-        setCloudRefreshNonce((n) => n + 1);
+      if (autoSyncEnabled && cloudUserRef.current && loadBooleanPref(DIRTY_CLOUD_SYNC_KEY, false)) {
+        void pushAllLocalStateToCloud(cloudUserRef.current.uid, appStateRef.current)
+          .then(() => {
+            try {
+              localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
+            } catch {
+              // Ignore
+            }
+            setLastCloudSyncAtMs(Date.now());
+          })
+          .catch(() => {});
+      }
+      if (drivePrefsRef.current.driveConnected && !getDriveAccessToken()) {
+        void refreshDriveAccessTokenSilently(
+          drivePrefsRef.current.driveEmail || cloudUserRef.current?.email || undefined
+        ).then((fresh) => {
+          if (fresh) {
+            setDriveAccessToken(fresh);
+          }
+        });
       }
     };
 
@@ -680,6 +854,7 @@ export default function App() {
     };
 
     window.addEventListener('storage', handleStorageSync);
+    window.addEventListener('online', handleResumeSync);
     document.addEventListener('visibilitychange', handleVisibility);
 
     let appStateHandle: { remove: () => Promise<void> } | null = null;
@@ -695,6 +870,7 @@ export default function App() {
 
     return () => {
       window.removeEventListener('storage', handleStorageSync);
+      window.removeEventListener('online', handleResumeSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (appStateHandle) {
         void appStateHandle.remove().catch(() => {});
@@ -814,8 +990,7 @@ export default function App() {
           ? prev.memberTakaJoma.map((d) => {
               const matchesMember =
                 d.memberId === editingId ||
-                (normalizeMemberCode(d.code).toLowerCase() === oldCodeLower &&
-                  (!d.memberId || d.memberId === 'admin_manual'));
+                normalizeMemberCode(d.code).toLowerCase() === oldCodeLower;
               if (matchesMember) {
                 const patched = { ...d, code: cleanCode };
                 updatedDeposits.push(patched);
@@ -1189,10 +1364,14 @@ export default function App() {
   };
 
   const handleUpdatePreferredCloudEmail = useCallback((email: string) => {
-    const clean = email.trim() || DEFAULT_CLOUD_SYNC_EMAIL;
+    const clean = email.trim();
     setPreferredCloudEmail(clean);
     try {
-      localStorage.setItem(CLOUD_EMAIL_HINT_KEY, clean);
+      if (clean) {
+        localStorage.setItem(CLOUD_EMAIL_HINT_KEY, clean);
+      } else {
+        localStorage.removeItem(CLOUD_EMAIL_HINT_KEY);
+      }
     } catch {
       // Ignore storage errors
     }
@@ -1202,7 +1381,10 @@ export default function App() {
     setCloudError('');
     setCloudBusy(true);
     try {
-      const hint = overrideHintEmail !== undefined ? overrideHintEmail : preferredCloudEmail;
+      const hint =
+        overrideHintEmail !== undefined
+          ? overrideHintEmail
+          : preferredCloudEmail || undefined;
       const user = await signInWithGoogleCloud(appState.memberAppDownloadUrl, hint);
       if (user) {
         setCloudUser(user);
@@ -1240,16 +1422,252 @@ export default function App() {
     });
   }, []);
 
+  const ensureValidDriveToken = useCallback(async (): Promise<string | null> => {
+    const cached = getDriveAccessToken();
+    if (cached) return cached;
+    const refreshed = await refreshDriveAccessTokenSilently(
+      drivePrefsRef.current.driveEmail || cloudUserRef.current?.email || undefined
+    );
+    if (refreshed) {
+      setDriveAccessToken(refreshed);
+    }
+    return refreshed;
+  }, []);
+
+  // Keep Google Drive session warm across page reloads until explicit Disconnect
+  useEffect(() => {
+    if (!drivePrefs.driveConnected || driveAccessToken) return;
+    void ensureValidDriveToken();
+  }, [drivePrefs.driveConnected, driveAccessToken, ensureValidDriveToken]);
+
+  const handleApplyDriveRestore = useCallback(
+    async (payload: DriveBackupPayload) => {
+      const nextTransactions: HisabTransaction[] | undefined = Array.isArray(payload.transactions)
+        ? payload.transactions
+        : undefined;
+      const nextMembers: Member[] | undefined = Array.isArray(payload.members)
+        ? payload.members
+        : undefined;
+      const nextDeposits: MemberTakaJoma[] | undefined = Array.isArray(payload.memberTakaJoma)
+        ? payload.memberTakaJoma
+        : undefined;
+      const nextSales: MonthlySalesRecord[] | undefined = Array.isArray(payload.monthlySales)
+        ? payload.monthlySales
+        : undefined;
+      const nextPayConfig: OnlinePaymentConfig | undefined = payload.onlinePaymentConfig;
+
+      const restoredSnapshot: DepotAppState = {
+        ...appStateRef.current,
+        transactions: nextTransactions || appStateRef.current.transactions,
+        members: nextMembers || appStateRef.current.members,
+        memberTakaJoma: nextDeposits || appStateRef.current.memberTakaJoma,
+        monthlySales: nextSales || appStateRef.current.monthlySales,
+        onlinePaymentConfig: nextPayConfig || appStateRef.current.onlinePaymentConfig,
+        memberAppDownloadUrl:
+          payload.memberAppDownloadUrl || appStateRef.current.memberAppDownloadUrl,
+      };
+      lastDriveFingerprintRef.current = computeDepotDataFingerprint(restoredSnapshot);
+
+      persistState(() => restoredSnapshot);
+
+      const activeCloud = cloudUserRef.current;
+      if (activeCloud) {
+        if (nextMembers) {
+          for (const m of nextMembers) await writeCloudMember(activeCloud.uid, m).catch(() => {});
+        }
+        if (nextTransactions) {
+          for (const tx of nextTransactions)
+            await writeCloudTransaction(activeCloud.uid, tx).catch(() => {});
+        }
+        if (nextDeposits) {
+          for (const d of nextDeposits) await writeCloudTakaJoma(activeCloud.uid, d).catch(() => {});
+        }
+        if (nextSales) {
+          for (const s of nextSales)
+            await writeCloudMonthlySales(activeCloud.uid, s).catch(() => {});
+        }
+        if (nextPayConfig) {
+          await writeCloudOnlinePaymentConfig(activeCloud.uid, nextPayConfig).catch(() => {});
+        }
+      }
+    },
+    [persistState]
+  );
+
+  // Automatic two-way / continuous Google Drive Storage Sync when Drive login is active
+  useEffect(() => {
+    if (!drivePrefs.driveConnected || drivePrefs.autoBackupEnabled === false) return;
+
+    const currentFingerprint = computeDepotDataFingerprint(appState);
+    if (driveInitialCheckedRef.current && currentFingerprint === lastDriveFingerprintRef.current) {
+      return;
+    }
+
+    let cancelled = false;
+    const delayMs = driveInitialCheckedRef.current ? 2500 : 500;
+
+    const timer = setTimeout(async () => {
+      if (cancelled) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+      let token = await ensureValidDriveToken();
+      if (!token || cancelled) return;
+
+      const runWithRetry = async <T,>(task: (activeToken: string) => Promise<T>): Promise<T> => {
+        try {
+          return await task(token as string);
+        } catch (err) {
+          if (err instanceof DriveAuthExpiredError) {
+            clearDriveAccessToken();
+            setDriveAccessToken(null);
+            const nextToken = await refreshDriveAccessTokenSilently(
+              drivePrefsRef.current.driveEmail || cloudUserRef.current?.email || undefined
+            );
+            if (nextToken) {
+              token = nextToken;
+              setDriveAccessToken(nextToken);
+              return await task(nextToken);
+            }
+          }
+          throw err;
+        }
+      };
+
+      setDriveSyncing(true);
+      try {
+        let targetFileId = drivePrefsRef.current.lastFileId || '';
+        let targetFileName = drivePrefsRef.current.lastFileName || DRIVE_PRIMARY_FILE_NAME;
+
+        if (!driveInitialCheckedRef.current) {
+          driveInitialCheckedRef.current = true;
+          const files = await runWithRetry((t) => listDepotDriveBackups(t));
+          if (cancelled) return;
+
+          const matchedFile =
+            files.find((f) => f.id === targetFileId) ||
+            files.find((f) => f.name === DRIVE_PRIMARY_FILE_NAME) ||
+            files[0] ||
+            null;
+
+          if (matchedFile) {
+            targetFileId = matchedFile.id;
+            targetFileName = matchedFile.name;
+
+            if (!hasLocalDepotData(appStateRef.current)) {
+              const payload = await runWithRetry((t) =>
+                downloadDepotBackupFromDrive(t, matchedFile.id)
+              );
+              if (cancelled) return;
+              await handleApplyDriveRestore(payload);
+              const restoredSummary = `${
+                Array.isArray(payload.members) ? payload.members.length : 0
+              } members · ${
+                Array.isArray(payload.transactions) ? payload.transactions.length : 0
+              } ledger · ${
+                Array.isArray(payload.memberTakaJoma) ? payload.memberTakaJoma.length : 0
+              } deposits · ${
+                Array.isArray(payload.monthlySales) ? payload.monthlySales.length : 0
+              } sales`;
+              handleUpdateDrivePrefs({
+                driveConnected: true,
+                autoBackupEnabled: true,
+                lastFileId: matchedFile.id,
+                lastFileName: matchedFile.name,
+                lastBackupAtMs: Date.now(),
+                lastBackupSummary: restoredSummary,
+              });
+              setDriveError('');
+              return;
+            }
+          }
+        }
+
+        const latestState = appStateRef.current;
+        if (!hasLocalDepotData(latestState)) return;
+
+        const emailForMeta =
+          drivePrefsRef.current.driveEmail || cloudUserRef.current?.email || '';
+        const saved = await runWithRetry((t) =>
+          saveDepotBackupToDrive(t, latestState, {
+            existingFileId: targetFileId || undefined,
+            fileName: targetFileName || DRIVE_PRIMARY_FILE_NAME,
+            userEmail: emailForMeta,
+          })
+        );
+        if (cancelled) return;
+
+        const nowMs = Date.now();
+        const summary = `${latestState.members.length} members · ${latestState.transactions.length} ledger · ${latestState.memberTakaJoma.length} deposits · ${latestState.monthlySales.length} sales`;
+        lastDriveFingerprintRef.current = computeDepotDataFingerprint(latestState);
+        handleUpdateDrivePrefs({
+          driveConnected: true,
+          autoBackupEnabled: true,
+          lastFileId: saved.id,
+          lastFileName: saved.name,
+          lastBackupAtMs: nowMs,
+          lastBackupSummary: summary,
+          driveEmail: emailForMeta,
+        });
+        setDriveError('');
+
+        if (cloudUserRef.current) {
+          void writeCloudDriveBackupMeta(cloudUserRef.current.uid, {
+            driveConnected: true,
+            driveEmail: emailForMeta,
+            driveFileId: saved.id,
+            driveAutoBackupEnabled: true,
+            lastBackupAtMs: nowMs,
+            lastBackupSummary: summary,
+          }).catch(() => {});
+        }
+      } catch (err) {
+        if (err instanceof DriveAuthExpiredError) {
+          // Keep driveConnected=true (never auto-logout); just keep token cleared until silent/manual refresh
+          clearDriveAccessToken();
+          setDriveAccessToken(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setDriveSyncing(false);
+        }
+      }
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    drivePrefs.driveConnected,
+    drivePrefs.autoBackupEnabled,
+    driveAccessToken,
+    appState.transactions,
+    appState.members,
+    appState.memberTakaJoma,
+    appState.monthlySales,
+    appState.onlinePaymentConfig,
+    appState.memberAppDownloadUrl,
+    ensureValidDriveToken,
+    handleApplyDriveRestore,
+    handleUpdateDrivePrefs,
+  ]);
+
   const handleConnectDrive = async (overrideHintEmail?: string) => {
     setDriveError('');
     setDriveBusy(true);
     try {
-      const hint = overrideHintEmail !== undefined ? overrideHintEmail : preferredCloudEmail;
+      const hint =
+        overrideHintEmail !== undefined
+          ? overrideHintEmail
+          : preferredCloudEmail || undefined;
       const result = await connectGoogleDriveOAuth(appState.memberAppDownloadUrl, hint);
       if (result) {
+        driveInitialCheckedRef.current = false;
         setCloudUser(result.user);
         setDriveAccessToken(result.accessToken);
         handleUpdateDrivePrefs({
+          driveConnected: true,
+          autoBackupEnabled: drivePrefsRef.current.autoBackupEnabled !== false,
           driveEmail: result.user.email || hint || preferredCloudEmail,
         });
       }
@@ -1274,54 +1692,25 @@ export default function App() {
   };
 
   const handleDisconnectDrive = useCallback(() => {
+    driveInitialCheckedRef.current = false;
+    lastDriveFingerprintRef.current = '';
     clearDriveAccessToken();
     setDriveAccessToken(null);
     setDriveError('');
-  }, []);
-
-  const handleApplyDriveRestore = async (payload: DriveBackupPayload) => {
-    const nextTransactions: HisabTransaction[] | undefined = Array.isArray(payload.transactions)
-      ? payload.transactions
-      : undefined;
-    const nextMembers: Member[] | undefined = Array.isArray(payload.members)
-      ? payload.members
-      : undefined;
-    const nextDeposits: MemberTakaJoma[] | undefined = Array.isArray(payload.memberTakaJoma)
-      ? payload.memberTakaJoma
-      : undefined;
-    const nextSales: MonthlySalesRecord[] | undefined = Array.isArray(payload.monthlySales)
-      ? payload.monthlySales
-      : undefined;
-    const nextPayConfig: OnlinePaymentConfig | undefined = payload.onlinePaymentConfig;
-
-    persistState((prev) => ({
-      ...prev,
-      transactions: nextTransactions || prev.transactions,
-      members: nextMembers || prev.members,
-      memberTakaJoma: nextDeposits || prev.memberTakaJoma,
-      monthlySales: nextSales || prev.monthlySales,
-      onlinePaymentConfig: nextPayConfig || prev.onlinePaymentConfig,
-      memberAppDownloadUrl: payload.memberAppDownloadUrl || prev.memberAppDownloadUrl,
-    }));
-
-    if (cloudUser) {
-      if (nextMembers) {
-        for (const m of nextMembers) await writeCloudMember(cloudUser.uid, m).catch(() => {});
-      }
-      if (nextTransactions) {
-        for (const tx of nextTransactions) await writeCloudTransaction(cloudUser.uid, tx).catch(() => {});
-      }
-      if (nextDeposits) {
-        for (const d of nextDeposits) await writeCloudTakaJoma(cloudUser.uid, d).catch(() => {});
-      }
-      if (nextSales) {
-        for (const s of nextSales) await writeCloudMonthlySales(cloudUser.uid, s).catch(() => {});
-      }
-      if (nextPayConfig) {
-        await writeCloudOnlinePaymentConfig(cloudUser.uid, nextPayConfig).catch(() => {});
-      }
+    handleUpdateDrivePrefs({
+      driveConnected: false,
+    });
+    if (cloudUserRef.current) {
+      void writeCloudDriveBackupMeta(cloudUserRef.current.uid, {
+        driveConnected: false,
+        driveEmail: drivePrefsRef.current.driveEmail || '',
+        driveFileId: drivePrefsRef.current.lastFileId || '',
+        driveAutoBackupEnabled: false,
+        lastBackupAtMs: drivePrefsRef.current.lastBackupAtMs || 0,
+        lastBackupSummary: drivePrefsRef.current.lastBackupSummary || '',
+      }).catch(() => {});
     }
-  };
+  }, [handleUpdateDrivePrefs]);
 
   const handleSyncDriveMetaToCloud = async (meta: {
     driveConnected: boolean;
@@ -1333,7 +1722,7 @@ export default function App() {
     if (!cloudUser) return;
     await writeCloudDriveBackupMeta(cloudUser.uid, {
       ...meta,
-      driveAutoBackupEnabled: false,
+      driveAutoBackupEnabled: drivePrefsRef.current.autoBackupEnabled !== false,
     });
   };
 
@@ -1343,6 +1732,11 @@ export default function App() {
     setCloudBusy(true);
     try {
       const count = await pushAllLocalStateToCloud(cloudUser.uid, appState);
+      try {
+        localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
+      } catch {
+        // Ignore
+      }
       setCloudRefreshNonce((n) => n + 1);
       return count;
     } catch (err) {
@@ -1354,12 +1748,17 @@ export default function App() {
   };
 
   const handleGoogleSignOut = async () => {
+    driveInitialCheckedRef.current = false;
+    lastDriveFingerprintRef.current = '';
     await signOutGoogleCloud();
     clearDriveAccessToken();
     setDriveAccessToken(null);
     setCloudUser(null);
     setCloudError('');
     setDriveError('');
+    handleUpdateDrivePrefs({
+      driveConnected: false,
+    });
   };
 
   const handleImportBackupJson = async (file: File) => {
@@ -1419,7 +1818,7 @@ export default function App() {
       }
     } catch {
       setCloudError(
-        'Could not parse backup JSON. Please choose a valid rafiqul-hisab-full-backup.json file.'
+        'Could not parse backup JSON. Please choose a valid rangpur-depot-full-backup.json file.'
       );
     }
   };
@@ -1438,7 +1837,7 @@ export default function App() {
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'rafiqul-hisab-full-backup.json';
+    a.download = 'rangpur-depot-full-backup.json';
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -1446,6 +1845,9 @@ export default function App() {
   const handleLoadSampleData = () => {
     const sample = createSampleDepotState(selectedMonth, todayIso());
     persistState(() => sample);
+    if (cloudUser && autoSyncEnabled) {
+      void pushAllLocalStateToCloud(cloudUser.uid, sample).catch(() => {});
+    }
   };
 
   const handleResetLocalData = () => {
@@ -1583,6 +1985,7 @@ export default function App() {
     saveAppSession(null);
     setCanDismissSwitchLogin(false);
     setActiveMemberId(null);
+    setSavedMemberSnapshot(null);
     setAppViewMode('login');
   };
 
@@ -1600,31 +2003,55 @@ export default function App() {
       saveAppSession({ role: 'admin' });
       setCanDismissSwitchLogin(false);
       setActiveMemberId(null);
+      setSavedMemberSnapshot(null);
       setAppViewMode('admin');
       return null;
     }
 
     const memberRes = await verifyMemberCredentials(loginId, password, appState.members);
     if (memberRes.status === 'success') {
-      saveAppSession({ role: 'member', memberId: memberRes.member.id });
+      saveAppSession({
+        role: 'member',
+        memberId: memberRes.member.id,
+        memberSnapshot: memberRes.member,
+      });
       setCanDismissSwitchLogin(false);
       setActiveMemberId(memberRes.member.id);
+      setSavedMemberSnapshot(memberRes.member);
       setAppViewMode('member');
       return null;
     }
     if (memberRes.status === 'inactive') {
       return 'Your member account is inactive. Please contact the admin.';
     }
+    if (memberRes.status === 'not_found' && appState.members.length === 0) {
+      return 'No member accounts loaded yet. Connect Google Sync above or sign in as Admin first.';
+    }
     return 'Invalid Login ID or password.';
   };
 
-  const activeMember = useMemo(
-    () =>
-      activeMemberId
-        ? appState.members.find((m) => m.id === activeMemberId) || null
-        : null,
-    [activeMemberId, appState.members]
-  );
+  const activeMember = useMemo(() => {
+    if (!activeMemberId) return null;
+    const found = appState.members.find((m) => m.id === activeMemberId) || null;
+    if (found) {
+      const isActive = found.active ?? found.isActive ?? true;
+      return isActive ? found : null;
+    }
+    // Keep member logged in across cloud sync transitions until explicit logout or admin deactivation
+    if (savedMemberSnapshot && savedMemberSnapshot.id === activeMemberId) {
+      return savedMemberSnapshot;
+    }
+    return null;
+  }, [activeMemberId, appState.members, savedMemberSnapshot]);
+
+  useEffect(() => {
+    if (appViewMode !== 'member' || !activeMember) return;
+    saveAppSession({
+      role: 'member',
+      memberId: activeMember.id,
+      memberSnapshot: activeMember,
+    });
+  }, [appViewMode, activeMember]);
 
   const matchedQueryMember = useMemo(() => {
     const clean = memberQueryCode.trim().toLowerCase();
@@ -1639,9 +2066,9 @@ export default function App() {
       <div className="min-h-dvh bg-[#070E1A] text-[#F8FBFF] flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-6 space-y-5 shadow-2xl">
           <div className="space-y-1 text-center">
-            <h1 className="text-lg font-bold text-[#F8FBFF]">Rafiqul Islam</h1>
+            <h1 className="text-lg font-bold text-[#F8FBFF]">RANGPUR DEPOT</h1>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#00D4FF]">
-              RANGPUR DEPOT · Mobile APK Google Sync
+              Mobile APK Google Sync
             </p>
             <p className="pt-2 text-xs text-[#9CB3D1]">
               Sign in with Google below and you will be returned straight to the mobile app with live Cloud Sync connected.
@@ -1699,7 +2126,7 @@ export default function App() {
   if (appViewMode === 'login') {
     return (
       <AppLoginScreen
-        initialLoginId={memberQueryCode || ''}
+        initialLoginId={canDismissSwitchLogin ? '' : memberQueryCode || ''}
         cloudUser={cloudUser}
         cloudError={cloudError}
         cloudBusy={cloudBusy}
@@ -1743,10 +2170,10 @@ export default function App() {
         onConnectCloudSync={() => handleGoogleSignIn()}
         onSyncNow={() => setCloudRefreshNonce((n) => n + 1)}
         onCheckAppUpdate={handleCheckAppUpdate}
-        onSubmitDeposit={handleSubmitDeposit}
-        onAddPersonalTransaction={handleAddTransaction}
-        onUpdateMember={(updated) => handleSaveMember(updated, activeMember.id)}
-        onSwitchToAdminPortal={handleOpenSwitchLogin}
+        onUpdateMemberCredentials={(payload) =>
+          handleUpdateMemberCredentials(activeMember.id, payload)
+        }
+        onOpenAdminLogin={handleOpenSwitchLogin}
         onLogout={handleAppLogout}
       />
     );
@@ -1945,12 +2372,16 @@ export default function App() {
               cloudUser={cloudUser}
               cloudError={cloudError}
               cloudBusy={cloudBusy}
+              autoSyncEnabled={autoSyncEnabled}
+              lastCloudSyncAtMs={lastCloudSyncAtMs}
               preferredCloudEmail={preferredCloudEmail}
               driveAccessToken={driveAccessToken}
               driveBusy={driveBusy}
+              driveSyncing={driveSyncing}
               driveError={driveError}
               drivePrefs={drivePrefs}
               voicePrefs={voicePrefs}
+              onToggleAutoSync={handleToggleAutoSync}
               onUpdateVoicePrefs={handleUpdateVoicePrefs}
               onUpdatePreferredCloudEmail={handleUpdatePreferredCloudEmail}
               onGoogleSignIn={handleGoogleSignIn}
@@ -1988,7 +2419,7 @@ export default function App() {
           )}
 
           <footer className="no-print mt-10 border-t border-[#172842] pt-5 text-center text-xs text-[#738BA8]">
-            RANGPUR DEPOT · Rafiqul Islam Web Software
+            RANGPUR DEPOT · Web &amp; Mobile Software
           </footer>
         </main>
       </div>
@@ -2003,7 +2434,7 @@ export default function App() {
         isOpen={isSettingsPopupOpen}
         appState={appState}
         cloudUser={cloudUser}
-        driveConnected={Boolean(driveAccessToken)}
+        driveConnected={Boolean(drivePrefs.driveConnected || driveAccessToken)}
         activeSubPage={settingsSubPage}
         isSettingsTabActive={activeTab === 'settings'}
         onSelectSubPage={(sub) => handleNavigate('settings', sub)}

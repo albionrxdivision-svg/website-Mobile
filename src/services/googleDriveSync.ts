@@ -9,8 +9,8 @@ import {
 } from '../types/depot';
 import { clearDriveAccessToken } from './cloudSync';
 
-export const DRIVE_FOLDER_NAME = 'Rafiqul Islam - Rangpur Depot';
-export const DRIVE_PRIMARY_FILE_NAME = 'rafiqul-hisab-depot-backup.json';
+export const DRIVE_FOLDER_NAME = 'RANGPUR DEPOT';
+export const DRIVE_PRIMARY_FILE_NAME = 'rangpur-depot-backup.json';
 
 export interface DriveBackupFileMeta {
   id: string;
@@ -40,6 +40,8 @@ export interface DriveBackupPayload {
 }
 
 export interface DriveBackupPrefs {
+  driveConnected?: boolean;
+  autoBackupEnabled?: boolean;
   lastBackupAtMs: number;
   lastBackupSummary: string;
   lastFileId: string;
@@ -100,7 +102,7 @@ export function buildDriveBackupPayload(
 ): DriveBackupPayload {
   return {
     formatVersion: 2,
-    appName: 'Rafiqul Islam — RANGPUR DEPOT',
+    appName: 'RANGPUR DEPOT',
     exportedAtMs: Date.now(),
     exportedByEmail: userEmail || '',
     summary: {
@@ -120,6 +122,26 @@ export function buildDriveBackupPayload(
 
 export function formatDriveSummaryText(appState: DepotAppState): string {
   return `${appState.members.length} members · ${appState.transactions.length} ledger · ${appState.memberTakaJoma.length} deposits · ${appState.monthlySales.length} sales`;
+}
+
+export function hasLocalDepotData(appState: DepotAppState): boolean {
+  return (
+    appState.members.length > 0 ||
+    appState.transactions.length > 0 ||
+    appState.memberTakaJoma.length > 0 ||
+    appState.monthlySales.length > 0
+  );
+}
+
+export function computeDepotDataFingerprint(appState: DepotAppState): string {
+  return JSON.stringify({
+    t: appState.transactions,
+    m: appState.members,
+    j: appState.memberTakaJoma,
+    s: appState.monthlySales,
+    p: appState.onlinePaymentConfig,
+    u: appState.memberAppDownloadUrl,
+  });
 }
 
 export async function ensureDepotDriveFolder(accessToken: string): Promise<string> {
@@ -181,7 +203,7 @@ export async function saveDepotBackupToDrive(
   const metadata: Record<string, unknown> = {
     name: targetFileName,
     mimeType: 'application/json',
-    description: `Rafiqul Islam Rangpur Depot backup (${formatDriveSummaryText(appState)})`,
+    description: `RANGPUR DEPOT backup (${formatDriveSummaryText(appState)})`,
   };
 
   if (!existingFileId) {

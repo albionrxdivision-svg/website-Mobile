@@ -76,7 +76,7 @@ function drawHeaderAndCards(
 
   ctx.fillStyle = '#00D4FF';
   ctx.font = '700 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('RANGPUR DEPOT — Rafiqul Islam', 48, 60);
+  ctx.fillText('RANGPUR DEPOT', 48, 60);
 
   ctx.fillStyle = '#E0ECFA';
   ctx.font = '600 14px system-ui, -apple-system, sans-serif';

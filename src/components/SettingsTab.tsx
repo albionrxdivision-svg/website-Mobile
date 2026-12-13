@@ -120,12 +120,16 @@ interface SettingsTabProps {
   cloudUser: User | null;
   cloudError: string;
   cloudBusy: boolean;
+  autoSyncEnabled: boolean;
+  lastCloudSyncAtMs: number;
   preferredCloudEmail: string;
   driveAccessToken: string | null;
   driveBusy: boolean;
+  driveSyncing: boolean;
   driveError: string;
   drivePrefs: DriveBackupPrefs;
   voicePrefs: VoiceCallCenterPrefs;
+  onToggleAutoSync: (enabled: boolean) => void;
   onUpdateVoicePrefs: (next: VoiceCallCenterPrefs) => void;
   onUpdatePreferredCloudEmail: (email: string) => void;
   onGoogleSignIn: (overrideHintEmail?: string) => Promise<void>;
@@ -188,12 +192,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   cloudUser,
   cloudError,
   cloudBusy,
+  autoSyncEnabled,
+  lastCloudSyncAtMs,
   preferredCloudEmail,
   driveAccessToken,
   driveBusy,
+  driveSyncing,
   driveError,
   drivePrefs,
   voicePrefs,
+  onToggleAutoSync,
   onUpdateVoicePrefs,
   onUpdatePreferredCloudEmail,
   onGoogleSignIn,
@@ -2203,7 +2211,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
                   >
                     <option value="">General Web Portal Link</option>
-                    {salesMembers.map((m) => (
+                    {appState.members.map((m) => (
                       <option key={m.id} value={m.code || m.name}>
                         {m.name} ({m.code || m.designation || 'Member'})
                       </option>
@@ -2238,55 +2246,93 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       case 'cloud_sync':
         return (
-          <section className="p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-[#F8FBFF]">Google Cloud Sync</h3>
+          <section className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-[#F8FBFF]">Google Cloud Sync</h3>
+                <p className="mt-1 text-sm text-[#9CB3D1]">
+                  Sign in with any Gmail / Google account to automatically sync members, ledger, Taka Joma slips, and monthly sales across devices. Your account stays logged in until you click Disconnect Cloud.
+                </p>
+              </div>
               <span
-                className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                  cloudUser ? 'text-[#34F59B]' : 'text-[#9CB3D1]'
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium shrink-0 ${
+                  cloudUser
+                    ? autoSyncEnabled
+                      ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#34F59B]'
+                      : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
+                    : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
                 }`}
               >
                 {cloudUser ? <Cloud className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}
-                {cloudUser ? `Connected (${cloudUser.email || 'Google'})` : 'Local Mode'}
+                {cloudUser
+                  ? `${cloudUser.email || 'Google'} · ${autoSyncEnabled ? 'Auto-Sync ON' : 'Paused'}`
+                  : 'Local Mode'}
               </span>
             </div>
-            <p className="mt-2 text-sm text-[#9CB3D1]">
-              Sign in with your Google account to sync members, transactions, Taka Joma slips, and monthly sales in real time across devices.
-            </p>
-            <div className="mt-3 max-w-md">
+
+            <label className="flex items-start justify-between gap-3 rounded-xl border border-[#1E3352] bg-[#091322] p-3.5 cursor-pointer max-w-xl">
+              <div className="space-y-0.5">
+                <span className="block text-xs font-semibold text-[#F8FBFF]">
+                  Auto-Sync Google Account Data (Real-time)
+                </span>
+                <span className="block text-[11px] text-[#9CB3D1]">
+                  Automatically uploads local changes and receives live updates whenever Google Cloud is signed in.
+                  {lastCloudSyncAtMs > 0
+                    ? ` Last synced: ${new Date(lastCloudSyncAtMs).toLocaleTimeString('en-GB', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}`
+                    : ''}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={autoSyncEnabled}
+                onChange={(e) => onToggleAutoSync(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+              />
+            </label>
+
+            <div className="max-w-md">
               <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
-                Target Google Sync Account
+                Optional Preferred Gmail Hint (leave blank for any Gmail)
               </label>
               <input
                 type="email"
                 value={preferredCloudEmail}
                 onChange={(e) => onUpdatePreferredCloudEmail(e.target.value)}
-                placeholder="albionrxdivision@gmail.com"
+                placeholder="Leave blank to choose any Gmail account"
                 className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[38px]"
               />
             </div>
-            <div className="mt-4 flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2.5">
               {!cloudUser ? (
                 <>
                   <button
                     type="button"
                     disabled={cloudBusy}
-                    onClick={() => void onGoogleSignIn()}
+                    onClick={() => void onGoogleSignIn(preferredCloudEmail || '')}
                     className="inline-flex items-center gap-2 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[42px] cursor-pointer"
                   >
                     <Cloud className="h-4 w-4" />
                     <span>
-                      {cloudBusy ? 'Connecting...' : `Sign in with ${preferredCloudEmail}`}
+                      {cloudBusy
+                        ? 'Connecting...'
+                        : preferredCloudEmail
+                          ? `Sign in with ${preferredCloudEmail}`
+                          : 'Sign in with Google (Any Gmail)'}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={cloudBusy}
-                    onClick={() => void onGoogleSignIn('')}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
-                  >
-                    <span>Other Google Account</span>
-                  </button>
+                  {preferredCloudEmail && (
+                    <button
+                      type="button"
+                      disabled={cloudBusy}
+                      onClick={() => void onGoogleSignIn('')}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                    >
+                      <span>Choose Any Gmail Account</span>
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -2296,7 +2342,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     onClick={() => {
                       setCloudSyncNotice('');
                       onGoogleRefresh();
-                      setCloudSyncNotice('Cloud listeners refreshed from mobile database.');
+                      setCloudSyncNotice('Cloud listeners refreshed & synced.');
                       setTimeout(() => setCloudSyncNotice(''), 2500);
                     }}
                     className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
@@ -2331,9 +2377,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               )}
             </div>
             {cloudSyncNotice && (
-              <p className="mt-3 text-xs font-medium text-[#34F59B]">{cloudSyncNotice}</p>
+              <p className="text-xs font-medium text-[#34F59B]">{cloudSyncNotice}</p>
             )}
-            {cloudError && <AuthorizedDomainAlert error={cloudError} className="mt-3" />}
+            {cloudError && <AuthorizedDomainAlert error={cloudError} className="mt-2" />}
           </section>
         );
 
@@ -2344,6 +2390,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             cloudUser={cloudUser}
             driveAccessToken={driveAccessToken}
             driveBusy={driveBusy}
+            driveSyncing={driveSyncing}
             driveError={driveError}
             drivePrefs={drivePrefs}
             preferredCloudEmail={preferredCloudEmail}
@@ -2363,7 +2410,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               JSON Backup, Picture Report &amp; Local Storage
             </h3>
             <p className="mt-2 text-sm text-[#9CB3D1]">
-              Import or export <code className="font-mono-num text-xs text-[#00D4FF]">rafiqul-hisab-full-backup.json</code> or download a crisp PNG picture summary.
+              Import or export <code className="font-mono-num text-xs text-[#00D4FF]">rangpur-depot-full-backup.json</code> or download a crisp PNG picture summary.
             </p>
             <div className="mt-4 flex flex-wrap gap-2.5">
               <label className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[42px] cursor-pointer">

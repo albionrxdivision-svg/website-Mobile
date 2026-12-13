@@ -88,14 +88,14 @@ jobs:
           ./gradlew assembleDebug --no-daemon
           cd ..
           mkdir -p apk-out dist-pages/download
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk-out/RafiqulIslam-RangpurDepot.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-pages/download/RafiqulIslam-RangpurDepot.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk-out/RangpurDepot.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-pages/download/RangpurDepot.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RafiqulIslam-RangpurDepot-APK
-          path: apk-out/RafiqulIslam-RangpurDepot.apk
+          name: RangpurDepot-APK
+          path: apk-out/RangpurDepot.apk
           retention-days: 90
 
       - name: Publish APK to GitHub Release (latest)
@@ -103,14 +103,14 @@ jobs:
         continue-on-error: true
         with:
           tag_name: latest
-          name: Rafiqul Islam — Latest Website & Android APK
+          name: RANGPUR DEPOT — Latest Website & Android APK
           body: |
             Automated build from `${{ github.ref_name }}` (Run #${{ github.run_number }}).
 
             - Live Website: ${{ steps.site_meta.outputs.site_url }}
-            - Direct APK Download: ${{ steps.site_meta.outputs.site_url }}download/RafiqulIslam-RangpurDepot.apk
+            - Direct APK Download: ${{ steps.site_meta.outputs.site_url }}download/RangpurDepot.apk
             - Once installed, the APK automatically loads future website & Admin updates without needing to reinstall.
-          files: apk-out/RafiqulIslam-RangpurDepot.apk
+          files: apk-out/RangpurDepot.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
