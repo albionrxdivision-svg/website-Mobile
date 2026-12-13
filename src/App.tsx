@@ -1743,10 +1743,10 @@ export default function App() {
         onConnectCloudSync={() => handleGoogleSignIn()}
         onSyncNow={() => setCloudRefreshNonce((n) => n + 1)}
         onCheckAppUpdate={handleCheckAppUpdate}
-        onUpdateMemberCredentials={(payload) =>
-          handleUpdateMemberCredentials(activeMember.id, payload)
-        }
-        onOpenAdminLogin={handleOpenSwitchLogin}
+        onSubmitDeposit={handleSubmitDeposit}
+        onAddPersonalTransaction={handleAddTransaction}
+        onUpdateMember={(updated) => handleSaveMember(updated, activeMember.id)}
+        onSwitchToAdminPortal={handleOpenSwitchLogin}
         onLogout={handleAppLogout}
       />
     );
