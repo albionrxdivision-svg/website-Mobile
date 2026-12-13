@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -6,11 +6,13 @@ import {
   Building2,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Cloud,
   Copy,
   CreditCard,
+  Download,
   Home,
   KeyRound,
   LogOut,
@@ -19,6 +21,8 @@ import {
   Phone,
   Plus,
   ReceiptText,
+  RefreshCw,
+  Settings,
   Smartphone,
   Store,
   Upload,
@@ -38,6 +42,7 @@ import {
 } from '../types/depot';
 import {
   buildAllDaSummaries,
+  buildApkDownloadUrl,
   calculateMemberSummary,
   currentYearMonth,
   formatDisplayDate,
@@ -54,6 +59,7 @@ import {
   saveSlipPhoto,
 } from '../utils/slipPhotoStore';
 import { buildSlipSubmissionNote, scanDepositSlipImage } from '../utils/slipScanner';
+import { AuthorizedDomainAlert } from './AuthorizedDomainAlert';
 import { SlipPhotoCell, SlipPhotoModal } from './SlipPhotoViewer';
 
 type MemberTab = 'home' | 'ledger' | 'deposit' | 'pay' | 'profile';
@@ -62,6 +68,16 @@ interface MemberPortalAppProps {
   member: Member;
   appState: DepotAppState;
   cloudUser: User | null;
+  cloudBusy?: boolean;
+  cloudError?: string;
+  autoSyncEnabled: boolean;
+  autoAppUpdateEnabled: boolean;
+  lastCloudSyncAtMs: number;
+  onToggleAutoSync: (enabled: boolean) => void;
+  onToggleAutoAppUpdate: (enabled: boolean) => void;
+  onConnectCloudSync: () => Promise<void> | void;
+  onSyncNow: () => void;
+  onCheckAppUpdate: () => Promise<'updated' | 'up_to_date' | 'unavailable'>;
   onSubmitDeposit: (entry: MemberTakaJoma) => Promise<void> | void;
   onAddPersonalTransaction: (tx: HisabTransaction) => Promise<void> | void;
   onUpdateMember: (member: Member) => Promise<void> | void;
@@ -80,6 +96,16 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   member,
   appState,
   cloudUser,
+  cloudBusy = false,
+  cloudError = '',
+  autoSyncEnabled,
+  autoAppUpdateEnabled,
+  lastCloudSyncAtMs,
+  onToggleAutoSync,
+  onToggleAutoAppUpdate,
+  onConnectCloudSync,
+  onSyncNow,
+  onCheckAppUpdate,
   onSubmitDeposit,
   onAddPersonalTransaction,
   onUpdateMember,
@@ -89,6 +115,10 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   const [activeTab, setActiveTab] = useState<MemberTab>('home');
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
   const [daScope, setDaScope] = useState<'selected_month' | 'all_time'>('selected_month');
+  const appSettingsRef = useRef<HTMLElement | null>(null);
+  const [syncNotice, setSyncNotice] = useState('');
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateNotice, setUpdateNotice] = useState('');
 
   // Deposit form state (matching MemberTakaJomaScreen.kt)
   const [selectedBank, setSelectedBank] = useState('Cash');
@@ -464,6 +494,53 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     }
   };
 
+  const apkDownloadUrl = useMemo(
+    () => buildApkDownloadUrl(appState.memberAppDownloadUrl),
+    [appState.memberAppDownloadUrl]
+  );
+
+  const openMobileAppSettings = () => {
+    setActiveTab('profile');
+    setTimeout(() => {
+      appSettingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const handleSyncNowClick = () => {
+    onSyncNow();
+    setSyncNotice('Synced latest data from Admin.');
+    setTimeout(() => setSyncNotice(''), 2500);
+  };
+
+  const handleCheckUpdateClick = async () => {
+    setUpdateChecking(true);
+    setUpdateNotice('');
+    try {
+      const result = await onCheckAppUpdate();
+      if (result === 'updated') {
+        setUpdateNotice('New update ready — refreshing...');
+      } else if (result === 'up_to_date') {
+        setUpdateNotice('App is already up to date.');
+      } else {
+        setUpdateNotice('Live updates run automatically on website/APK.');
+      }
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const formattedLastSync = useMemo(() => {
+    if (!lastCloudSyncAtMs) return '';
+    try {
+      return new Date(lastCloudSyncAtMs).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return '';
+    }
+  }, [lastCloudSyncAtMs]);
+
   const memberTabs: Array<{
     id: MemberTab;
     label: string;
@@ -491,17 +568,45 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 .join(' · ')}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-2.5 py-1 text-[11px] text-[#9CB3D1]">
-              <Cloud className={`h-3.5 w-3.5 ${cloudUser ? 'text-[#34F59B]' : 'text-[#738BA8]'}`} />
-              <span>{cloudUser ? 'Synced' : 'Local'}</span>
-            </span>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={openMobileAppSettings}
+              title="Open Mobile App Settings & Auto-Sync"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-2 sm:px-2.5 py-1.5 text-[11px] text-[#D4E2F4] hover:border-[#00D4FF]/60 cursor-pointer"
+            >
+              <Cloud
+                className={`h-3.5 w-3.5 ${
+                  cloudUser && autoSyncEnabled
+                    ? 'text-[#34F59B]'
+                    : cloudUser
+                      ? 'text-amber-300'
+                      : 'text-[#738BA8]'
+                }`}
+              />
+              <span>
+                {cloudUser
+                  ? autoSyncEnabled
+                    ? 'Auto-Sync'
+                    : 'Sync Paused'
+                  : 'Local'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={openMobileAppSettings}
+              aria-label="App Settings"
+              title="App Settings & Auto-Sync"
+              className="inline-flex items-center justify-center rounded-lg border border-[#243B5E] bg-[#0E1B2E] p-1.5 text-[#D4E2F4] hover:border-[#00D4FF]/60 hover:text-[#00D4FF] cursor-pointer"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={onSwitchToAdminPortal}
               className="rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] cursor-pointer"
             >
-              Admin Portal
+              Admin
             </button>
             <button
               type="button"
@@ -551,13 +656,13 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   </p>
                 </div>
                 <div className="rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <p className="text-[11px] font-medium text-[#9CB3D1]">Approved Taka Joma</p>
+                  <p className="text-[11px] font-medium text-[#9CB3D1]">Approved Deposit</p>
                   <p className="mt-1 font-mono-num text-base sm:text-lg font-bold text-[#34F59B]">
                     {formatTaka(memberSummary.approvedJoma)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <p className="text-[11px] font-medium text-[#9CB3D1]">Pending Approval</p>
+                  <p className="text-[11px] font-medium text-[#9CB3D1]">Pending Deposit</p>
                   <p className="mt-1 font-mono-num text-base sm:text-lg font-bold text-amber-300">
                     {formatTaka(memberSummary.pendingJoma)}
                   </p>
@@ -583,7 +688,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-[#F8FBFF]">
-                  Monthly Sales &amp; Joma ({formatDisplayMonth(selectedMonth)})
+                  Monthly Sales &amp; Deposit ({formatDisplayMonth(selectedMonth)})
                 </h3>
                 <div className="inline-flex items-center rounded-lg border border-[#243B5E] bg-[#091322]">
                   <button
@@ -621,7 +726,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   </span>
                 </div>
                 <div className="rounded-lg bg-[#091322] p-3 border border-[#172842]">
-                  <span className="text-[#9CB3D1] block">Month Approved Joma</span>
+                  <span className="text-[#9CB3D1] block">Month Approved Deposit</span>
                   <span className="font-mono-num font-bold text-[#34F59B] text-sm mt-0.5 block">
                     {formatTaka(monthSummary.approvedJoma)}
                   </span>
@@ -1209,6 +1314,131 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* App Settings & Auto-Sync (inside Mobile App) */}
+            <section
+              ref={appSettingsRef}
+              className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings className="h-4 w-4 text-[#00D4FF]" />
+                  <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                    App Settings &amp; Auto-Sync
+                  </h3>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                    cloudUser && autoSyncEnabled
+                      ? 'text-[#34F59B]'
+                      : cloudUser
+                        ? 'text-amber-300'
+                        : 'text-[#9CB3D1]'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>
+                    {cloudUser
+                      ? autoSyncEnabled
+                        ? `Connected: ${cloudUser.email || 'Google Sync'}${
+                            formattedLastSync ? ` · ${formattedLastSync}` : ''
+                          }`
+                        : 'Auto-Sync Paused'
+                      : 'Auto-Sync ready (Connect Google)'}
+                  </span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex items-start justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] p-3 cursor-pointer">
+                  <div className="space-y-0.5">
+                    <span className="block text-xs font-semibold text-[#F8FBFF]">
+                      Auto-Sync with Admin (Real-time)
+                    </span>
+                    <span className="block text-[11px] text-[#9CB3D1]">
+                      Automatically updates sales, deposits, payment numbers &amp; settings when Admin makes any change.
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={autoSyncEnabled}
+                    onChange={(e) => onToggleAutoSync(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-start justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] p-3 cursor-pointer">
+                  <div className="space-y-0.5">
+                    <span className="block text-xs font-semibold text-[#F8FBFF]">
+                      Auto-Update App (No APK Reinstall)
+                    </span>
+                    <span className="block text-[11px] text-[#9CB3D1]">
+                      Automatically loads the latest version pushed to GitHub so you never have to re-download the APK.
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={autoAppUpdateEnabled}
+                    onChange={(e) => onToggleAutoAppUpdate(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {cloudUser ? (
+                  <button
+                    type="button"
+                    onClick={handleSyncNowClick}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-3.5 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] min-h-[38px] cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Sync Now</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={cloudBusy}
+                    onClick={() => void onConnectCloudSync()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-3.5 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+                  >
+                    <Cloud className="h-3.5 w-3.5" />
+                    <span>{cloudBusy ? 'Connecting...' : 'Connect Google Auto-Sync'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={updateChecking}
+                  onClick={() => void handleCheckUpdateClick()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:border-[#00D4FF]/60 hover:text-[#00D4FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${updateChecking ? 'animate-spin' : ''}`} />
+                  <span>{updateChecking ? 'Checking...' : 'Check App Update'}</span>
+                </button>
+
+                <a
+                  href={apkDownloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3.5 py-2 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 min-h-[38px]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Install Android APK (One-Time Setup)</span>
+                </a>
+              </div>
+
+              <p className="text-[11px] text-[#9CB3D1] flex items-center gap-1.5">
+                <Smartphone className="h-3.5 w-3.5 text-[#00D4FF] shrink-0" />
+                <span>
+                  Install the APK once on Android — all future GitHub &amp; Admin updates appear inside the app automatically.
+                </span>
+              </p>
+
+              {syncNotice && <p className="text-xs font-medium text-[#34F59B]">{syncNotice}</p>}
+              {updateNotice && <p className="text-xs font-medium text-[#00D4FF]">{updateNotice}</p>}
+              {cloudError && <AuthorizedDomainAlert error={cloudError} />}
             </section>
 
             {/* Change Password (PBKDF2-SHA256 synced to Android app) */}

@@ -45,7 +45,13 @@ import {
 } from '../types/depot';
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
-export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
+const RAW_FIRESTORE_DATABASE_ID = (
+  firebaseConfig as { firestoreDatabaseId?: string }
+).firestoreDatabaseId;
+export const FIRESTORE_DATABASE_ID = RAW_FIRESTORE_DATABASE_ID || '';
+export const DEFAULT_CLOUD_SYNC_EMAIL = 'albionrxdivision@gmail.com';
+export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const WORKSPACE_SCOPES = [GOOGLE_DRIVE_SCOPE] as const;
 
 const COL_TRANSACTIONS = 'transactions';
 const COL_MEMBERS = 'members';
@@ -88,6 +94,9 @@ let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
 let connectionTested = false;
+// In-memory only OAuth access token cache (never persisted to localStorage/sessionStorage)
+let cachedDriveAccessToken: string | null = null;
+let isDriveSigningIn = false;
 
 async function testConnection(db: Firestore): Promise<void> {
   try {
@@ -99,6 +108,14 @@ async function testConnection(db: Firestore): Promise<void> {
   }
 }
 
+export function getDriveAccessToken(): string | null {
+  return cachedDriveAccessToken;
+}
+
+export function clearDriveAccessToken(): void {
+  cachedDriveAccessToken = null;
+}
+
 function ensureFirebase(): { app: FirebaseApp; auth: Auth; db: Firestore } {
   if (!cachedApp) {
     cachedApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -107,19 +124,20 @@ function ensureFirebase(): { app: FirebaseApp; auth: Auth; db: Firestore } {
     cachedAuth = getAuth(cachedApp);
   }
   if (!cachedDb) {
+    const firestoreSettings = {
+      experimentalAutoDetectLongPolling: true,
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    };
     try {
-      cachedDb = initializeFirestore(
-        cachedApp,
-        {
-          experimentalAutoDetectLongPolling: true,
-          localCache: persistentLocalCache({
-            tabManager: persistentMultipleTabManager(),
-          }),
-        },
-        FIRESTORE_DATABASE_ID
-      );
+      cachedDb = RAW_FIRESTORE_DATABASE_ID
+        ? initializeFirestore(cachedApp, firestoreSettings, RAW_FIRESTORE_DATABASE_ID)
+        : initializeFirestore(cachedApp, firestoreSettings);
     } catch {
-      cachedDb = getFirestore(cachedApp, FIRESTORE_DATABASE_ID);
+      cachedDb = RAW_FIRESTORE_DATABASE_ID
+        ? getFirestore(cachedApp, RAW_FIRESTORE_DATABASE_ID)
+        : getFirestore(cachedApp);
     }
   }
   if (!connectionTested && typeof window !== 'undefined') {
@@ -223,9 +241,16 @@ export function extractCloudErrorMessage(err: unknown, fallback: string): string
   return rawMessage;
 }
 
-export function subscribeAuthUser(callback: (user: User | null) => void): () => void {
+export function subscribeAuthUser(
+  callback: (user: User | null, accessToken: string | null) => void
+): () => void {
   const { auth } = ensureFirebase();
-  return onAuthStateChanged(auth, callback);
+  return onAuthStateChanged(auth, (user) => {
+    if (!user && !isDriveSigningIn) {
+      cachedDriveAccessToken = null;
+    }
+    callback(user, user ? cachedDriveAccessToken : null);
+  });
 }
 
 export function isNativeCapacitor(): boolean {
@@ -238,6 +263,7 @@ export function isNativeCapacitor(): boolean {
 
 export async function consumeGoogleRedirectResult(): Promise<{
   user: User | null;
+  accessToken?: string | null;
   apkDeepLinkUrl?: string;
   error?: unknown;
 }> {
@@ -245,8 +271,13 @@ export async function consumeGoogleRedirectResult(): Promise<{
   try {
     const res = await getRedirectResult(auth);
     let apkDeepLinkUrl: string | undefined;
+    let accessToken: string | null = null;
     if (res) {
       const cred = GoogleAuthProvider.credentialFromResult(res);
+      if (cred?.accessToken) {
+        cachedDriveAccessToken = cred.accessToken;
+        accessToken = cred.accessToken;
+      }
       if (cred?.idToken || cred?.accessToken) {
         const params = new URLSearchParams();
         if (cred.idToken) params.set('idToken', cred.idToken);
@@ -254,16 +285,24 @@ export async function consumeGoogleRedirectResult(): Promise<{
         apkDeepLinkUrl = `rangpurdepot://google-auth#${params.toString()}`;
       }
     }
-    return { user: res?.user || null, apkDeepLinkUrl };
+    return { user: res?.user || null, accessToken, apkDeepLinkUrl };
   } catch (err: unknown) {
-    return { user: null, error: err };
+    return { user: null, accessToken: null, error: err };
   }
 }
 
-export async function signInWithGoogleForApkBridge(): Promise<string> {
+export async function signInWithGoogleForApkBridge(loginHintEmail?: string): Promise<string> {
   const { auth } = ensureFirebase();
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+  for (const scope of WORKSPACE_SCOPES) {
+    provider.addScope(scope);
+  }
+  const customParams: Record<string, string> = { prompt: 'select_account' };
+  const cleanHint = (loginHintEmail ?? DEFAULT_CLOUD_SYNC_EMAIL).trim();
+  if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
+    customParams.login_hint = cleanHint;
+  }
+  provider.setCustomParameters(customParams);
   try {
     const res = await signInWithPopup(auth, provider);
     const cred = GoogleAuthProvider.credentialFromResult(res);
@@ -306,6 +345,9 @@ export function setupCapacitorGoogleAuthListener(
       const { auth } = ensureFirebase();
       const credential = GoogleAuthProvider.credential(idToken, accessToken);
       const res = await signInWithCredential(auth, credential);
+      if (accessToken) {
+        cachedDriveAccessToken = accessToken;
+      }
       await Browser.close().catch(() => {});
       onUser(res.user);
     } catch (err) {
@@ -337,7 +379,11 @@ function isInsideIframe(): boolean {
   }
 }
 
-export async function signInWithGoogleCloud(overrideWebsiteUrl?: string): Promise<User | null> {
+export async function signInWithGoogleCloud(
+  overrideWebsiteUrl?: string,
+  loginHintEmail?: string,
+  extraScopes: readonly string[] = []
+): Promise<User | null> {
   if (isNativeCapacitor()) {
     const cleanOverride = (overrideWebsiteUrl || '').trim();
     const isUsablePublicOverride =
@@ -360,9 +406,22 @@ export async function signInWithGoogleCloud(overrideWebsiteUrl?: string): Promis
   }
   const { auth } = ensureFirebase();
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
+  for (const scope of extraScopes) {
+    provider.addScope(scope);
+  }
+  const customParams: Record<string, string> = { prompt: 'select_account' };
+  const cleanHint = (loginHintEmail ?? DEFAULT_CLOUD_SYNC_EMAIL).trim();
+  if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
+    customParams.login_hint = cleanHint;
+  }
+  provider.setCustomParameters(customParams);
   try {
+    isDriveSigningIn = true;
     const res = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(res);
+    if (credential?.accessToken && extraScopes.includes(GOOGLE_DRIVE_SCOPE)) {
+      cachedDriveAccessToken = credential.accessToken;
+    }
     return res.user;
   } catch (err: unknown) {
     const code =
@@ -385,7 +444,15 @@ export async function signInWithGoogleCloud(overrideWebsiteUrl?: string): Promis
     }
 
     if (code === 'auth/popup-closed-by-user') {
-      throw new Error('Google Sign-In window was closed before finishing. Please try again.');
+      throw new Error(
+        'Google Sign-In window was closed before finishing. If Google showed "Access blocked: has not completed the Google verification process", add your Gmail under Google Cloud Test Users below and try again.'
+      );
+    }
+
+    if (code === 'auth/access-denied' || code === 'auth/unauthorized-client') {
+      throw new Error(
+        'Access blocked: This app has not completed the Google verification process for unapproved accounts. Add your Gmail under Google Cloud Test Users below and try again.'
+      );
     }
 
     if (code === 'auth/operation-not-supported-in-this-environment') {
@@ -395,11 +462,32 @@ export async function signInWithGoogleCloud(overrideWebsiteUrl?: string): Promis
     }
 
     throw err;
+  } finally {
+    isDriveSigningIn = false;
   }
+}
+
+export async function connectGoogleDriveOAuth(
+  overrideWebsiteUrl?: string,
+  loginHintEmail?: string
+): Promise<{ user: User; accessToken: string } | null> {
+  const user = await signInWithGoogleCloud(
+    overrideWebsiteUrl,
+    loginHintEmail,
+    WORKSPACE_SCOPES
+  );
+  if (!user) return null;
+  if (!cachedDriveAccessToken) {
+    throw new Error(
+      'Google Drive permission was not granted. Please select your Google account and allow Google Drive file access.'
+    );
+  }
+  return { user, accessToken: cachedDriveAccessToken };
 }
 
 export async function signOutGoogleCloud(): Promise<void> {
   const { auth } = ensureFirebase();
+  cachedDriveAccessToken = null;
   await signOut(auth);
 }
 
@@ -961,6 +1049,27 @@ export async function writeCloudMemberAppLink(
   }
   await upsertCompliantDoc(uid, COL_APP_CONFIG, 'member_app_link', {
     downloadUrl: cleanUrl,
+  });
+}
+
+export async function writeCloudDriveBackupMeta(
+  uid: string,
+  meta: {
+    driveConnected: boolean;
+    driveEmail: string;
+    driveFileId: string;
+    driveAutoBackupEnabled: boolean;
+    lastBackupAtMs: number;
+    lastBackupSummary: string;
+  }
+): Promise<void> {
+  await upsertCompliantDoc(uid, COL_APP_CONFIG, 'drive_backup', {
+    driveConnected: Boolean(meta.driveConnected),
+    driveEmail: String(meta.driveEmail || '').trim().slice(0, 120),
+    driveFileId: String(meta.driveFileId || '').trim().slice(0, 200),
+    driveAutoBackupEnabled: Boolean(meta.driveAutoBackupEnabled),
+    lastBackupAtMs: Math.max(0, Math.round(Number(meta.lastBackupAtMs) || 0)),
+    lastBackupSummary: String(meta.lastBackupSummary || '').trim().slice(0, 250),
   });
 }
 

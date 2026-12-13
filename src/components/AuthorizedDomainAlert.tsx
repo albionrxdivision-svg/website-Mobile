@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Copy, ExternalLink } from 'lucide-react';
 import { getLiveWebsiteBaseUrl } from '../utils/depotCalculators';
-import { FIREBASE_PROJECT_ID } from '../services/cloudSync';
+import { DEFAULT_CLOUD_SYNC_EMAIL, FIREBASE_PROJECT_ID } from '../services/cloudSync';
 
 interface AuthorizedDomainAlertProps {
   error: string;
@@ -9,18 +9,25 @@ interface AuthorizedDomainAlertProps {
 }
 
 const FIREBASE_AUTH_SETTINGS_URL = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/settings`;
+const GCP_AUTH_AUDIENCE_URL = `https://console.cloud.google.com/auth/audience?project=${FIREBASE_PROJECT_ID}`;
+const GCP_OAUTH_CONSENT_URL = `https://console.cloud.google.com/apis/credentials/consent?project=${FIREBASE_PROJECT_ID}`;
 
 export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
   error,
   className = '',
 }) => {
-  const [copiedHost, setCopiedHost] = useState<string>('');
+  const [copiedValue, setCopiedValue] = useState<string>('');
 
   if (!error) return null;
 
   const lower = error.toLowerCase();
   const isUnauthorizedDomain =
     lower.includes('authorized domains') || lower.includes('unauthorized-domain');
+  const isVerificationBlocked =
+    lower.includes('verification') ||
+    lower.includes('access blocked') ||
+    lower.includes('access_denied') ||
+    lower.includes('test users');
   const needsNewTab =
     lower.includes('new browser tab') ||
     lower.includes('new tab') ||
@@ -38,12 +45,17 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
     new Set([currentHost, companionHost, 'netaichandroroy-droid.github.io'].filter(Boolean))
   ).filter((h) => h !== 'localhost' && h !== 'appassets.local');
 
-  const publicBrowserUrl = getLiveWebsiteBaseUrl();
+  const testEmailsToAdd = Array.from(
+    new Set([DEFAULT_CLOUD_SYNC_EMAIL, 'netai.nemai@gmail.com'])
+  );
 
-  const handleCopyHost = (host: string) => {
-    navigator.clipboard?.writeText(host).catch(() => {});
-    setCopiedHost(host);
-    setTimeout(() => setCopiedHost(''), 2000);
+  const publicBrowserUrl = getLiveWebsiteBaseUrl();
+  const currentAppUrl = typeof window !== 'undefined' ? window.location.href : publicBrowserUrl;
+
+  const handleCopy = (value: string) => {
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedValue(value);
+    setTimeout(() => setCopiedValue(''), 2000);
   };
 
   return (
@@ -52,11 +64,80 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
     >
       <p className="leading-relaxed">{error}</p>
 
+      {isVerificationBlocked && (
+        <div className="space-y-2 border-t border-[#FB7185]/25 pt-2.5">
+          <p className="text-[11px] text-[#F8FBFF]/90 leading-relaxed">
+            Google shows <strong>&ldquo;has not completed the Google verification process&rdquo;</strong> while the app is in{' '}
+            <strong>Testing</strong> mode and your Gmail is not yet listed under{' '}
+            <strong>Test users</strong> for project{' '}
+            <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>:
+          </p>
+          <ol className="list-decimal list-inside space-y-1 text-[11px] text-[#D4E2F4]">
+            <li>
+              Open <strong>Google Cloud Console → Google Auth Platform → Audience</strong> below.
+            </li>
+            <li>
+              Under <strong>Test users</strong>, click <strong>+ Add users</strong> and add these Gmail address(es), then click <strong>Save</strong>:
+            </li>
+          </ol>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {testEmailsToAdd.map((email) => (
+              <div
+                key={email}
+                className="flex items-center justify-between gap-2 rounded-md border border-[#243B5E] bg-[#091322] px-2.5 py-1.5"
+              >
+                <code className="truncate font-mono-num text-[11px] text-[#34F59B]">{email}</code>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(email)}
+                  className="inline-flex items-center gap-1 rounded border border-[#243B5E] bg-[#0E1B2E] px-2 py-1 text-[11px] font-medium text-[#00D4FF] hover:bg-[#13243C] shrink-0 cursor-pointer"
+                >
+                  {copiedValue === email ? (
+                    <>
+                      <Check className="h-3 w-3 text-[#34F59B]" />
+                      <span className="text-[#34F59B]">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <a
+              href={GCP_AUTH_AUDIENCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Open Test Users (Audience)</span>
+            </a>
+            <a
+              href={GCP_OAUTH_CONSENT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Open Consent Screen</span>
+            </a>
+          </div>
+        </div>
+      )}
+
       {isUnauthorizedDomain && (
         <div className="space-y-2 border-t border-[#FB7185]/25 pt-2.5">
-          <p className="text-[11px] text-[#F8FBFF]/85">
-            Copy these domain(s) and add them under{' '}
-            <strong>Firebase Console → Authentication → Settings → Authorized domains</strong>:
+          <p className="text-[11px] text-[#F8FBFF]/85 leading-relaxed">
+            Sign in to Firebase Console as <code className="font-mono-num text-[#34F59B]">{DEFAULT_CLOUD_SYNC_EMAIL}</code> (or project owner), then copy these domain(s) and add them under{' '}
+            <strong>Authentication → Settings → Authorized domains</strong>{' '}
+            (Project: <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>):
           </p>
           {hostsToAuthorize.map((host) => (
             <div
@@ -66,10 +147,10 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               <code className="truncate font-mono-num text-[11px] text-[#F8FBFF]">{host}</code>
               <button
                 type="button"
-                onClick={() => handleCopyHost(host)}
+                onClick={() => handleCopy(host)}
                 className="inline-flex items-center gap-1 rounded border border-[#243B5E] bg-[#0E1B2E] px-2 py-1 text-[11px] font-medium text-[#00D4FF] hover:bg-[#13243C] shrink-0 cursor-pointer"
               >
-                {copiedHost === host ? (
+                {copiedValue === host ? (
                   <>
                     <Check className="h-3 w-3 text-[#34F59B]" />
                     <span className="text-[#34F59B]">Copied</span>
@@ -84,29 +165,53 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
             </div>
           ))}
 
-          <a
-            href={FIREBASE_AUTH_SETTINGS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>Open Firebase Authorized Domains</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <a
+              href={FIREBASE_AUTH_SETTINGS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Open Firebase Authorized Domains</span>
+            </a>
+            {publicBrowserUrl && !currentAppUrl.startsWith(publicBrowserUrl) && (
+              <a
+                href={publicBrowserUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Open Live Website</span>
+              </a>
+            )}
+          </div>
         </div>
       )}
 
-      {!isUnauthorizedDomain && needsNewTab && typeof window !== 'undefined' && (
-        <div className="border-t border-[#FB7185]/25 pt-2">
+      {!isUnauthorizedDomain && !isVerificationBlocked && needsNewTab && typeof window !== 'undefined' && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-[#FB7185]/25 pt-2">
           <a
-            href={publicBrowserUrl}
+            href={currentAppUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            <span>Open Website in Chrome</span>
+            <span>Open App in New Tab</span>
           </a>
+          {publicBrowserUrl && !currentAppUrl.startsWith(publicBrowserUrl) && (
+            <a
+              href={publicBrowserUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Open Live Website</span>
+            </a>
+          )}
         </div>
       )}
     </div>

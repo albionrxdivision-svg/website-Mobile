@@ -28,8 +28,20 @@ const MPO_RE = /\b(m\.?p\.?o|sr\.?\s*mpo|senior\s*mpo|medical\s*promotion)\b/i;
 const AM_RE = /\b(a\.?m|sr\.?\s*am|area\s*manager)\b/i;
 const ASM_RE = /\b(a\.?s\.?m|sr\.?\s*asm|assistant\s*sales\s*manager|area\s*sales\s*manager)\b/i;
 const RSC_RE = /\b(r\.?s\.?c|sr\.?\s*rsc|regional\s*sales\s*coordinator|sales\s*coordinator)\b/i;
-const RM_RE = /\b(r\.?m|r\.?s\.?m|sr\.?\s*rsm|region\s*manager|regional\s*manager|regional\s*sales\s*manager)\b/i;
+const RM_RE = /\b(r\.?m|r\.?s\.?m|z\.?m|sr\.?\s*rsm|region\s*manager|regional\s*manager|regional\s*sales\s*manager|zonal\s*manager)\b/i;
 const DA_RE = /\b(d\.?a|delivery\s*(?:man|assistant)|deliveryman)\b/i;
+
+export type MemberRoleTier = 'RSM' | 'RSC' | 'ASM' | 'AM' | 'MPO' | 'DA' | 'OTHER';
+
+export interface RoleRowStyle {
+  tier: MemberRoleTier;
+  trClass: string;
+  firstCellBorderClass: string;
+  badgeClass: string;
+  canvasFillHex: string;
+  canvasAccentHex: string;
+  canvasTextHex: string;
+}
 
 export function normalizeText(raw: string | undefined | null): string {
   return String(raw || '')
@@ -128,6 +140,17 @@ export function buildWebsiteMemberUrl(memberCode?: string): string {
   return `${base}${sep}member=${encodeURIComponent(clean)}`;
 }
 
+export function buildApkDownloadUrl(customBaseUrl?: string): string {
+  const rawBase = (customBaseUrl || '').trim() || getLiveWebsiteBaseUrl();
+  try {
+    const cleanBase = rawBase.replace(/index\.html$/i, '');
+    const normalized = cleanBase.endsWith('/') ? cleanBase : `${cleanBase}/`;
+    return new URL('download/RafiqulIslam-RangpurDepot.apk', normalized).toString();
+  } catch {
+    return `${rawBase.replace(/\/+$/, '')}/download/RafiqulIslam-RangpurDepot.apk`;
+  }
+}
+
 export function isMpoDesignation(designation: string | undefined): boolean {
   const normalized = normalizeText(designation);
   if (!normalized) return false;
@@ -174,9 +197,11 @@ export function isRsmDesignation(designation: string | undefined): boolean {
     RM_RE.test(normalized) ||
     lower === 'rm' ||
     lower === 'rsm' ||
+    lower === 'zm' ||
     lower.includes('region manager') ||
     lower.includes('regional manager') ||
-    lower.includes('regional sales manager')
+    lower.includes('regional sales manager') ||
+    lower.includes('zonal manager')
   );
 }
 
@@ -206,6 +231,72 @@ export function isDaDesignation(designation: string | undefined): boolean {
   );
 }
 
+export function getMemberRoleTier(designation: string | undefined): MemberRoleTier {
+  if (isDaDesignation(designation)) return 'DA';
+  if (isRscDesignation(designation)) return 'RSC';
+  if (isAsmDesignation(designation)) return 'ASM';
+  if (isRsmDesignation(designation)) return 'RSM';
+  if (isAmDesignation(designation)) return 'AM';
+  if (isMpoDesignation(designation)) return 'MPO';
+  return 'OTHER';
+}
+
+export function getRoleRowStyle(designation: string | undefined): RoleRowStyle {
+  const tier = getMemberRoleTier(designation);
+  switch (tier) {
+    case 'AM':
+      return {
+        tier,
+        trClass: 'bg-[#4A2F08] hover:bg-[#5E3C0B]',
+        firstCellBorderClass: 'border-l-[6px] border-l-amber-400',
+        badgeClass: 'bg-amber-400 text-[#1F1202] border border-amber-300 font-bold',
+        canvasFillHex: '#4A2F08',
+        canvasAccentHex: '#FBBF24',
+        canvasTextHex: '#FDE68A',
+      };
+    case 'ASM':
+      return {
+        tier,
+        trClass: 'bg-[#331B5E] hover:bg-[#412377]',
+        firstCellBorderClass: 'border-l-[6px] border-l-violet-400',
+        badgeClass: 'bg-violet-400 text-[#16082E] border border-violet-300 font-bold',
+        canvasFillHex: '#331B5E',
+        canvasAccentHex: '#A78BFA',
+        canvasTextHex: '#E9D5FF',
+      };
+    case 'RSC':
+      return {
+        tier,
+        trClass: 'bg-[#0B4354] hover:bg-[#0F556B]',
+        firstCellBorderClass: 'border-l-[6px] border-l-cyan-400',
+        badgeClass: 'bg-cyan-400 text-[#041E27] border border-cyan-300 font-bold',
+        canvasFillHex: '#0B4354',
+        canvasAccentHex: '#22D3EE',
+        canvasTextHex: '#A5F3FC',
+      };
+    case 'RSM':
+      return {
+        tier,
+        trClass: 'bg-[#54162C] hover:bg-[#6B1D38]',
+        firstCellBorderClass: 'border-l-[6px] border-l-rose-400',
+        badgeClass: 'bg-rose-400 text-[#290512] border border-rose-300 font-bold',
+        canvasFillHex: '#54162C',
+        canvasAccentHex: '#FB7185',
+        canvasTextHex: '#FECDD3',
+      };
+    default:
+      return {
+        tier,
+        trClass: 'odd:bg-[#091322] even:bg-[#0D1A2E] hover:bg-[#142847]',
+        firstCellBorderClass: '',
+        badgeClass: 'text-[#D4E2F4]',
+        canvasFillHex: '#091322',
+        canvasAccentHex: '',
+        canvasTextHex: '#D4E2F4',
+      };
+  }
+}
+
 export function isDistributionMember(member: Member): boolean {
   if ((member.memberCategory || '').toLowerCase() === 'distribution') return true;
   const desig = normalizeText(member.designation).toLowerCase();
@@ -216,6 +307,18 @@ export function isDistributionMember(member: Member): boolean {
     desig.includes('store officer') ||
     desig.includes('packer')
   );
+}
+
+function naturalCompare(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function compareTextBlanksLast(aRaw: string, bRaw: string): number {
+  const a = normalizeText(aRaw);
+  const b = normalizeText(bRaw);
+  const blankDiff = Number(a.length === 0) - Number(b.length === 0);
+  if (blankDiff !== 0) return blankDiff;
+  return naturalCompare(a, b);
 }
 
 function teamSectionRank(designation: string): number {
@@ -248,30 +351,61 @@ export function compareByTeamHierarchyFields(
   if (secA !== secB) return secA - secB;
 
   if (secA === 0) {
-    const areaA = normalizeText(a.area).toLowerCase();
-    const areaB = normalizeText(b.area).toLowerCase();
-    const blankDiff = Number(areaA.length === 0) - Number(areaB.length === 0);
-    if (blankDiff !== 0) return blankDiff;
-    if (areaA !== areaB) return areaA.localeCompare(areaB);
+    const depotDiff = compareTextBlanksLast(a.depot, b.depot);
+    if (depotDiff !== 0) return depotDiff;
+    const areaDiff = compareTextBlanksLast(a.area, b.area);
+    if (areaDiff !== 0) return areaDiff;
     const roleDiff = areaRoleRank(a.designation) - areaRoleRank(b.designation);
     if (roleDiff !== 0) return roleDiff;
   } else {
-    const depotA = normalizeText(a.depot).toLowerCase();
-    const depotB = normalizeText(b.depot).toLowerCase();
-    const blankDiff = Number(depotA.length === 0) - Number(depotB.length === 0);
-    if (blankDiff !== 0) return blankDiff;
-    if (depotA !== depotB) return depotA.localeCompare(depotB);
+    const depotDiff = compareTextBlanksLast(a.depot, b.depot);
+    if (depotDiff !== 0) return depotDiff;
     const roleDiff = depotBottomRoleRank(a.designation) - depotBottomRoleRank(b.designation);
     if (roleDiff !== 0) return roleDiff;
   }
 
-  const nameA = normalizeText(a.name).toLowerCase();
-  const nameB = normalizeText(b.name).toLowerCase();
-  if (nameA !== nameB) return nameA.localeCompare(nameB);
-  return String(a.code || '')
-    .trim()
-    .toLowerCase()
-    .localeCompare(String(b.code || '').trim().toLowerCase());
+  const nameA = normalizeText(a.name);
+  const nameB = normalizeText(b.name);
+  if (nameA.toLowerCase() !== nameB.toLowerCase()) return naturalCompare(nameA, nameB);
+  return naturalCompare(String(a.code || '').trim(), String(b.code || '').trim());
+}
+
+export function sortTeamByHierarchy<T>(
+  items: T[],
+  getFields: (item: T) => {
+    designation: string;
+    area: string;
+    depot: string;
+    name: string;
+    code: string;
+  }
+): T[] {
+  const areaDepotMap = new Map<string, string>();
+  for (const item of items) {
+    const f = getFields(item);
+    const cleanArea = normalizeText(f.area).toLowerCase();
+    const cleanDepot = normalizeText(f.depot);
+    if (cleanArea && cleanDepot && !areaDepotMap.has(cleanArea)) {
+      areaDepotMap.set(cleanArea, cleanDepot);
+    }
+  }
+
+  return [...items].sort((a, b) => {
+    const fa = getFields(a);
+    const fb = getFields(b);
+    const areaKeyA = normalizeText(fa.area).toLowerCase();
+    const areaKeyB = normalizeText(fb.area).toLowerCase();
+    return compareByTeamHierarchyFields(
+      {
+        ...fa,
+        depot: normalizeText(fa.depot) || (areaKeyA ? areaDepotMap.get(areaKeyA) || '' : ''),
+      },
+      {
+        ...fb,
+        depot: normalizeText(fb.depot) || (areaKeyB ? areaDepotMap.get(areaKeyB) || '' : ''),
+      }
+    );
+  });
 }
 
 export function compareMembersByHierarchy(a: Member, b: Member): number {
@@ -516,11 +650,49 @@ export function buildScopedMemberSummaries(
     });
   }
 
-  return summaries.sort((a, b) => {
-    if (b.dues !== a.dues) return b.dues - a.dues;
-    if (b.totalSales !== a.totalSales) return b.totalSales - a.totalSales;
-    return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-  });
+  return sortTeamByHierarchy(summaries, (s) => s);
+}
+
+export function selectMpoOnlyTarget<T extends { designation?: string }>(
+  items: T[],
+  hasGlobalMpo?: boolean,
+  hasGlobalHierarchy?: boolean
+): T[] {
+  const explicitMpos = items.filter((i) => isMpoDesignation(i.designation));
+  if (explicitMpos.length > 0) return explicitMpos;
+  if (hasGlobalMpo) return [];
+  const localHierarchy = items.some(
+    (i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation)
+  );
+  if (hasGlobalHierarchy || localHierarchy) {
+    return items.filter(
+      (i) => !isAmDesignation(i.designation) && !isDepotLeaderDesignation(i.designation)
+    );
+  }
+  return items;
+}
+
+export function calculateSalesSheetMpoTotals(records: MonthlySalesRecord[]): {
+  totalRows: number;
+  mpoCount: number;
+  saleValue: number;
+  salesTp: number;
+  filteredToMpo: boolean;
+} {
+  const hasExplicitMpo = records.some((r) => isMpoDesignation(r.designation));
+  const hasHierarchyRole =
+    hasExplicitMpo ||
+    records.some(
+      (r) => isAmDesignation(r.designation) || isDepotLeaderDesignation(r.designation)
+    );
+  const target = selectMpoOnlyTarget(records, hasExplicitMpo, hasHierarchyRole);
+  return {
+    totalRows: records.length,
+    mpoCount: target.length,
+    saleValue: target.reduce((acc, r) => acc + Math.max(0, Number(r.tpPlusVat) || 0), 0),
+    salesTp: target.reduce((acc, r) => acc + Math.max(0, Number(r.tpSales) || 0), 0),
+    filteredToMpo: hasExplicitMpo || hasHierarchyRole,
+  };
 }
 
 export function calculateDepotNetSummary(
@@ -560,47 +732,24 @@ export function calculateDepotNetSummary(
     selectedMonth,
     scope
   );
-  const totalDues = summaries.reduce((acc, s) => acc + s.dues, 0);
 
-  const hasExplicitMpo = members.some((m) => isMpoDesignation(m.designation));
+  const hasExplicitMpo = summaries.some((s) => isMpoDesignation(s.designation));
   const hasHierarchyRole =
     hasExplicitMpo ||
-    members.some(
-      (m) =>
-        isAmDesignation(m.designation) ||
-        isAsmDesignation(m.designation) ||
-        isRscDesignation(m.designation) ||
-        isRsmDesignation(m.designation)
+    summaries.some(
+      (s) => isAmDesignation(s.designation) || isDepotLeaderDesignation(s.designation)
     );
 
-  let totalSales = 0;
-  if (hasExplicitMpo) {
-    const mpoIds = new Set(members.filter((m) => isMpoDesignation(m.designation)).map((m) => m.id));
-    totalSales = summaries
-      .filter((s) => mpoIds.has(s.memberId))
-      .reduce((acc, s) => acc + Math.max(0, s.totalSales), 0);
-  } else if (hasHierarchyRole) {
-    const mgrIds = new Set(
-      members
-        .filter(
-          (m) =>
-            isAmDesignation(m.designation) ||
-            isAsmDesignation(m.designation) ||
-            isRscDesignation(m.designation) ||
-            isRsmDesignation(m.designation)
-        )
-        .map((m) => m.id)
-    );
-    totalSales = summaries
-      .filter((s) => !mgrIds.has(s.memberId))
-      .reduce((acc, s) => acc + Math.max(0, s.totalSales), 0);
-  } else {
-    totalSales =
-      scopedSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0) +
-      (scope === 'all_time'
-        ? members.reduce((acc, m) => acc + Math.max(0, Number(m.salesAmount) || 0), 0)
-        : 0);
-  }
+  const mpoSummaries = selectMpoOnlyTarget(summaries, hasExplicitMpo, hasHierarchyRole);
+  const totalDues = mpoSummaries.reduce((acc, s) => acc + Math.max(0, s.dues), 0);
+
+  const totalSales =
+    hasExplicitMpo || hasHierarchyRole
+      ? mpoSummaries.reduce((acc, s) => acc + Math.max(0, s.totalSales), 0)
+      : scopedSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0) +
+        (scope === 'all_time'
+          ? members.reduce((acc, m) => acc + Math.max(0, Number(m.salesAmount) || 0), 0)
+          : 0);
 
   return {
     totalDeposits,
@@ -613,20 +762,30 @@ export function calculateDepotNetSummary(
   };
 }
 
-function compareSummaryHierarchy(a: MemberSalesDuesSummary, b: MemberSalesDuesSummary): number {
-  return compareByTeamHierarchyFields(a, b);
+function sortSummariesByHierarchy(items: MemberSalesDuesSummary[]): MemberSalesDuesSummary[] {
+  return sortTeamByHierarchy(items, (s) => s);
 }
 
 function aggregateGroup(
   key: string,
   title: string,
   leaderLabel: string,
-  items: MemberSalesDuesSummary[]
+  items: MemberSalesDuesSummary[],
+  options?: {
+    mpoOnlyTotals?: boolean;
+    hasGlobalMpo?: boolean;
+    hasGlobalHierarchy?: boolean;
+  }
 ): GroupedReportRow {
-  const totalTpSales = items.reduce((a, i) => a + i.uploadedTpSales, 0);
-  const totalTpPlusVat = items.reduce((a, i) => a + i.totalSales, 0);
-  const approvedJoma = items.reduce((a, i) => a + i.approvedJoma, 0);
-  const pendingJoma = items.reduce((a, i) => a + i.pendingJoma, 0);
+  const useMpoOnly = options?.mpoOnlyTotals !== false;
+  const totalItems = useMpoOnly
+    ? selectMpoOnlyTarget(items, options?.hasGlobalMpo, options?.hasGlobalHierarchy)
+    : items;
+
+  const totalTpSales = totalItems.reduce((a, i) => a + i.uploadedTpSales, 0);
+  const totalTpPlusVat = totalItems.reduce((a, i) => a + i.totalSales, 0);
+  const approvedJoma = totalItems.reduce((a, i) => a + i.approvedJoma, 0);
+  const pendingJoma = totalItems.reduce((a, i) => a + i.pendingJoma, 0);
   const dues = Math.max(0, totalTpPlusVat - approvedJoma);
   const advance = Math.max(0, approvedJoma - totalTpPlusVat);
 
@@ -642,48 +801,140 @@ function aggregateGroup(
     dues,
     advance,
     collectionPercent: calcPercent(approvedJoma, totalTpPlusVat),
-    members: [...items].sort(compareSummaryHierarchy),
+    members: sortSummariesByHierarchy(items),
   };
 }
 
 export function buildMpoWiseReport(
   allItems: MemberSalesDuesSummary[],
-  onlyMpoDesignation = true
+  onlyMpoDesignation = false
 ): { items: MemberSalesDuesSummary[]; filteredByMpoDesignation: boolean; hasExplicitMpoMembers: boolean } {
   const hasExplicitMpo = allItems.some((i) => isMpoDesignation(i.designation));
   const filtered =
     onlyMpoDesignation && hasExplicitMpo
       ? allItems.filter((i) => isMpoDesignation(i.designation))
       : [...allItems];
-  filtered.sort(compareSummaryHierarchy);
   return {
-    items: filtered,
+    items: sortSummariesByHierarchy(filtered),
     filteredByMpoDesignation: onlyMpoDesignation && hasExplicitMpo,
     hasExplicitMpoMembers: hasExplicitMpo,
   };
 }
 
-export function calculateMemberTotals(items: MemberSalesDuesSummary[]): ReportTotals {
-  const totalTpPlusVat = items.reduce((a, i) => a + i.totalSales, 0);
-  const approvedJoma = items.reduce((a, i) => a + i.approvedJoma, 0);
+export function calculateMemberTotals(
+  items: MemberSalesDuesSummary[],
+  mpoOnly = true
+): ReportTotals {
+  const hasExplicitMpo = items.some((i) => isMpoDesignation(i.designation));
+  const hasHierarchyRole =
+    hasExplicitMpo ||
+    items.some((i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation));
+  const targetItems = mpoOnly
+    ? selectMpoOnlyTarget(items, hasExplicitMpo, hasHierarchyRole)
+    : items;
+
+  const totalTpPlusVat = targetItems.reduce((a, i) => a + i.totalSales, 0);
+  const approvedJoma = targetItems.reduce((a, i) => a + i.approvedJoma, 0);
   return {
     rowCount: items.length,
-    memberCount: items.length,
-    totalTpSales: items.reduce((a, i) => a + i.uploadedTpSales, 0),
+    memberCount: targetItems.length,
+    totalTpSales: targetItems.reduce((a, i) => a + i.uploadedTpSales, 0),
     totalTpPlusVat,
     approvedJoma,
-    pendingJoma: items.reduce((a, i) => a + i.pendingJoma, 0),
-    dues: items.reduce((a, i) => a + i.dues, 0),
-    advance: items.reduce((a, i) => a + i.advance, 0),
+    pendingJoma: targetItems.reduce((a, i) => a + i.pendingJoma, 0),
+    dues: targetItems.reduce((a, i) => a + i.dues, 0),
+    advance: targetItems.reduce((a, i) => a + i.advance, 0),
     collectionPercent: calcPercent(approvedJoma, totalTpPlusVat),
   };
 }
 
-export function buildAsmDepotWiseReport(allItems: MemberSalesDuesSummary[]): GroupedReportRow[] {
+export function buildDepotWiseReport(allItems: MemberSalesDuesSummary[]): GroupedReportRow[] {
   if (allItems.length === 0) return [];
+  const hasGlobalMpo = allItems.some((i) => isMpoDesignation(i.designation));
+  const hasGlobalHierarchy =
+    hasGlobalMpo ||
+    allItems.some((i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation));
+
+  const areaDepotMap = new Map<string, string>();
+  for (const item of allItems) {
+    const cleanArea = normalizeText(item.area).toLowerCase();
+    const cleanDepot = normalizeText(item.depot);
+    if (cleanArea && cleanDepot && !areaDepotMap.has(cleanArea)) {
+      areaDepotMap.set(cleanArea, cleanDepot);
+    }
+  }
+
   const groups = new Map<string, MemberSalesDuesSummary[]>();
   for (const item of allItems) {
+    const cleanDepot =
+      normalizeText(item.depot) || areaDepotMap.get(normalizeText(item.area).toLowerCase()) || '';
+    const key = cleanDepot ? `DEPOT:${cleanDepot.toLowerCase()}` : 'UNASSIGNED';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(item);
+  }
+
+  return [...groups.entries()]
+    .map(([key, items]) => {
+      const displayDepot =
+        items
+          .map(
+            (i) =>
+              normalizeText(i.depot) || areaDepotMap.get(normalizeText(i.area).toLowerCase()) || ''
+          )
+          .find(Boolean) || 'Unassigned Depot';
+      const rsms = [...new Set(items.filter((i) => isRsmDesignation(i.designation)).map((i) => i.name))];
+      const rscs = [...new Set(items.filter((i) => isRscDesignation(i.designation)).map((i) => i.name))];
+      const asms = [...new Set(items.filter((i) => isAsmDesignation(i.designation)).map((i) => i.name))];
+      const ams = [...new Set(items.filter((i) => isAmDesignation(i.designation)).map((i) => i.name))];
+      const mpoCount = items.filter((i) => isMpoDesignation(i.designation)).length;
+      const areaCount = new Set(
+        items.map((i) => normalizeText(i.area).toLowerCase()).filter(Boolean)
+      ).size;
+
+      const parts: string[] = [];
+      if (rsms.length) parts.push(`RSM: ${rsms.join(', ')}`);
+      if (rscs.length) parts.push(`RSC: ${rscs.join(', ')}`);
+      if (asms.length) parts.push(`ASM: ${asms.join(', ')}`);
+      if (ams.length) parts.push(`AM: ${ams.join(', ')}`);
+      if (areaCount > 0) parts.push(`${areaCount} ${areaCount === 1 ? 'Area' : 'Areas'}`);
+      if (mpoCount > 0) parts.push(`${mpoCount} MPOs`);
+
+      return aggregateGroup(
+        key,
+        displayDepot,
+        parts.length > 0 ? parts.join(' • ') : 'Depot Consolidated Summary',
+        items,
+        { mpoOnlyTotals: true, hasGlobalMpo, hasGlobalHierarchy }
+      );
+    })
+    .sort((a, b) => {
+      const aUn = a.key === 'UNASSIGNED' ? 1 : 0;
+      const bUn = b.key === 'UNASSIGNED' ? 1 : 0;
+      if (aUn !== bUn) return aUn - bUn;
+      return naturalCompare(a.title, b.title);
+    });
+}
+
+export function buildAsmDepotWiseReport(allItems: MemberSalesDuesSummary[]): GroupedReportRow[] {
+  if (allItems.length === 0) return [];
+  const hasGlobalMpo = allItems.some((i) => isMpoDesignation(i.designation));
+  const hasGlobalHierarchy =
+    hasGlobalMpo ||
+    allItems.some((i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation));
+
+  const areaDepotMap = new Map<string, string>();
+  for (const item of allItems) {
+    const cleanArea = normalizeText(item.area).toLowerCase();
     const cleanDepot = normalizeText(item.depot);
+    if (cleanArea && cleanDepot && !areaDepotMap.has(cleanArea)) {
+      areaDepotMap.set(cleanArea, cleanDepot);
+    }
+  }
+
+  const groups = new Map<string, MemberSalesDuesSummary[]>();
+  for (const item of allItems) {
+    const cleanDepot =
+      normalizeText(item.depot) || areaDepotMap.get(normalizeText(item.area).toLowerCase()) || '';
     const key = cleanDepot ? `ASM_DEPOT:${cleanDepot.toLowerCase()}` : 'UNASSIGNED';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
@@ -692,10 +943,16 @@ export function buildAsmDepotWiseReport(allItems: MemberSalesDuesSummary[]): Gro
   return [...groups.entries()]
     .map(([key, items]) => {
       const displayDepot =
-        items.map((i) => normalizeText(i.depot)).find(Boolean) || 'Unassigned Depot';
+        items
+          .map(
+            (i) =>
+              normalizeText(i.depot) || areaDepotMap.get(normalizeText(i.area).toLowerCase()) || ''
+          )
+          .find(Boolean) || 'Unassigned Depot';
       const asms = [...new Set(items.filter((i) => isAsmDesignation(i.designation)).map((i) => i.name))];
       const rscs = [...new Set(items.filter((i) => isRscDesignation(i.designation)).map((i) => i.name))];
       const rsms = [...new Set(items.filter((i) => isRsmDesignation(i.designation)).map((i) => i.name))];
+      const mpoCount = items.filter((i) => isMpoDesignation(i.designation)).length;
       const areaCount = new Set(
         items.map((i) => normalizeText(i.area).toLowerCase()).filter(Boolean)
       ).size;
@@ -705,15 +962,22 @@ export function buildAsmDepotWiseReport(allItems: MemberSalesDuesSummary[]): Gro
       if (rscs.length) parts.push(`RSC: ${rscs.join(', ')}`);
       if (rsms.length) parts.push(`RSM: ${rsms.join(', ')}`);
       if (areaCount > 0) parts.push(`${areaCount} ${areaCount === 1 ? 'Area' : 'Areas'}`);
+      if (mpoCount > 0) parts.push(`${mpoCount} MPOs`);
 
       return aggregateGroup(
         key,
         displayDepot,
         parts.length > 0 ? parts.join(' • ') : 'Depot Consolidated Summary',
-        items
+        items,
+        { mpoOnlyTotals: true, hasGlobalMpo, hasGlobalHierarchy }
       );
     })
-    .sort((a, b) => b.totalTpPlusVat - a.totalTpPlusVat || b.dues - a.dues || a.title.localeCompare(b.title));
+    .sort((a, b) => {
+      const aUn = a.key === 'UNASSIGNED' ? 1 : 0;
+      const bUn = b.key === 'UNASSIGNED' ? 1 : 0;
+      if (aUn !== bUn) return aUn - bUn;
+      return naturalCompare(a.title, b.title);
+    });
 }
 
 export function buildAsmNameWiseReport(
@@ -729,6 +993,11 @@ export function buildAsmNameWiseReport(
       fallbackNotice: "No member has the 'ASM' designation assigned yet — showing depot-wise totals instead.",
     };
   }
+
+  const hasGlobalMpo = allItems.some((i) => isMpoDesignation(i.designation));
+  const hasGlobalHierarchy =
+    hasGlobalMpo ||
+    allItems.some((i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation));
 
   const asmCountByDepot = new Map<string, number>();
   for (const asm of asmItems) {
@@ -759,38 +1028,41 @@ export function buildAsmNameWiseReport(
     }
   }
 
-  const rows = asmItems
-    .map((asm) => {
-      const d = normalizeText(asm.depot);
-      const a = normalizeText(asm.area);
-      const dLower = d.toLowerCase();
-      const aLower = a.toLowerCase();
+  const sortedAsms = sortSummariesByHierarchy(asmItems);
+  const rows = sortedAsms.map((asm) => {
+    const d = normalizeText(asm.depot);
+    const a = normalizeText(asm.area);
+    const dLower = d.toLowerCase();
+    const aLower = a.toLowerCase();
 
-      let matched = [asm];
-      if (scopeMode === 'depot_team') {
-        const sameDepotCount = dLower ? asmCountByDepot.get(dLower) || 0 : 0;
-        const team =
-          sameDepotCount > 1 && dLower && aLower
-            ? itemsByDepotArea.get(`${dLower}||${aLower}`) || []
-            : dLower
-              ? itemsByDepot.get(dLower) || []
-              : aLower
-                ? itemsByArea.get(aLower) || []
-                : [asm];
-        const dedup = new Map<string, MemberSalesDuesSummary>();
-        [asm, ...team].forEach((m) => dedup.set(m.memberId, m));
-        matched = [...dedup.values()];
-      }
+    let matched = [asm];
+    if (scopeMode === 'depot_team') {
+      const sameDepotCount = dLower ? asmCountByDepot.get(dLower) || 0 : 0;
+      const team =
+        sameDepotCount > 1 && dLower && aLower
+          ? itemsByDepotArea.get(`${dLower}||${aLower}`) || []
+          : dLower
+            ? itemsByDepot.get(dLower) || []
+            : aLower
+              ? itemsByArea.get(aLower) || []
+              : [asm];
+      const dedup = new Map<string, MemberSalesDuesSummary>();
+      [asm, ...team].forEach((m) => dedup.set(m.memberId, m));
+      matched = [...dedup.values()];
+    }
 
-      const meta: string[] = [];
-      if (asm.code) meta.push(`Code: ${asm.code}`);
-      if (d) meta.push(`Depot: ${d}`);
-      if (a) meta.push(`Area: ${a}`);
-      if (meta.length === 0) meta.push('ASM');
+    const meta: string[] = [];
+    if (asm.code) meta.push(`Code: ${asm.code}`);
+    if (d) meta.push(`Depot: ${d}`);
+    if (a) meta.push(`Area: ${a}`);
+    if (meta.length === 0) meta.push('ASM');
 
-      return aggregateGroup(`ASM_NAME:${asm.memberId}`, asm.name, meta.join(' • '), matched);
-    })
-    .sort((a, b) => b.totalTpPlusVat - a.totalTpPlusVat || b.dues - a.dues || a.title.localeCompare(b.title));
+    return aggregateGroup(`ASM_NAME:${asm.memberId}`, asm.name, meta.join(' • '), matched, {
+      mpoOnlyTotals: scopeMode === 'depot_team',
+      hasGlobalMpo,
+      hasGlobalHierarchy,
+    });
+  });
 
   return { rows, hasExplicitAsmMembers: true };
 }
@@ -802,6 +1074,11 @@ export function buildAreaRoleWiseReport(
   if (allItems.length === 0) {
     return { rows: [], hasExplicitRoleMembers: false, fallbackShowingAllAreas: false };
   }
+
+  const hasGlobalMpo = allItems.some((i) => isMpoDesignation(i.designation));
+  const hasGlobalHierarchy =
+    hasGlobalMpo ||
+    allItems.some((i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation));
 
   const matchesRole = (item: MemberSalesDuesSummary) => {
     switch (roleFilter) {
@@ -823,6 +1100,13 @@ export function buildAreaRoleWiseReport(
   const matchingMembers = allItems.filter(matchesRole);
   const hasExplicit = matchingMembers.length > 0;
 
+  const depotsWithNamedAreas = new Set<string>();
+  for (const item of allItems) {
+    const a = normalizeText(item.area);
+    const d = normalizeText(item.depot).toLowerCase();
+    if (a && d) depotsWithNamedAreas.add(d);
+  }
+
   const groups = new Map<string, MemberSalesDuesSummary[]>();
   const allDepotLeaders = new Map<string, MemberSalesDuesSummary[]>();
 
@@ -832,12 +1116,13 @@ export function buildAreaRoleWiseReport(
     if (!cleanArea && cleanDepotLower) {
       if (!allDepotLeaders.has(cleanDepotLower)) allDepotLeaders.set(cleanDepotLower, []);
       allDepotLeaders.get(cleanDepotLower)!.push(item);
+      if (isDepotLeaderDesignation(item.designation) && depotsWithNamedAreas.has(cleanDepotLower)) {
+        continue;
+      }
     }
     const key = cleanArea
       ? `AREA:${cleanArea.toLowerCase()}`
-      : isAmDesignation(item.designation) ||
-          isRscDesignation(item.designation) ||
-          isRsmDesignation(item.designation)
+      : isAmDesignation(item.designation) || isDepotLeaderDesignation(item.designation)
         ? `ROLE:${normalizeText(item.name).toLowerCase()}`
         : 'UNASSIGNED';
     if (!groups.has(key)) groups.set(key, []);
@@ -867,7 +1152,7 @@ export function buildAreaRoleWiseReport(
 
   const effectiveEntries = filteredEntries.length > 0 ? filteredEntries : allEntries;
 
-  const rows = effectiveEntries
+  const rowsWithSortMeta = effectiveEntries
     .map(([key, groupItems]) => {
       const displayArea = groupItems.map((i) => normalizeText(i.area)).find(Boolean);
       const depotsLower = [
@@ -900,7 +1185,7 @@ export function buildAreaRoleWiseReport(
         parts.push(`AM: ${amLeaders.join(', ')}`);
       }
 
-      const depotsDisplay = [...new Set(groupItems.map((i) => i.depot).filter(Boolean))];
+      const depotsDisplay = [...new Set(groupItems.map((i) => normalizeText(i.depot)).filter(Boolean))];
       const leaderLabel =
         parts.length > 0
           ? parts.join(' • ')
@@ -908,12 +1193,29 @@ export function buildAreaRoleWiseReport(
             ? `Depot: ${depotsDisplay.join(', ')}`
             : `${roleFilter} / Area Group`;
 
-      return aggregateGroup(key, title, leaderLabel, groupItems);
+      return {
+        primaryDepot: depotsDisplay[0] || '',
+        isNamedArea: Boolean(displayArea),
+        row: aggregateGroup(key, title, leaderLabel, groupItems, {
+          mpoOnlyTotals: true,
+          hasGlobalMpo,
+          hasGlobalHierarchy,
+        }),
+      };
     })
-    .sort((a, b) => b.totalTpPlusVat - a.totalTpPlusVat || b.dues - a.dues || a.title.localeCompare(b.title));
+    .sort((a, b) => {
+      const aUn = a.row.key === 'UNASSIGNED' ? 1 : 0;
+      const bUn = b.row.key === 'UNASSIGNED' ? 1 : 0;
+      if (aUn !== bUn) return aUn - bUn;
+      const areaTypeDiff = Number(!a.isNamedArea) - Number(!b.isNamedArea);
+      if (areaTypeDiff !== 0) return areaTypeDiff;
+      const depotDiff = compareTextBlanksLast(a.primaryDepot, b.primaryDepot);
+      if (depotDiff !== 0) return depotDiff;
+      return naturalCompare(a.row.title, b.row.title);
+    });
 
   return {
-    rows,
+    rows: rowsWithSortMeta.map((x) => x.row),
     hasExplicitRoleMembers: hasExplicit,
     fallbackShowingAllAreas: roleFilter !== 'ALL' && !hasExplicit,
   };
@@ -921,9 +1223,24 @@ export function buildAreaRoleWiseReport(
 
 export function buildRegionWiseReport(allItems: MemberSalesDuesSummary[]): GroupedReportRow[] {
   if (allItems.length === 0) return [];
+  const hasGlobalMpo = allItems.some((i) => isMpoDesignation(i.designation));
+  const hasGlobalHierarchy =
+    hasGlobalMpo ||
+    allItems.some((i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation));
+
+  const areaDepotMap = new Map<string, string>();
+  for (const item of allItems) {
+    const cleanArea = normalizeText(item.area).toLowerCase();
+    const cleanDepot = normalizeText(item.depot);
+    if (cleanArea && cleanDepot && !areaDepotMap.has(cleanArea)) {
+      areaDepotMap.set(cleanArea, cleanDepot);
+    }
+  }
+
   const groups = new Map<string, MemberSalesDuesSummary[]>();
   for (const item of allItems) {
-    const cleanDepot = normalizeText(item.depot);
+    const cleanDepot =
+      normalizeText(item.depot) || areaDepotMap.get(normalizeText(item.area).toLowerCase()) || '';
     const key = cleanDepot ? `REGION:${cleanDepot.toLowerCase()}` : 'UNASSIGNED';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
@@ -932,25 +1249,38 @@ export function buildRegionWiseReport(allItems: MemberSalesDuesSummary[]): Group
   return [...groups.entries()]
     .map(([key, items]) => {
       const displayRegion =
-        items.map((i) => normalizeText(i.depot)).find(Boolean) || 'Unassigned Region / Depot';
+        items
+          .map(
+            (i) =>
+              normalizeText(i.depot) || areaDepotMap.get(normalizeText(i.area).toLowerCase()) || ''
+          )
+          .find(Boolean) || 'Unassigned Region / Depot';
       const rms = [
         ...new Set(items.filter((i) => isRsmDesignation(i.designation)).map((i) => i.name)),
       ];
+      const mpoCount = items.filter((i) => isMpoDesignation(i.designation)).length;
       const areaCount = new Set(
         items.map((i) => normalizeText(i.area).toLowerCase()).filter(Boolean)
       ).size;
       const parts: string[] = [];
-      if (rms.length) parts.push(`RM: ${rms.join(', ')}`);
+      if (rms.length) parts.push(`RSM: ${rms.join(', ')}`);
       if (areaCount > 0) parts.push(`${areaCount} ${areaCount === 1 ? 'Area' : 'Areas'}`);
+      if (mpoCount > 0) parts.push(`${mpoCount} MPOs`);
 
       return aggregateGroup(
         key,
         displayRegion,
         parts.length > 0 ? parts.join(' • ') : 'Region / Depot Summary',
-        items
+        items,
+        { mpoOnlyTotals: true, hasGlobalMpo, hasGlobalHierarchy }
       );
     })
-    .sort((a, b) => b.totalTpPlusVat - a.totalTpPlusVat || b.dues - a.dues || a.title.localeCompare(b.title));
+    .sort((a, b) => {
+      const aUn = a.key === 'UNASSIGNED' ? 1 : 0;
+      const bUn = b.key === 'UNASSIGNED' ? 1 : 0;
+      if (aUn !== bUn) return aUn - bUn;
+      return naturalCompare(a.title, b.title);
+    });
 }
 
 export function buildAllDaSummaries(

@@ -182,3 +182,41 @@ export async function verifyMemberCredentials(
 
   return { status: 'wrong_password' };
 }
+
+export function normalizeMemberCode(rawCode: string | undefined): string {
+  return String(rawCode || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 50);
+}
+
+export function validateMemberCode(
+  rawCode: string,
+  members: Member[],
+  options?: {
+    excludeMemberId?: string;
+    adminLoginId?: string;
+  }
+): string | null {
+  const cleaned = normalizeMemberCode(rawCode);
+  if (cleaned.length < 2) {
+    return 'Login ID (Code) must be at least 2 characters.';
+  }
+  if (cleaned.length > 50) {
+    return 'Login ID (Code) must be 50 characters or fewer.';
+  }
+  const lower = cleaned.toLowerCase();
+  const adminId = String(options?.adminLoginId || 'rangpur').trim().toLowerCase();
+  if (adminId && lower === adminId) {
+    return `Code "${cleaned}" is reserved for Admin Login ID. Please choose another Code.`;
+  }
+  const conflict = members.find(
+    (m) =>
+      m.id !== options?.excludeMemberId &&
+      normalizeMemberCode(m.code).toLowerCase() === lower
+  );
+  if (conflict) {
+    return `Code "${cleaned}" is already assigned to ${conflict.name}.`;
+  }
+  return null;
+}

@@ -5,8 +5,13 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
-  const basePath = process.env.VITE_BASE_PATH || '/';
+export default defineConfig(({ command }) => {
+  const rawBase =
+    command === 'build' && process.env.GITHUB_ACTIONS === 'true'
+      ? process.env.VITE_BASE_PATH || '/Netai-/'
+      : '/';
+  const basePath =
+    rawBase === '/' ? '/' : `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
 
   return {
     base: basePath,
@@ -82,8 +87,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

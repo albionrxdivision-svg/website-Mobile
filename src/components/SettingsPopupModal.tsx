@@ -5,6 +5,7 @@ import {
   CloudOff,
   Database,
   Globe,
+  HardDrive,
   Landmark,
   Lock,
   PhoneCall,
@@ -28,7 +29,8 @@ export interface SettingsMenuItem {
 
 export function buildSettingsMenuItems(
   appState: DepotAppState,
-  cloudUser: User | null
+  cloudUser: User | null,
+  driveConnected = false
 ): SettingsMenuItem[] {
   const salesCount = appState.members.filter((m) => !isDistributionMember(m)).length;
   const distCount = appState.members.filter((m) => isDistributionMember(m)).length;
@@ -91,6 +93,15 @@ export function buildSettingsMenuItems(
       Icon: cloudUser ? Cloud : CloudOff,
     },
     {
+      id: 'google_drive',
+      label: 'Google Drive Storage',
+      subtitle: driveConnected
+        ? 'Drive connected · Save & restore backups'
+        : 'Store & restore depot data in Google Drive',
+      badge: driveConnected ? 'Connected' : 'Drive',
+      Icon: HardDrive,
+    },
+    {
       id: 'backup_restore',
       label: 'JSON Backup & Picture Export',
       subtitle: 'Export PNG report, backup & restore JSON',
@@ -111,6 +122,7 @@ interface SettingsPopupModalProps {
   isOpen: boolean;
   appState: DepotAppState;
   cloudUser: User | null;
+  driveConnected?: boolean;
   activeSubPage: SettingsSubPage;
   isSettingsTabActive: boolean;
   onSelectSubPage: (sub: Exclude<SettingsSubPage, 'main'>) => void;
@@ -121,6 +133,7 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
   isOpen,
   appState,
   cloudUser,
+  driveConnected = false,
   activeSubPage,
   isSettingsTabActive,
   onSelectSubPage,
@@ -137,7 +150,7 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
 
   if (!isOpen) return null;
 
-  const menuItems = buildSettingsMenuItems(appState, cloudUser);
+  const menuItems = buildSettingsMenuItems(appState, cloudUser, driveConnected);
 
   return (
     <div

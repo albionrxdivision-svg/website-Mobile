@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   ChevronLeft,
   ChevronRight,
@@ -25,13 +27,17 @@ import {
   WEBSITE_BASE_URL,
 } from './data/bankDirectory';
 import {
+  DEFAULT_CLOUD_SYNC_EMAIL,
   attachDepotCloudListeners,
+  clearDriveAccessToken,
+  connectGoogleDriveOAuth,
   consumeGoogleRedirectResult,
   deleteCloudMember,
   deleteCloudMonthlySales,
   deleteCloudTakaJoma,
   deleteCloudTransaction,
   extractCloudErrorMessage,
+  getDriveAccessToken,
   pushAllLocalStateToCloud,
   setupCapacitorGoogleAuthListener,
   signInWithGoogleCloud,
@@ -40,6 +46,7 @@ import {
   subscribeAuthUser,
   updateCloudTakaJomaStatus,
   writeCloudAdminAuth,
+  writeCloudDriveBackupMeta,
   writeCloudMember,
   writeCloudMemberAppLink,
   writeCloudMonthlySales,
@@ -47,8 +54,11 @@ import {
   writeCloudTakaJoma,
   writeCloudTransaction,
 } from './services/cloudSync';
+import { DriveBackupPayload, DriveBackupPrefs } from './services/googleDriveSync';
 import {
   hashPasswordPbkdf2,
+  normalizeMemberCode,
+  validateMemberCode,
   verifyAdminCredentials,
   verifyMemberCredentials,
 } from './utils/passwordHasher';
@@ -107,6 +117,38 @@ declare global {
 const STORAGE_STATE_KEY = 'rangpur_depot_web_state_v1';
 const STORAGE_SESSION_KEY = 'rangpur_depot_session_v1';
 const VOICE_PREFS_KEY = 'rangpur_depot_voice_prefs_v1';
+const CLOUD_EMAIL_HINT_KEY = 'rangpur_depot_cloud_email_v1';
+const DRIVE_PREFS_KEY = 'rangpur_depot_drive_prefs_v1';
+const AUTO_SYNC_KEY = 'rangpur_depot_auto_sync_v1';
+const AUTO_APP_UPDATE_KEY = 'rangpur_depot_auto_app_update_v1';
+
+function loadBooleanPref(key: string, fallback: boolean): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    return raw !== 'false';
+  } catch {
+    return fallback;
+  }
+}
+
+const DEFAULT_DRIVE_PREFS: DriveBackupPrefs = {
+  lastBackupAtMs: 0,
+  lastBackupSummary: '',
+  lastFileId: '',
+  lastFileName: '',
+  driveEmail: '',
+};
+
+function loadDrivePrefs(): DriveBackupPrefs {
+  try {
+    const raw = localStorage.getItem(DRIVE_PREFS_KEY);
+    if (!raw) return DEFAULT_DRIVE_PREFS;
+    return { ...DEFAULT_DRIVE_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_DRIVE_PREFS;
+  }
+}
 
 interface SavedAppSession {
   role: 'admin' | 'member';
@@ -203,7 +245,27 @@ export default function App() {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [cloudError, setCloudError] = useState<string>('');
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
+  // In-memory only OAuth token state (never persisted to localStorage or sessionStorage)
+  const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() => getDriveAccessToken());
+  const [driveBusy, setDriveBusy] = useState<boolean>(false);
+  const [driveError, setDriveError] = useState<string>('');
+  const [drivePrefs, setDrivePrefs] = useState<DriveBackupPrefs>(loadDrivePrefs);
+  const [preferredCloudEmail, setPreferredCloudEmail] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(CLOUD_EMAIL_HINT_KEY);
+      return saved && saved.trim() ? saved.trim() : DEFAULT_CLOUD_SYNC_EMAIL;
+    } catch {
+      return DEFAULT_CLOUD_SYNC_EMAIL;
+    }
+  });
   const [cloudRefreshNonce, setCloudRefreshNonce] = useState<number>(0);
+  const [lastCloudSyncAtMs, setLastCloudSyncAtMs] = useState<number>(0);
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState<boolean>(() =>
+    loadBooleanPref(AUTO_SYNC_KEY, true)
+  );
+  const [autoAppUpdateEnabled, setAutoAppUpdateEnabled] = useState<boolean>(() =>
+    loadBooleanPref(AUTO_APP_UPDATE_KEY, true)
+  );
   const [apkBridgeReturnUrl, setApkBridgeReturnUrl] = useState<string>('');
   const isApkAuthBridge = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -245,6 +307,33 @@ export default function App() {
     } catch {
       // Ignore
     }
+  }, []);
+
+  const handleToggleAutoSync = useCallback((enabled: boolean) => {
+    setAutoSyncEnabled(enabled);
+    try {
+      localStorage.setItem(AUTO_SYNC_KEY, String(enabled));
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleToggleAutoAppUpdate = useCallback((enabled: boolean) => {
+    setAutoAppUpdateEnabled(enabled);
+    try {
+      localStorage.setItem(AUTO_APP_UPDATE_KEY, String(enabled));
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleCheckAppUpdate = useCallback(async (): Promise<
+    'updated' | 'up_to_date' | 'unavailable'
+  > => {
+    if (typeof window !== 'undefined' && typeof window.__checkDepotAppUpdate === 'function') {
+      return window.__checkDepotAppUpdate();
+    }
+    return 'unavailable';
   }, []);
 
   // Read ?member=CODE URL query param
@@ -348,27 +437,35 @@ export default function App() {
   // Firebase Auth & Firestore Live Sync
   useEffect(() => {
     let active = true;
-    const unsubAuth = subscribeAuthUser((user) => {
+    const unsubAuth = subscribeAuthUser((user, accessToken) => {
       if (!active) return;
       setCloudUser(user);
-      if (user) setCloudError('');
+      setDriveAccessToken(user ? accessToken : null);
+      if (user) {
+        setCloudError('');
+        setDriveError('');
+      }
     });
 
     const unsubCapacitorAuth = setupCapacitorGoogleAuthListener(
       (user) => {
         if (!active) return;
         setCloudUser(user);
+        setDriveAccessToken(getDriveAccessToken());
         setCloudError('');
+        setDriveError('');
         setCloudBusy(false);
+        setDriveBusy(false);
       },
       (err) => {
         if (!active) return;
         setCloudBusy(false);
+        setDriveBusy(false);
         setCloudError(extractCloudErrorMessage(err, 'Google Sign-In failed in mobile app.'));
       }
     );
 
-    void consumeGoogleRedirectResult().then(({ user, apkDeepLinkUrl, error }) => {
+    void consumeGoogleRedirectResult().then(({ user, accessToken, apkDeepLinkUrl, error }) => {
       if (!active) return;
       if (apkDeepLinkUrl && isApkAuthBridge) {
         setApkBridgeReturnUrl(apkDeepLinkUrl);
@@ -377,12 +474,16 @@ export default function App() {
       }
       if (user) {
         setCloudUser(user);
+        if (accessToken) {
+          setDriveAccessToken(accessToken);
+        }
         setCloudError('');
+        setDriveError('');
       } else if (error) {
         const firebaseErr = error as { code?: string; message?: string };
         if (firebaseErr?.code === 'auth/unauthorized-domain') {
           setCloudError(
-            `Add "${window.location.hostname}" under Firebase Console -> Authentication -> Authorized domains to enable live Google Cloud Sync on this host, or use JSON Backup Import below.`
+            `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
           );
         } else {
           setCloudError(
@@ -400,14 +501,16 @@ export default function App() {
   }, [isApkAuthBridge]);
 
   useEffect(() => {
-    if (!cloudUser) return;
+    if (!cloudUser || !autoSyncEnabled) return;
     const detach = attachDepotCloudListeners(cloudUser.uid, {
       onTransactions: (transactions) => {
         setCloudError('');
+        setLastCloudSyncAtMs(Date.now());
         persistState((prev) => ({ ...prev, transactions }));
       },
       onMembers: (members) => {
         setCloudError('');
+        setLastCloudSyncAtMs(Date.now());
         persistState((prev) => {
           const existingById = new Map(prev.members.map((m) => [m.id, m]));
           const existingByCode = new Map(
@@ -436,13 +539,42 @@ export default function App() {
       },
       onTakaJoma: (memberTakaJoma) => {
         setCloudError('');
+        setLastCloudSyncAtMs(Date.now());
         persistState((prev) => ({ ...prev, memberTakaJoma }));
       },
       onMonthlySales: (monthlySales) => {
         setCloudError('');
-        persistState((prev) => ({ ...prev, monthlySales }));
+        setLastCloudSyncAtMs(Date.now());
+        persistState((prev) => {
+          const prevById = new Map(prev.monthlySales.map((s) => [s.id, s]));
+          const prevByCodeMonth = new Map(
+            prev.monthlySales
+              .filter((s) => s.code && s.yearMonth)
+              .map((s) => [`${s.yearMonth}:${s.code.trim().toLowerCase()}`, s])
+          );
+          const mergedSales = monthlySales.map((incoming) => {
+            const localMatch =
+              prevById.get(incoming.id) ||
+              (incoming.code
+                ? prevByCodeMonth.get(
+                    `${incoming.yearMonth}:${incoming.code.trim().toLowerCase()}`
+                  )
+                : undefined);
+            if (!localMatch) return incoming;
+            return {
+              ...localMatch,
+              ...incoming,
+              designation: incoming.designation || localMatch.designation || '',
+              area: incoming.area || localMatch.area || '',
+              market: incoming.market || localMatch.market || '',
+              zone: incoming.zone || localMatch.zone || '',
+            };
+          });
+          return { ...prev, monthlySales: mergedSales };
+        });
       },
       onAppConfig: (docs) => {
+        setLastCloudSyncAtMs(Date.now());
         const authDoc = docs.find((d) => d.id === 'admin_auth');
         const linkDoc = docs.find((d) => d.id === 'member_app_link');
         const payDoc = docs.find((d) => d.id === 'online_payment');
@@ -510,7 +642,65 @@ export default function App() {
       onError: (msg) => setCloudError(msg),
     });
     return () => detach();
-  }, [cloudUser, cloudRefreshNonce, persistState]);
+  }, [cloudUser, autoSyncEnabled, cloudRefreshNonce, persistState]);
+
+  // Cross-tab localStorage sync + foreground resume check so Admin changes reflect immediately
+  useEffect(() => {
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key !== STORAGE_STATE_KEY || !e.newValue) return;
+      try {
+        const parsed = JSON.parse(e.newValue);
+        setAppState((prev) => ({
+          ...prev,
+          ...parsed,
+          onlinePaymentConfig: parsed.onlinePaymentConfig || prev.onlinePaymentConfig,
+          adminAuth: {
+            ...prev.adminAuth,
+            ...(parsed.adminAuth || {}),
+          },
+        }));
+      } catch {
+        // Ignore malformed storage payload
+      }
+    };
+
+    const handleResumeSync = () => {
+      if (autoAppUpdateEnabled) {
+        void handleCheckAppUpdate();
+      }
+      if (autoSyncEnabled && cloudUserRef.current) {
+        setCloudRefreshNonce((n) => n + 1);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        handleResumeSync();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageSync);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let appStateHandle: { remove: () => Promise<void> } | null = null;
+    if (Capacitor.isNativePlatform()) {
+      void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          handleResumeSync();
+        }
+      }).then((h) => {
+        appStateHandle = h;
+      });
+    }
+
+    return () => {
+      window.removeEventListener('storage', handleStorageSync);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (appStateHandle) {
+        void appStateHandle.remove().catch(() => {});
+      }
+    };
+  }, [autoSyncEnabled, autoAppUpdateEnabled, handleCheckAppUpdate]);
 
   // Calculations
   const netSummary = useMemo(
@@ -565,24 +755,93 @@ export default function App() {
 
   // Handlers
   const handleSaveMember = async (memberInput: Omit<Member, 'id'>, editingId?: string) => {
+    const cleanCode = normalizeMemberCode(memberInput.code);
+    const codeErr = validateMemberCode(cleanCode, appStateRef.current.members, {
+      excludeMemberId: editingId,
+      adminLoginId: appStateRef.current.adminAuth.loginId,
+    });
+    if (codeErr) {
+      throw new Error(codeErr);
+    }
+
     if (editingId) {
       let updatedMember: Member | undefined;
-      persistState((prev) => ({
-        ...prev,
-        members: prev.members.map((m) => {
+      let oldCodeLower = '';
+      const updatedSalesRecords: MonthlySalesRecord[] = [];
+      const updatedDeposits: MemberTakaJoma[] = [];
+
+      persistState((prev) => {
+        const existing = prev.members.find((m) => m.id === editingId);
+        oldCodeLower = normalizeMemberCode(existing?.code).toLowerCase();
+        const codeChanged = Boolean(oldCodeLower && oldCodeLower !== cleanCode.toLowerCase());
+
+        const nextMembers = prev.members.map((m) => {
           if (m.id !== editingId) return m;
+          const nextIsDefault =
+            memberInput.isDefaultPassword !== undefined
+              ? memberInput.isDefaultPassword
+              : m.isDefaultPassword;
+          const nextPasswordHash =
+            memberInput.passwordHash !== undefined
+              ? memberInput.passwordHash
+              : nextIsDefault
+                ? ''
+                : m.passwordHash;
           updatedMember = {
             ...m,
             ...memberInput,
+            code: cleanCode,
+            passwordHash: nextPasswordHash,
+            isDefaultPassword: nextIsDefault,
             id: m.id,
             createdAtMs: m.createdAtMs || Date.now(),
           };
           return updatedMember;
-        }),
-      }));
+        });
+
+        const nextSales = codeChanged
+          ? prev.monthlySales.map((s) => {
+              if (normalizeMemberCode(s.code).toLowerCase() === oldCodeLower) {
+                const patched = { ...s, code: cleanCode, updatedAtMs: Date.now() };
+                updatedSalesRecords.push(patched);
+                return patched;
+              }
+              return s;
+            })
+          : prev.monthlySales;
+
+        const nextDeposits = codeChanged
+          ? prev.memberTakaJoma.map((d) => {
+              const matchesMember =
+                d.memberId === editingId ||
+                (normalizeMemberCode(d.code).toLowerCase() === oldCodeLower &&
+                  (!d.memberId || d.memberId === 'admin_manual'));
+              if (matchesMember) {
+                const patched = { ...d, code: cleanCode };
+                updatedDeposits.push(patched);
+                return patched;
+              }
+              return d;
+            })
+          : prev.memberTakaJoma;
+
+        return {
+          ...prev,
+          members: nextMembers,
+          monthlySales: nextSales,
+          memberTakaJoma: nextDeposits,
+        };
+      });
+
       if (cloudUser && updatedMember) {
         try {
           await writeCloudMember(cloudUser.uid, updatedMember);
+          for (const rec of updatedSalesRecords) {
+            await writeCloudMonthlySales(cloudUser.uid, rec).catch(() => {});
+          }
+          for (const dep of updatedDeposits) {
+            await writeCloudTakaJoma(cloudUser.uid, dep).catch(() => {});
+          }
         } catch (err) {
           setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
         }
@@ -592,6 +851,10 @@ export default function App() {
 
     const newMember: Member = {
       ...memberInput,
+      code: cleanCode,
+      passwordHash: memberInput.passwordHash || '',
+      isDefaultPassword:
+        memberInput.isDefaultPassword ?? !(memberInput.passwordHash && memberInput.passwordHash.length > 0),
       id: `web_m_${Date.now()}`,
       createdAtMs: Date.now(),
     };
@@ -836,27 +1099,76 @@ export default function App() {
     }
   };
 
-  const handleBulkSaveSales = async (records: MonthlySalesRecord[]) => {
+  const handleBulkSaveSales = async (
+    records: MonthlySalesRecord[],
+    replaceMonth = false
+  ) => {
+    const targetMonths = new Set(records.map((r) => r.yearMonth));
+    const removedIds: string[] = [];
+
     persistState((prev) => {
-      const next = [...prev.monthlySales];
+      const base = replaceMonth
+        ? prev.monthlySales.filter((s) => {
+            const remove = targetMonths.has(s.yearMonth);
+            if (remove) removedIds.push(s.id);
+            return !remove;
+          })
+        : [...prev.monthlySales];
+      const next = [...base];
       for (const rec of records) {
         const idx = next.findIndex(
           (s) =>
             s.yearMonth === rec.yearMonth &&
             (s.id === rec.id ||
-              (s.code && rec.code && s.code.toLowerCase() === rec.code.toLowerCase()))
+              (s.code &&
+                rec.code &&
+                s.code.trim().toLowerCase() === rec.code.trim().toLowerCase()) ||
+              (!s.code &&
+                !rec.code &&
+                s.name.trim().toLowerCase() === rec.name.trim().toLowerCase()))
         );
         if (idx >= 0) next[idx] = rec;
         else next.push(rec);
       }
       return { ...prev, monthlySales: next };
     });
+
     if (cloudUser) {
+      for (const delId of removedIds) {
+        if (!records.some((r) => r.id === delId)) {
+          try {
+            await deleteCloudMonthlySales(cloudUser.uid, delId);
+          } catch {
+            // Continue cleanup
+          }
+        }
+      }
       for (const rec of records) {
         try {
           await writeCloudMonthlySales(cloudUser.uid, rec);
         } catch {
           // Continue bulk write
+        }
+      }
+    }
+  };
+
+  const handleClearSalesMonth = async (yearMonth: string) => {
+    const targetIds = appStateRef.current.monthlySales
+      .filter((s) => s.yearMonth === yearMonth)
+      .map((s) => s.id);
+    if (targetIds.length === 0) return;
+
+    persistState((prev) => ({
+      ...prev,
+      monthlySales: prev.monthlySales.filter((s) => s.yearMonth !== yearMonth),
+    }));
+    if (cloudUser) {
+      for (const id of targetIds) {
+        try {
+          await deleteCloudMonthlySales(cloudUser.uid, id);
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Cloud sales delete failed.'));
         }
       }
     }
@@ -876,19 +1188,31 @@ export default function App() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleUpdatePreferredCloudEmail = useCallback((email: string) => {
+    const clean = email.trim() || DEFAULT_CLOUD_SYNC_EMAIL;
+    setPreferredCloudEmail(clean);
+    try {
+      localStorage.setItem(CLOUD_EMAIL_HINT_KEY, clean);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleGoogleSignIn = async (overrideHintEmail?: string) => {
     setCloudError('');
     setCloudBusy(true);
     try {
-      const user = await signInWithGoogleCloud(appState.memberAppDownloadUrl);
+      const hint = overrideHintEmail !== undefined ? overrideHintEmail : preferredCloudEmail;
+      const user = await signInWithGoogleCloud(appState.memberAppDownloadUrl, hint);
       if (user) {
         setCloudUser(user);
+        setDriveAccessToken(getDriveAccessToken());
       }
     } catch (err: unknown) {
       const firebaseErr = err as { code?: string; message?: string };
       if (firebaseErr?.code === 'auth/unauthorized-domain') {
         setCloudError(
-          `Add "${window.location.hostname}" under Firebase Console -> Authentication -> Authorized domains to enable live Google Cloud Sync on this host, or use JSON Backup Import below.`
+          `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
         );
       } else if (firebaseErr?.code === 'auth/network-request-failed') {
         setCloudError(
@@ -902,6 +1226,115 @@ export default function App() {
     } finally {
       setCloudBusy(false);
     }
+  };
+
+  const handleUpdateDrivePrefs = useCallback((patch: Partial<DriveBackupPrefs>) => {
+    setDrivePrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(DRIVE_PREFS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleConnectDrive = async (overrideHintEmail?: string) => {
+    setDriveError('');
+    setDriveBusy(true);
+    try {
+      const hint = overrideHintEmail !== undefined ? overrideHintEmail : preferredCloudEmail;
+      const result = await connectGoogleDriveOAuth(appState.memberAppDownloadUrl, hint);
+      if (result) {
+        setCloudUser(result.user);
+        setDriveAccessToken(result.accessToken);
+        handleUpdateDrivePrefs({
+          driveEmail: result.user.email || hint || preferredCloudEmail,
+        });
+      }
+    } catch (err: unknown) {
+      const firebaseErr = err as { code?: string; message?: string };
+      if (firebaseErr?.code === 'auth/unauthorized-domain') {
+        setDriveError(
+          `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
+        );
+      } else if (firebaseErr?.code === 'auth/network-request-failed') {
+        setDriveError(
+          'Network connection failed while connecting Google Drive. Check your internet and try again.'
+        );
+      } else {
+        setDriveError(
+          firebaseErr?.message || 'Could not connect Google Drive. Please try again.'
+        );
+      }
+    } finally {
+      setDriveBusy(false);
+    }
+  };
+
+  const handleDisconnectDrive = useCallback(() => {
+    clearDriveAccessToken();
+    setDriveAccessToken(null);
+    setDriveError('');
+  }, []);
+
+  const handleApplyDriveRestore = async (payload: DriveBackupPayload) => {
+    const nextTransactions: HisabTransaction[] | undefined = Array.isArray(payload.transactions)
+      ? payload.transactions
+      : undefined;
+    const nextMembers: Member[] | undefined = Array.isArray(payload.members)
+      ? payload.members
+      : undefined;
+    const nextDeposits: MemberTakaJoma[] | undefined = Array.isArray(payload.memberTakaJoma)
+      ? payload.memberTakaJoma
+      : undefined;
+    const nextSales: MonthlySalesRecord[] | undefined = Array.isArray(payload.monthlySales)
+      ? payload.monthlySales
+      : undefined;
+    const nextPayConfig: OnlinePaymentConfig | undefined = payload.onlinePaymentConfig;
+
+    persistState((prev) => ({
+      ...prev,
+      transactions: nextTransactions || prev.transactions,
+      members: nextMembers || prev.members,
+      memberTakaJoma: nextDeposits || prev.memberTakaJoma,
+      monthlySales: nextSales || prev.monthlySales,
+      onlinePaymentConfig: nextPayConfig || prev.onlinePaymentConfig,
+      memberAppDownloadUrl: payload.memberAppDownloadUrl || prev.memberAppDownloadUrl,
+    }));
+
+    if (cloudUser) {
+      if (nextMembers) {
+        for (const m of nextMembers) await writeCloudMember(cloudUser.uid, m).catch(() => {});
+      }
+      if (nextTransactions) {
+        for (const tx of nextTransactions) await writeCloudTransaction(cloudUser.uid, tx).catch(() => {});
+      }
+      if (nextDeposits) {
+        for (const d of nextDeposits) await writeCloudTakaJoma(cloudUser.uid, d).catch(() => {});
+      }
+      if (nextSales) {
+        for (const s of nextSales) await writeCloudMonthlySales(cloudUser.uid, s).catch(() => {});
+      }
+      if (nextPayConfig) {
+        await writeCloudOnlinePaymentConfig(cloudUser.uid, nextPayConfig).catch(() => {});
+      }
+    }
+  };
+
+  const handleSyncDriveMetaToCloud = async (meta: {
+    driveConnected: boolean;
+    driveEmail: string;
+    driveFileId: string;
+    lastBackupAtMs: number;
+    lastBackupSummary: string;
+  }) => {
+    if (!cloudUser) return;
+    await writeCloudDriveBackupMeta(cloudUser.uid, {
+      ...meta,
+      driveAutoBackupEnabled: false,
+    });
   };
 
   const handlePushLocalToCloud = async (): Promise<number> => {
@@ -922,8 +1355,11 @@ export default function App() {
 
   const handleGoogleSignOut = async () => {
     await signOutGoogleCloud();
+    clearDriveAccessToken();
+    setDriveAccessToken(null);
     setCloudUser(null);
     setCloudError('');
+    setDriveError('');
   };
 
   const handleImportBackupJson = async (file: File) => {
@@ -1043,50 +1479,104 @@ export default function App() {
     }
   };
 
-  const handleSetAdminPin = async (pin: string) => {
-    const nextLoginId = appState.adminAuth.loginId || 'rangpur';
-    if (!pin) {
-      const defaultHash = await hashPasswordPbkdf2('rangpur', 4);
-      persistState((prev) => ({
-        ...prev,
-        adminAuth: {
-          ...prev.adminAuth,
-          loginId: nextLoginId,
-          passwordHash: defaultHash,
-          defaultPassword: true,
-        },
-      }));
-      if (cloudUser) {
-        try {
-          await writeCloudAdminAuth(cloudUser.uid, nextLoginId, defaultHash, true);
-        } catch (err) {
-          setCloudError(
-            extractCloudErrorMessage(err, 'Reset locally; cloud auth reset sync failed.')
-          );
-        }
-      }
-      return;
+  const handleUpdateAdminAuth = async (options: {
+    loginId?: string;
+    newPassword?: string;
+    resetPassword?: boolean;
+  }) => {
+    const rawLoginId = (options.loginId ?? appStateRef.current.adminAuth.loginId ?? 'rangpur')
+      .trim()
+      .replace(/[^a-zA-Z0-9_.-]/g, '')
+      .slice(0, 30);
+    if (rawLoginId.length < 3) {
+      throw new Error('Admin Login ID must be at least 3 valid characters (letters, digits, _, ., -).');
+    }
+    const memberCollision = appStateRef.current.members.find(
+      (m) => normalizeMemberCode(m.code).toLowerCase() === rawLoginId.toLowerCase()
+    );
+    if (memberCollision) {
+      throw new Error(
+        `Login ID "${rawLoginId}" is already used by member ${memberCollision.name}.`
+      );
     }
 
-    const nextHash = await hashPasswordPbkdf2(pin, 4);
+    let nextHash = appStateRef.current.adminAuth.passwordHash || '';
+    let nextDefault = appStateRef.current.adminAuth.defaultPassword ?? true;
+
+    if (options.resetPassword) {
+      nextHash = await hashPasswordPbkdf2('rangpur', 4);
+      nextDefault = true;
+    } else if (options.newPassword && options.newPassword.trim().length > 0) {
+      nextHash = await hashPasswordPbkdf2(options.newPassword.trim(), 4);
+      nextDefault = false;
+    } else if (!nextHash) {
+      nextHash = await hashPasswordPbkdf2('rangpur', 4);
+      nextDefault = true;
+    }
+
     persistState((prev) => ({
       ...prev,
       adminAuth: {
         ...prev.adminAuth,
-        loginId: nextLoginId,
+        loginId: rawLoginId,
         passwordHash: nextHash,
-        defaultPassword: false,
+        defaultPassword: nextDefault,
       },
     }));
+
     if (cloudUser) {
       try {
-        await writeCloudAdminAuth(cloudUser.uid, nextLoginId, nextHash, false);
+        await writeCloudAdminAuth(cloudUser.uid, rawLoginId, nextHash, nextDefault);
       } catch (err) {
         setCloudError(
-          extractCloudErrorMessage(err, 'Passcode saved locally; cloud auth sync failed.')
+          extractCloudErrorMessage(err, 'Saved locally; cloud auth sync failed.')
         );
       }
     }
+  };
+
+  const handleSetAdminPin = async (pin: string) => {
+    if (!pin) {
+      await handleUpdateAdminAuth({ resetPassword: true });
+    } else {
+      await handleUpdateAdminAuth({ newPassword: pin });
+    }
+  };
+
+  const handleUpdateMemberCredentials = async (
+    memberId: string,
+    payload: {
+      code: string;
+      passwordHash?: string;
+      isDefaultPassword?: boolean;
+    }
+  ) => {
+    const existing = appStateRef.current.members.find((m) => m.id === memberId);
+    if (!existing) {
+      throw new Error('Member account not found.');
+    }
+    const cleanCode = normalizeMemberCode(payload.code);
+    const codeErr = validateMemberCode(cleanCode, appStateRef.current.members, {
+      excludeMemberId: memberId,
+      adminLoginId: appStateRef.current.adminAuth.loginId,
+    });
+    if (codeErr) {
+      throw new Error(codeErr);
+    }
+
+    await handleSaveMember(
+      {
+        ...existing,
+        code: cleanCode,
+        passwordHash:
+          payload.passwordHash !== undefined ? payload.passwordHash : existing.passwordHash,
+        isDefaultPassword:
+          payload.isDefaultPassword !== undefined
+            ? payload.isDefaultPassword
+            : existing.isDefaultPassword,
+      },
+      memberId
+    );
   };
 
   const handleAppLogout = () => {
@@ -1165,7 +1655,7 @@ export default function App() {
               setCloudError('');
               setCloudBusy(true);
               try {
-                const deepLink = await signInWithGoogleForApkBridge();
+                const deepLink = await signInWithGoogleForApkBridge(preferredCloudEmail);
                 if (deepLink) {
                   setApkBridgeReturnUrl(deepLink);
                   window.location.href = deepLink;
@@ -1174,7 +1664,7 @@ export default function App() {
                 const firebaseErr = err as { code?: string; message?: string };
                 if (firebaseErr?.code === 'auth/unauthorized-domain') {
                   setCloudError(
-                    `Add "${window.location.hostname}" under Firebase Console -> Authentication -> Authorized domains to enable Google Sign-In.`
+                    `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
                   );
                 } else {
                   setCloudError(
@@ -1213,6 +1703,7 @@ export default function App() {
         cloudUser={cloudUser}
         cloudError={cloudError}
         cloudBusy={cloudBusy}
+        preferredCloudEmail={preferredCloudEmail}
         canDismiss={canDismissSwitchLogin}
         onDismiss={() => setAppViewMode(activeMember ? 'member' : 'admin')}
         onGoogleSignIn={handleGoogleSignIn}
@@ -1229,6 +1720,7 @@ export default function App() {
           cloudUser={cloudUser}
           cloudError={cloudError}
           cloudBusy={cloudBusy}
+          preferredCloudEmail={preferredCloudEmail}
           canDismiss={false}
           onGoogleSignIn={handleGoogleSignIn}
           onLoginAttempt={handleAppLoginAttempt}
@@ -1241,14 +1733,20 @@ export default function App() {
         member={activeMember}
         appState={appState}
         cloudUser={cloudUser}
-        onSubmitDeposit={handleSubmitDeposit}
-        onAddPersonalTransaction={handleAddTransaction}
-        onUpdateMember={(updated) => handleSaveMember(updated, updated.id)}
-        onSwitchToAdminPortal={() => {
-          saveAppSession({ role: 'admin' });
-          setActiveMemberId(null);
-          setAppViewMode('admin');
-        }}
+        cloudBusy={cloudBusy}
+        cloudError={cloudError}
+        autoSyncEnabled={autoSyncEnabled}
+        autoAppUpdateEnabled={autoAppUpdateEnabled}
+        lastCloudSyncAtMs={lastCloudSyncAtMs}
+        onToggleAutoSync={handleToggleAutoSync}
+        onToggleAutoAppUpdate={handleToggleAutoAppUpdate}
+        onConnectCloudSync={() => handleGoogleSignIn()}
+        onSyncNow={() => setCloudRefreshNonce((n) => n + 1)}
+        onCheckAppUpdate={handleCheckAppUpdate}
+        onUpdateMemberCredentials={(payload) =>
+          handleUpdateMemberCredentials(activeMember.id, payload)
+        }
+        onOpenAdminLogin={handleOpenSwitchLogin}
         onLogout={handleAppLogout}
       />
     );
@@ -1447,12 +1945,24 @@ export default function App() {
               cloudUser={cloudUser}
               cloudError={cloudError}
               cloudBusy={cloudBusy}
+              preferredCloudEmail={preferredCloudEmail}
+              driveAccessToken={driveAccessToken}
+              driveBusy={driveBusy}
+              driveError={driveError}
+              drivePrefs={drivePrefs}
               voicePrefs={voicePrefs}
               onUpdateVoicePrefs={handleUpdateVoicePrefs}
+              onUpdatePreferredCloudEmail={handleUpdatePreferredCloudEmail}
               onGoogleSignIn={handleGoogleSignIn}
               onGoogleRefresh={() => setCloudRefreshNonce((n) => n + 1)}
               onPushLocalToCloud={handlePushLocalToCloud}
               onGoogleSignOut={handleGoogleSignOut}
+              onConnectDrive={handleConnectDrive}
+              onDisconnectDrive={handleDisconnectDrive}
+              onUpdateDrivePrefs={handleUpdateDrivePrefs}
+              onClearDriveError={() => setDriveError('')}
+              onApplyDriveRestore={handleApplyDriveRestore}
+              onSyncDriveMetaToCloud={handleSyncDriveMetaToCloud}
               onImportBackupJson={handleImportBackupJson}
               onExportBackupJson={handleExportBackupJson}
               onUpdateOnlinePayment={handleUpdateOnlinePayment}
@@ -1466,7 +1976,10 @@ export default function App() {
               onSaveSalesRecord={handleSaveSalesRecord}
               onBulkSaveSales={handleBulkSaveSales}
               onDeleteSalesRecord={handleDeleteSalesRecord}
+              onClearSalesMonth={handleClearSalesMonth}
               onSetAdminPin={handleSetAdminPin}
+              onUpdateAdminAuth={handleUpdateAdminAuth}
+              onUpdateMemberCredentials={handleUpdateMemberCredentials}
               onUpdateMemberAppUrl={handleUpdateMemberAppUrl}
               onLockSession={handleAppLogout}
               onLoadSampleData={handleLoadSampleData}
@@ -1490,6 +2003,7 @@ export default function App() {
         isOpen={isSettingsPopupOpen}
         appState={appState}
         cloudUser={cloudUser}
+        driveConnected={Boolean(driveAccessToken)}
         activeSubPage={settingsSubPage}
         isSettingsTabActive={activeTab === 'settings'}
         onSelectSubPage={(sub) => handleNavigate('settings', sub)}

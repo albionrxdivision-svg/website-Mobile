@@ -17,9 +17,10 @@ interface AppLoginScreenProps {
   cloudUser: User | null;
   cloudError?: string;
   cloudBusy: boolean;
+  preferredCloudEmail?: string;
   canDismiss?: boolean;
   onDismiss?: () => void;
-  onGoogleSignIn: () => Promise<void>;
+  onGoogleSignIn: (overrideHintEmail?: string) => Promise<void>;
   onLoginAttempt: (loginId: string, password: string) => Promise<string | null>;
 }
 
@@ -28,6 +29,7 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
   cloudUser,
   cloudError = '',
   cloudBusy,
+  preferredCloudEmail = 'albionrxdivision@gmail.com',
   canDismiss = false,
   onDismiss,
   onGoogleSignIn,
@@ -154,10 +156,10 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
           {/* Cloud Sync Hint */}
           <div className="border-t border-[#172842] pt-4 space-y-3">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-[#9CB3D1]">
+              <span className="text-[#9CB3D1] truncate">
                 {cloudUser
                   ? `Cloud Synced: ${cloudUser.email || 'Google'}`
-                  : 'Connect Google Cloud to load members from mobile database'}
+                  : `Sync Google (${preferredCloudEmail})`}
               </span>
               {!cloudUser && (
                 <button

@@ -14,6 +14,7 @@ import {
   compareMembersByHierarchy,
   formatTaka,
   isDistributionMember,
+  selectMpoOnlyTarget,
 } from '../utils/depotCalculators';
 
 interface VoiceCallCenterPanelProps {
@@ -120,8 +121,9 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
   }, []);
 
   const dueQueue = useMemo(() => {
-    return [...members]
-      .filter((m) => !isDistributionMember(m))
+    const salesTeam = members.filter((m) => !isDistributionMember(m));
+    const mpoTargets = selectMpoOnlyTarget(salesTeam);
+    return [...mpoTargets]
       .sort(compareMembersByHierarchy)
       .map((member) => ({
         member,

@@ -26,14 +26,23 @@ import {
   buildAreaRoleWiseReport,
   buildAsmDepotWiseReport,
   buildAsmNameWiseReport,
+  buildDepotWiseReport,
   buildMpoWiseReport,
   buildRegionWiseReport,
   buildScopedMemberSummaries,
   calculateMemberTotals,
+  calculateSalesSheetMpoTotals,
   formatDisplayMonth,
   formatTaka,
+  getRoleRowStyle,
+  sortTeamByHierarchy,
 } from '../utils/depotCalculators';
-import { downloadDepotReportPng } from '../utils/reportImageExporter';
+import {
+  downloadDepotReportPng,
+  downloadGroupedSummaryPng,
+  downloadSalesSheetPng,
+  downloadSingleGroupPng,
+} from '../utils/reportImageExporter';
 import { buildSalesCsv } from '../utils/salesSheetParser';
 import { REPORT_CATEGORIES } from './ReportsPopupModal';
 
@@ -63,10 +72,25 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   onNavigate,
 }) => {
   const [asmNameScope, setAsmNameScope] = useState<AsmNameScope>('depot_team');
-  const [areaRoleFilter, setAreaRoleFilter] = useState<AreaManagerRoleFilter>('ALL');
+  const [roleOverride, setRoleOverride] = useState<{
+    category: ReportCategory;
+    role: AreaManagerRoleFilter;
+  } | null>(null);
+  const [mpoViewMode, setMpoViewMode] = useState<'all_team' | 'mpo_only'>('all_team');
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<Record<string, boolean>>({});
   const activeCategoryMeta =
     REPORT_CATEGORIES.find((c) => c.id === selectedCategory) || REPORT_CATEGORIES[0];
+
+  const defaultAreaRoleFilter: AreaManagerRoleFilter =
+    selectedCategory === 'rsm_wise'
+      ? 'RSM'
+      : selectedCategory === 'rsc_wise'
+        ? 'RSC'
+        : selectedCategory === 'am_wise'
+          ? 'AM'
+          : 'ALL';
+  const areaRoleFilter: AreaManagerRoleFilter =
+    roleOverride?.category === selectedCategory ? roleOverride.role : defaultAreaRoleFilter;
 
   const toggleGroup = (key: string) => {
     setExpandedGroupKeys((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -98,12 +122,33 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
 
-    const scopedSales =
+    const rawScopedSales =
       scope === 'selected_month' && selectedMonth
         ? monthlySales.filter((s) => s.yearMonth === selectedMonth)
         : monthlySales;
-    const tpSales = scopedSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpSales) || 0), 0);
-    const tpPlusVat = scopedSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0);
+    const scopedSales = sortTeamByHierarchy(
+      rawScopedSales.map((s) => {
+        const matched = members.find(
+          (m) =>
+            (m.code && s.code && m.code.trim().toLowerCase() === s.code.trim().toLowerCase()) ||
+            (m.name && s.name && m.name.trim().toLowerCase() === s.name.trim().toLowerCase())
+        );
+        return {
+          ...s,
+          designation: s.designation || matched?.designation || '',
+          area: s.area || matched?.area || '',
+          zone: s.zone || matched?.zone || matched?.depot || '',
+        };
+      }),
+      (s) => ({
+        designation: s.designation || '',
+        area: s.area || '',
+        depot: s.zone || '',
+        name: s.name || '',
+        code: s.code || '',
+      })
+    );
+    const salesMpoTotals = calculateSalesSheetMpoTotals(scopedSales);
 
     return {
       income,
@@ -111,19 +156,26 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       net,
       incomeRatio,
       topExpenseCategories,
-      tpSales,
-      tpPlusVat,
+      tpSales: salesMpoTotals.salesTp,
+      tpPlusVat: salesMpoTotals.saleValue,
+      mpoCount: salesMpoTotals.mpoCount,
+      filteredToMpo: salesMpoTotals.filteredToMpo,
       scopedSales,
     };
-  }, [transactions, monthlySales, selectedMonth, scope]);
+  }, [transactions, monthlySales, members, selectedMonth, scope]);
 
   const allScopedItems = useMemo(
     () => buildScopedMemberSummaries(members, monthlySales, submissions, selectedMonth, scope),
     [members, monthlySales, submissions, selectedMonth, scope]
   );
 
-  const mpoReport = useMemo(() => buildMpoWiseReport(allScopedItems), [allScopedItems]);
-  const mpoTotals = useMemo(() => calculateMemberTotals(mpoReport.items), [mpoReport.items]);
+  const mpoReport = useMemo(
+    () => buildMpoWiseReport(allScopedItems, mpoViewMode === 'mpo_only'),
+    [allScopedItems, mpoViewMode]
+  );
+  const mpoTotals = useMemo(() => calculateMemberTotals(allScopedItems, true), [allScopedItems]);
+
+  const depotWiseRows = useMemo(() => buildDepotWiseReport(allScopedItems), [allScopedItems]);
 
   const asmDepotRows = useMemo(() => buildAsmDepotWiseReport(allScopedItems), [allScopedItems]);
 
@@ -145,7 +197,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   );
 
   const handleExportSalesCsv = () => {
-    const csv = buildSalesCsv(monthlyAnalytics.scopedSales);
+    const csv = buildSalesCsv(monthlyAnalytics.scopedSales, members);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -154,7 +206,103 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     URL.revokeObjectURL(a.href);
   };
 
-  const renderGroupedRows = (rows: GroupedReportRow[], emptyLabel: string) => {
+  const handleDownloadActivePng = () => {
+    switch (selectedCategory) {
+      case 'depot_wise':
+        downloadGroupedSummaryPng({
+          selectedMonth,
+          reportTitle: 'Depot Wise Report',
+          rows: depotWiseRows,
+          allScopedItems,
+        });
+        break;
+      case 'asm_depot_wise':
+        downloadGroupedSummaryPng({
+          selectedMonth,
+          reportTitle: 'ASM Depot Wise Report',
+          rows: asmDepotRows,
+          allScopedItems,
+        });
+        break;
+      case 'asm_name_wise':
+        downloadGroupedSummaryPng({
+          selectedMonth,
+          reportTitle: 'ASM Name Wise Report',
+          rows: asmNameReport.rows,
+          allScopedItems,
+          mpoOnlyFooter: asmNameScope === 'depot_team',
+        });
+        break;
+      case 'rsm_wise':
+        downloadGroupedSummaryPng({
+          selectedMonth,
+          reportTitle: 'RSM Area Report',
+          rows: areaRoleReport.rows,
+          allScopedItems,
+        });
+        break;
+      case 'rsc_wise':
+        downloadGroupedSummaryPng({
+          selectedMonth,
+          reportTitle: 'RSC Area Report',
+          rows: areaRoleReport.rows,
+          allScopedItems,
+        });
+        break;
+      case 'am_wise':
+        downloadGroupedSummaryPng({
+          selectedMonth,
+          reportTitle: 'AM Area Report',
+          rows: areaRoleReport.rows,
+          allScopedItems,
+        });
+        break;
+      case 'region_wise':
+        downloadGroupedSummaryPng({
+          selectedMonth,
+          reportTitle: 'Region Wise Report',
+          rows: regionRows,
+          allScopedItems,
+        });
+        break;
+      case 'sales_sheet':
+        downloadSalesSheetPng({
+          selectedMonth,
+          records: monthlyAnalytics.scopedSales,
+        });
+        break;
+      default:
+        downloadDepotReportPng(selectedMonth, netSummary, allScopedItems);
+        break;
+    }
+  };
+
+  const renderRoleColorLegend = () => (
+    <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
+      <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-[#4A2F08] px-2.5 py-1 font-bold text-amber-200">
+        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+        AM
+      </span>
+      <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-[#331B5E] px-2.5 py-1 font-bold text-violet-200">
+        <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
+        ASM
+      </span>
+      <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-[#0B4354] px-2.5 py-1 font-bold text-cyan-200">
+        <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
+        RSC
+      </span>
+      <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-[#54162C] px-2.5 py-1 font-bold text-rose-200">
+        <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+        RSM / Zonal
+      </span>
+      <span className="inline-flex items-center gap-1.5 rounded border border-[#243B5E] bg-[#091322] px-2.5 py-1 font-semibold text-[#D4E2F4]">
+        <span className="h-2.5 w-2.5 rounded-full bg-[#38BDF8]" />
+        MPO
+      </span>
+    </div>
+  );
+
+  const renderGroupedRows = (rows: GroupedReportRow[], emptyLabel: string, showMpoFooter = true) => {
     if (rows.length === 0) {
       return <p className="py-8 text-center text-sm text-[#9CB3D1]">{emptyLabel}</p>;
     }
@@ -167,13 +315,33 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Leader · Team</th>
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">%</th>
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Sales</th>
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Joma</th>
-              <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">Dues</th>
+              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Approved Deposit</th>
+              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Dues</th>
+              <th className="no-print border-b border-[#1E3352] px-2.5 py-2.5 text-center whitespace-nowrap">
+                PNG
+              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((grp) => {
               const isOpen = Boolean(expandedGroupKeys[grp.key]);
+              const areaMap = new Map<string, typeof grp.members>();
+              for (const m of grp.members) {
+                const areaLabel = m.area.trim();
+                if (!areaLabel) continue;
+                const k = areaLabel.toLowerCase();
+                if (!areaMap.has(k)) areaMap.set(k, []);
+                areaMap.get(k)!.push(m);
+              }
+              const areaEntries = [...areaMap.entries()].map(([, list]) => ({
+                areaName: list[0].area.trim(),
+                members: list,
+              }));
+              const showAreaChips =
+                areaEntries.length > 1 ||
+                (areaEntries.length === 1 &&
+                  areaEntries[0].areaName.toLowerCase() !== grp.title.trim().toLowerCase());
+
               return (
                 <React.Fragment key={grp.key}>
                   <tr
@@ -203,7 +371,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       {formatTaka(grp.approvedJoma)}
                     </td>
                     <td
-                      className={`border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
+                      className={`border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
                         grp.advance > 0
                           ? 'text-[#34F59B]'
                           : grp.dues > 0
@@ -213,49 +381,136 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     >
                       {grp.advance > 0 ? `Adv: ${formatTaka(grp.advance)}` : formatTaka(grp.dues)}
                     </td>
+                    <td className="no-print border-b border-[#172842] px-2.5 py-2 text-center whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          downloadSingleGroupPng({
+                            selectedMonth,
+                            reportTitle: activeCategoryMeta.title,
+                            groupTitle: grp.title,
+                            leaderLabel: grp.leaderLabel,
+                            members: grp.members,
+                            mpoOnlyTotals: showMpoFooter,
+                          });
+                        }}
+                        title={`Download ${grp.title} PNG`}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#00D4FF]/40 bg-[#091322] px-2 py-1 text-[11px] font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                      >
+                        <ImageDown className="h-3.5 w-3.5" />
+                        <span>PNG</span>
+                      </button>
+                    </td>
                   </tr>
                   {isOpen && grp.members.length > 0 && (
                     <tr>
-                      <td colSpan={6} className="border-b border-[#1E3352] bg-[#070E1A]/80 p-3">
+                      <td colSpan={7} className="border-b border-[#1E3352] bg-[#070E1A]/85 p-3">
+                        <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadSingleGroupPng({
+                                  selectedMonth,
+                                  reportTitle: activeCategoryMeta.title,
+                                  groupTitle: grp.title,
+                                  leaderLabel: grp.leaderLabel,
+                                  members: grp.members,
+                                  mpoOnlyTotals: showMpoFooter,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-md border border-[#00D4FF]/50 bg-[#091322] px-2.5 py-1 text-[11px] font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                            >
+                              <ImageDown className="h-3.5 w-3.5" />
+                              <span>PNG: {grp.title}</span>
+                            </button>
+                            {showAreaChips && (
+                              <>
+                                <span className="text-[11px] font-medium text-[#9CB3D1] ml-1">
+                                  Area PNG:
+                                </span>
+                                {areaEntries.map((ae) => (
+                                  <button
+                                    key={ae.areaName}
+                                    type="button"
+                                    onClick={() =>
+                                      downloadSingleGroupPng({
+                                        selectedMonth,
+                                        reportTitle: `${activeCategoryMeta.title} (${grp.title})`,
+                                        groupTitle: ae.areaName,
+                                        members: ae.members,
+                                        mpoOnlyTotals: true,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#34F59B]/40 bg-[#091322] px-2 py-1 text-[11px] font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                                  >
+                                    <ImageDown className="h-3 w-3" />
+                                    <span>{ae.areaName}</span>
+                                  </button>
+                                ))}
+                              </>
+                            )}
+                          </div>
+                        </div>
                         <div className="overflow-x-auto rounded-lg border border-[#1E3352]">
                           <table className="w-full border-collapse text-left text-xs">
                             <thead>
                               <tr className="bg-[#091322] text-[#9CB3D1] font-semibold">
                                 <th className="border-b border-r border-[#1E3352] px-3 py-2">Member</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2">Role · Code</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2">Role · Area · Code</th>
                                 <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right">Sales (TP+VAT)</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right">Joma</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right">Approved Deposit</th>
                                 <th className="border-b border-[#1E3352] px-3 py-2 text-right">Dues</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {grp.members.map((m) => (
-                                <tr key={m.memberId} className="hover:bg-[#13243C]/50">
-                                  <td className="border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
-                                    {m.name}
-                                  </td>
-                                  <td className="border-b border-r border-[#172842] px-3 py-2 text-[#9CB3D1] whitespace-nowrap">
-                                    {m.designation || 'MPO'}{m.code ? ` · ${m.code}` : ''}
-                                  </td>
-                                  <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#D4E2F4] whitespace-nowrap">
-                                    {formatTaka(m.totalSales)}
-                                  </td>
-                                  <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
-                                    {formatTaka(m.approvedJoma)}
-                                  </td>
-                                  <td
-                                    className={`border-b border-[#172842] px-3 py-2 text-right font-mono-num font-semibold whitespace-nowrap ${
-                                      m.advance > 0
-                                        ? 'text-[#34F59B]'
-                                        : m.dues > 0
-                                          ? 'text-[#FB7185]'
-                                          : 'text-[#9CB3D1]'
-                                    }`}
-                                  >
-                                    {m.advance > 0 ? `Adv: ${formatTaka(m.advance)}` : formatTaka(m.dues)}
-                                  </td>
-                                </tr>
-                              ))}
+                              {grp.members.map((m) => {
+                                const roleStyle = getRoleRowStyle(m.designation);
+                                const isLeaderTier =
+                                  roleStyle.tier === 'AM' ||
+                                  roleStyle.tier === 'ASM' ||
+                                  roleStyle.tier === 'RSC' ||
+                                  roleStyle.tier === 'RSM';
+                                return (
+                                  <tr key={m.memberId} className={`${roleStyle.trClass} transition-colors`}>
+                                    <td
+                                      className={`border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                                    >
+                                      {m.name}
+                                    </td>
+                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-[#9CB3D1] whitespace-nowrap">
+                                      <span
+                                        className={
+                                          isLeaderTier
+                                            ? `inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold mr-1 ${roleStyle.badgeClass}`
+                                            : 'mr-1'
+                                        }
+                                      >
+                                        {m.designation || 'MPO'}
+                                      </span>
+                                      {[m.area || m.depot, m.code].filter(Boolean).join(' · ')}
+                                    </td>
+                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#D4E2F4] whitespace-nowrap">
+                                      {formatTaka(m.totalSales)}
+                                    </td>
+                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                                      {formatTaka(m.approvedJoma)}
+                                    </td>
+                                    <td
+                                      className={`border-b border-[#172842] px-3 py-2 text-right font-mono-num font-semibold whitespace-nowrap ${
+                                        m.advance > 0
+                                          ? 'text-[#34F59B]'
+                                          : m.dues > 0
+                                            ? 'text-[#FB7185]'
+                                            : 'text-[#9CB3D1]'
+                                      }`}
+                                    >
+                                      {m.advance > 0 ? `Adv: ${formatTaka(m.advance)}` : formatTaka(m.dues)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                             </tbody>
                           </table>
                         </div>
@@ -266,6 +521,31 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               );
             })}
           </tbody>
+          {showMpoFooter && (
+            <tfoot>
+              <tr className="bg-[#091322] font-bold text-xs sm:text-sm">
+                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF]">
+                  Total MPO ({mpoTotals.memberCount})
+                </td>
+                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                  MPO Sales Total Only
+                </td>
+                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF]">
+                  {mpoTotals.collectionPercent}%
+                </td>
+                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF]">
+                  {formatTaka(mpoTotals.totalTpPlusVat)}
+                </td>
+                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B]">
+                  {formatTaka(mpoTotals.approvedJoma)}
+                </td>
+                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#FB7185]">
+                  {formatTaka(mpoTotals.dues)}
+                </td>
+                <td className="no-print border-t-2 border-[#243B5E] px-2.5 py-2.5 text-center" />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     );
@@ -306,7 +586,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => downloadDepotReportPng(selectedMonth, netSummary, allScopedItems)}
+                onClick={handleDownloadActivePng}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[34px] cursor-pointer"
               >
                 <ImageDown className="h-3.5 w-3.5 text-[#00D4FF]" />
@@ -377,28 +657,28 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </div>
               </div>
 
-              {/* Monthly Sales & Taka Joma Summary */}
+              {/* Monthly Sales & Deposit Summary (Total MPO Only) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#1E3352] bg-[#091322]">
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">TP Sales (Info)</p>
+                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Total MPO TP Sales</p>
                   <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-[#F8FBFF]">
                     {formatTaka(monthlyAnalytics.tpSales)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">TP + VAT Sales</p>
+                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Total MPO Sales (TP+VAT)</p>
                   <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-[#00D4FF]">
                     {formatTaka(monthlyAnalytics.tpPlusVat)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Approved Joma</p>
+                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Approved Deposit</p>
                   <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-[#34F59B]">
                     {formatTaka(netSummary.totalDeposits)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Pending Joma</p>
+                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Pending Deposit</p>
                   <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-amber-300">
                     {formatTaka(netSummary.pendingDeposits)}
                   </p>
@@ -425,6 +705,28 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* 2. MPO Wise Report */}
           {selectedCategory === 'mpo_wise' && (
             <div className="p-4 sm:p-5">
+              <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
+                  {(
+                    [
+                      { id: 'all_team', label: 'Area & Depot Hierarchy' },
+                      { id: 'mpo_only', label: 'MPO Only' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setMpoViewMode(opt.id)}
+                      className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                        mpoViewMode === opt.id ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {renderRoleColorLegend()}
+              </div>
               {mpoReport.items.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[#9CB3D1]">No MPO records found.</p>
               ) : (
@@ -433,49 +735,73 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     <thead>
                       <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
                         <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Member</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Role · Area</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Role · Area · Depot</th>
                         <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">TP (Info)</th>
                         <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">TP+VAT</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Approved Joma</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Approved Deposit</th>
                         <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">Dues / Advance</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {mpoReport.items.map((row) => (
-                        <tr key={row.memberId} className="hover:bg-[#13243C]/60">
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 font-medium text-[#F8FBFF] whitespace-nowrap">
-                            {row.name} {row.code ? `(${row.code})` : ''}
-                          </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
-                            {row.designation || 'MPO'} · {row.area || row.depot || '-'}
-                          </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
-                            {formatTaka(row.uploadedTpSales)}
-                          </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
-                            {formatTaka(row.totalSales)}
-                          </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
-                            {formatTaka(row.approvedJoma)}
-                          </td>
-                          <td
-                            className={`border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
-                              row.advance > 0
-                                ? 'text-[#34F59B]'
-                                : row.dues > 0
-                                  ? 'text-[#FB7185]'
-                                  : 'text-[#9CB3D1]'
-                            }`}
-                          >
-                            {row.advance > 0 ? `Adv ${formatTaka(row.advance)}` : formatTaka(row.dues)}
-                          </td>
-                        </tr>
-                      ))}
+                      {mpoReport.items.map((row) => {
+                        const roleStyle = getRoleRowStyle(row.designation);
+                        const isLeaderTier =
+                          roleStyle.tier === 'AM' ||
+                          roleStyle.tier === 'ASM' ||
+                          roleStyle.tier === 'RSC' ||
+                          roleStyle.tier === 'RSM';
+                        return (
+                          <tr key={row.memberId} className={`${roleStyle.trClass} transition-colors`}>
+                            <td
+                              className={`border-b border-r border-[#172842] px-3 py-2.5 font-medium text-[#F8FBFF] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                            >
+                              {row.name} {row.code ? `(${row.code})` : ''}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
+                              <span
+                                className={
+                                  isLeaderTier
+                                    ? `inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold mr-1.5 ${roleStyle.badgeClass}`
+                                    : 'mr-1'
+                                }
+                              >
+                                {row.designation || 'MPO'}
+                              </span>
+                              · {row.area || row.depot || '-'}
+                              {row.area && row.depot ? ` · ${row.depot}` : ''}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                              {formatTaka(row.uploadedTpSales)}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                              {formatTaka(row.totalSales)}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                              {formatTaka(row.approvedJoma)}
+                            </td>
+                            <td
+                              className={`border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
+                                row.advance > 0
+                                  ? 'text-[#34F59B]'
+                                  : row.dues > 0
+                                    ? 'text-[#FB7185]'
+                                    : 'text-[#9CB3D1]'
+                              }`}
+                            >
+                              {row.advance > 0 ? `Adv ${formatTaka(row.advance)}` : formatTaka(row.dues)}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                     <tfoot>
                       <tr className="bg-[#091322] font-bold text-xs sm:text-sm">
-                        <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF]">Total ({mpoTotals.memberCount})</td>
-                        <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#00D4FF]">{mpoTotals.collectionPercent}% Collected</td>
+                        <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF]">
+                          Total MPO ({mpoTotals.memberCount})
+                        </td>
+                        <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#00D4FF]">
+                          {mpoTotals.collectionPercent}% Collected
+                        </td>
                         <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1]">
                           {formatTaka(mpoTotals.totalTpSales)}
                         </td>
@@ -496,9 +822,90 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           )}
 
+          {/* 2b. Depot Wise Report */}
+          {selectedCategory === 'depot_wise' && (
+            <div className="p-4 sm:p-5 space-y-3">
+              <div className="no-print flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[#9CB3D1]">
+                  Expand any Depot row to view its team hierarchy and download Depot or Area PNGs:
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadGroupedSummaryPng({
+                        selectedMonth,
+                        reportTitle: 'Depot Wise Report',
+                        rows: depotWiseRows,
+                        allScopedItems,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                  >
+                    <ImageDown className="h-3.5 w-3.5" />
+                    <span>Depot Wise PNG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadGroupedSummaryPng({
+                        selectedMonth,
+                        reportTitle: 'Depot Wise — Area Summary',
+                        rows: areaRoleReport.rows,
+                        allScopedItems,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                  >
+                    <ImageDown className="h-3.5 w-3.5" />
+                    <span>Area-Wise PNG</span>
+                  </button>
+                </div>
+              </div>
+              {renderGroupedRows(depotWiseRows, 'No depot records found.')}
+            </div>
+          )}
+
           {/* 3. ASM Depot Wise Report */}
           {selectedCategory === 'asm_depot_wise' && (
-            <div className="p-4 sm:p-5">
+            <div className="p-4 sm:p-5 space-y-3">
+              <div className="no-print flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[#9CB3D1]">
+                  Expand a Depot row for Area-wise PNG downloads, or export full Depot / Area summaries:
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadGroupedSummaryPng({
+                        selectedMonth,
+                        reportTitle: 'ASM Depot Wise Report',
+                        rows: asmDepotRows,
+                        allScopedItems,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                  >
+                    <ImageDown className="h-3.5 w-3.5" />
+                    <span>Group / Depot PNG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadGroupedSummaryPng({
+                        selectedMonth,
+                        reportTitle: 'ASM Depot Wise — Area Summary',
+                        rows: areaRoleReport.rows,
+                        allScopedItems,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                  >
+                    <ImageDown className="h-3.5 w-3.5" />
+                    <span>Area-Wise PNG</span>
+                  </button>
+                </div>
+              </div>
               {renderGroupedRows(asmDepotRows, 'No depot records found.')}
             </div>
           )}
@@ -530,39 +937,47 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   <p className="text-xs text-amber-300">{asmNameReport.fallbackNotice}</p>
                 )}
               </div>
-              {renderGroupedRows(asmNameReport.rows, 'No ASM records found.')}
+              {renderGroupedRows(
+                asmNameReport.rows,
+                'No ASM records found.',
+                asmNameScope === 'depot_team'
+              )}
             </div>
           )}
 
           {/* 5. RSM / RSC / AM Area Report */}
-          {selectedCategory === 'am_wise' && (
+          {(selectedCategory === 'rsm_wise' ||
+            selectedCategory === 'rsc_wise' ||
+            selectedCategory === 'am_wise') && (
             <div className="p-4 sm:p-5 space-y-4">
-              <div className="no-print flex flex-wrap items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352] w-fit">
-                {(
-                  [
-                    { id: 'ALL', label: 'All (RSM/RSC/AM)' },
-                    { id: 'RSM', label: 'RSM' },
-                    { id: 'RSC', label: 'RSC' },
-                    { id: 'AM', label: 'AM' },
-                  ] as const
-                ).map((role) => (
-                  <button
-                    key={role.id}
-                    type="button"
-                    onClick={() => setAreaRoleFilter(role.id)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                      areaRoleFilter === role.id ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1]'
-                    }`}
-                  >
-                    {role.label}
-                  </button>
-                ))}
+              <div className="no-print flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352] w-fit">
+                  {(
+                    [
+                      { id: 'RSM', label: 'RSM' },
+                      { id: 'RSC', label: 'RSC' },
+                      { id: 'AM', label: 'AM' },
+                      { id: 'ALL', label: 'All Areas' },
+                    ] as const
+                  ).map((role) => (
+                    <button
+                      key={role.id}
+                      type="button"
+                      onClick={() => setRoleOverride({ category: selectedCategory, role: role.id })}
+                      className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                        areaRoleFilter === role.id ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1]'
+                      }`}
+                    >
+                      {role.label}
+                    </button>
+                  ))}
+                </div>
+                {areaRoleReport.fallbackShowingAllAreas && (
+                  <p className="text-xs text-amber-300">
+                    No members with {areaRoleFilter} designation yet — showing all areas.
+                  </p>
+                )}
               </div>
-              {areaRoleReport.fallbackShowingAllAreas && (
-                <p className="text-xs text-amber-300">
-                  No members with {areaRoleFilter} designation yet — showing all areas.
-                </p>
-              )}
               {renderGroupedRows(areaRoleReport.rows, 'No area records found.')}
             </div>
           )}
@@ -628,34 +1043,109 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   No monthly sales records found for {scope === 'selected_month' ? formatDisplayMonth(selectedMonth) : 'All Time'}.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-[#1E3352]">
-                  <table className="w-full border-collapse text-left text-xs sm:text-sm">
-                    <thead>
-                      <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Month</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Code</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Name</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">TP Sales</th>
-                        <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">TP + VAT Sales</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {monthlyAnalytics.scopedSales.map((s) => (
-                        <tr key={s.id} className="hover:bg-[#13243C]/60">
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs text-[#9CB3D1] whitespace-nowrap">{s.yearMonth}</td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs text-[#9CB3D1] whitespace-nowrap">{s.code || '-'}</td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 font-medium text-[#F8FBFF] whitespace-nowrap">{s.name || '-'}</td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#D4E2F4] whitespace-nowrap">
-                            {formatTaka(s.tpSales)}
+                <>
+                  <div className="no-print">{renderRoleColorLegend()}</div>
+                  <div className="overflow-x-auto rounded-lg border border-[#1E3352] bg-[#091322]">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="bg-[#0B2D3D] text-[#7FE9F6] font-bold">
+                          <th className="border-b border-r border-[#1E3E52] px-2.5 py-2.5 text-center whitespace-nowrap">SN</th>
+                          {scope === 'all_time' && (
+                            <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Month</th>
+                          )}
+                          <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Employee Name</th>
+                          <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Code</th>
+                          <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Designation</th>
+                          <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Zone</th>
+                          <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Area</th>
+                          <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 text-right whitespace-nowrap">Sale Value</th>
+                          <th className="border-b border-[#1E3E52] px-3 py-2.5 text-right whitespace-nowrap">Sales TP</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {monthlyAnalytics.scopedSales.map((s, idx) => {
+                          const roleStyle = getRoleRowStyle(s.designation);
+                          const isLeaderTier =
+                            roleStyle.tier === 'AM' ||
+                            roleStyle.tier === 'ASM' ||
+                            roleStyle.tier === 'RSC' ||
+                            roleStyle.tier === 'RSM';
+                          return (
+                            <tr key={s.id} className={`${roleStyle.trClass} transition-colors`}>
+                              <td
+                                className={`border-b border-r border-[#172842] px-2.5 py-2 text-center font-mono-num text-[#9CB3D1] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                              >
+                                {idx + 1}
+                              </td>
+                              {scope === 'all_time' && (
+                                <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                                  {s.yearMonth}
+                                </td>
+                              )}
+                              <td className="border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
+                                {s.name || '-'}
+                              </td>
+                              <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#E0ECFA] whitespace-nowrap">
+                                {s.code || '-'}
+                              </td>
+                              <td className="border-b border-r border-[#172842] px-3 py-2 whitespace-nowrap">
+                                {isLeaderTier ? (
+                                  <span
+                                    className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${roleStyle.badgeClass}`}
+                                  >
+                                    {s.designation || '-'}
+                                  </span>
+                                ) : (
+                                  <span className="text-[#D4E2F4]">{s.designation || '-'}</span>
+                                )}
+                              </td>
+                              <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#E2E8F0] whitespace-nowrap">
+                                {s.zone || '-'}
+                              </td>
+                              <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#CBD5E1] whitespace-nowrap">
+                                {s.area || ''}
+                              </td>
+                              <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
+                                {(Number(s.tpPlusVat) || 0).toLocaleString('en-IN', {
+                                  maximumFractionDigits: 2,
+                                })}
+                              </td>
+                              <td className="border-b border-[#172842] px-3 py-2 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                                {(Number(s.tpSales) || 0).toLocaleString('en-IN', {
+                                  minimumFractionDigits: (Number(s.tpSales) || 0) % 1 === 0 ? 0 : 2,
+                                  maximumFractionDigits: 2,
+                                })}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-[#0B2238] font-bold text-[#F8FBFF]">
+                          <td
+                            colSpan={scope === 'all_time' ? 7 : 6}
+                            className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right text-xs text-[#9CB3D1]"
+                          >
+                            {monthlyAnalytics.filteredToMpo
+                              ? `Total MPO (${monthlyAnalytics.mpoCount} MPOs)`
+                              : `Total (${monthlyAnalytics.scopedSales.length} rows)`}
                           </td>
-                          <td className="border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
-                            {formatTaka(s.tpPlusVat)}
+                          <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                            {monthlyAnalytics.tpPlusVat.toLocaleString('en-IN', {
+                              maximumFractionDigits: 2,
+                            })}
+                          </td>
+                          <td className="border-t-2 border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                            {monthlyAnalytics.tpSales.toLocaleString('en-IN', {
+                              minimumFractionDigits: monthlyAnalytics.tpSales % 1 === 0 ? 0 : 2,
+                              maximumFractionDigits: 2,
+                            })}
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </tfoot>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}

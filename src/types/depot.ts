@@ -10,14 +10,18 @@ export type SettingsSubPage =
   | 'voice_call_center'
   | 'web_portal_links'
   | 'cloud_sync'
+  | 'google_drive'
   | 'backup_restore'
   | 'security';
 
 export type ReportCategory =
   | 'monthly'
   | 'mpo_wise'
+  | 'depot_wise'
   | 'asm_depot_wise'
   | 'asm_name_wise'
+  | 'rsm_wise'
+  | 'rsc_wise'
   | 'am_wise'
   | 'region_wise'
   | 'da_commission'
