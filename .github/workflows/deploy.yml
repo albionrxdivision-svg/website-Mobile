@@ -128,14 +128,43 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check GitHub Pages Status
+        id: pages_status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATUS_CODE="$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "${{ github.api_url }}/repos/${{ github.repository }}/pages")"
+          if [ "$STATUS_CODE" = "404" ]; then
+            CREATE_CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -d '{"build_type":"workflow"}' \
+              "${{ github.api_url }}/repos/${{ github.repository }}/pages")"
+            if [ "$CREATE_CODE" = "201" ] || [ "$CREATE_CODE" = "200" ] || [ "$CREATE_CODE" = "409" ]; then
+              STATUS_CODE="200"
+            fi
+          fi
+          if [ "$STATUS_CODE" = "200" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GitHub Pages is not enabled yet. Go to GitHub Repository Settings -> Pages -> Build and deployment -> Source -> select 'GitHub Actions', then re-run this workflow to publish the website."
+          fi
+
       - name: Setup GitHub Pages
+        if: steps.pages_status.outputs.enabled == 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload GitHub Pages Artifact
+        if: steps.pages_status.outputs.enabled == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist-pages
 
       - name: Deploy Website & APK Download to GitHub Pages
+        if: steps.pages_status.outputs.enabled == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
