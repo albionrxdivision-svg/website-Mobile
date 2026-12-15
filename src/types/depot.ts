@@ -1,4 +1,4 @@
-export type PortalTab = 'home' | 'ledger' | 'reports' | 'accounts' | 'settings';
+export type PortalTab = 'home' | 'rangpur_report' | 'ledger' | 'reports' | 'accounts' | 'settings';
 
 export type SettingsSubPage =
   | 'main'
@@ -262,3 +262,81 @@ export interface VoiceCallCenterPrefs {
   selectedVoice: VoiceAgentId;
   callStatuses: Record<string, CallQueueStatus>;
 }
+
+export type DepotSheetSubTab = 'employee_dues' | 'day_wise_collection' | 'date_wise_log';
+
+export interface EmployeeSheetAdjustment {
+  openingBalance?: number;
+  returnAmt?: number;
+  salaryAmt?: number;
+  settlementAmt?: number;
+  othersAmt?: number;
+}
+
+export type DepotDetailRowKind = 'member' | 'area_subtotal' | 'region_subtotal';
+
+export interface DepotDetailEmployeeRow {
+  rowKey: string;
+  rowKind: DepotDetailRowKind;
+  memberId: string;
+  code: string;
+  name: string;
+  designation: string;
+  area: string;
+  regionName: string;
+  depot: string;
+  openingBalance: number;
+  sales: number;
+  total: number;
+  returnAmt: number;
+  salaryAmt: number;
+  settlementAmt: number;
+  othersAmt: number;
+  bankCollection: number;
+  duesBalance: number;
+  dailyAmounts: Record<string, number>;
+}
+
+export interface DepotDetailDateColumn {
+  isoDate: string;
+  label: string;
+}
+
+export interface DepotDetailDateLogRow {
+  id: string;
+  isoDate: string;
+  displayDate: string;
+  bankAndBranch: string;
+  regionName: string;
+  amount: number;
+  code: string;
+  profile: string;
+  remarks: string;
+  bandIndex: number;
+  showDateLabel: boolean;
+}
+
+export interface DepotDetailReportData {
+  depotKey: string;
+  depotDisplayName: string;
+  periodTitle: string;
+  shortPeriodTitle: string;
+  rows: DepotDetailEmployeeRow[];
+  regionSummaryRows: DepotDetailEmployeeRow[];
+  dateColumns: DepotDetailDateColumn[];
+  allDateTotals: Record<string, number>;
+  grandTotalCollection: number;
+  totalOpeningBalance: number;
+  totalSales: number;
+  totalCombined: number;
+  totalReturn: number;
+  totalSalary: number;
+  totalSettlement: number;
+  totalOthers: number;
+  totalDuesBalance: number;
+  dateLogRows: DepotDetailDateLogRow[];
+  pendingCount: number;
+  pendingAmount: number;
+  availableDepots: Array<{ key: string; label: string }>;
+}
+

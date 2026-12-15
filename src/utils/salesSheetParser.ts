@@ -1,5 +1,6 @@
 import { Member, MonthlySalesRecord } from '../types/depot';
 import { isDistributionMember } from './depotCalculators';
+import { extractTableTextWithFreeOcr } from './freeOcrScanner';
 import { readSpreadsheetRows } from './memberSheetParser';
 
 const BANGLA_DIGIT_MAP: Record<string, string> = {
@@ -357,6 +358,19 @@ function mapRowsToSales(rows: string[][], yearMonth: string): MonthlySalesRecord
       zone = (trimmedRow[6] || '').trim();
       tpPlusVat = parseAmount(trimmedRow[7]);
       tpSales = parseAmount(trimmedRow[8]);
+    } else if (
+      /^\d+$/.test((trimmedRow[0] || '').trim()) &&
+      trimmedRow.length === 7 &&
+      parseAmount(trimmedRow[5]) !== null &&
+      parseAmount(trimmedRow[6]) !== null
+    ) {
+      // 7-column layout with SN & combined Zone/Area: [SN, Employee Name, Code, Designation, Zone, Sale Value, Sales TP]
+      name = (trimmedRow[1] || '').trim();
+      code = (trimmedRow[2] || '').trim();
+      designation = (trimmedRow[3] || '').trim();
+      zone = (trimmedRow[4] || '').trim();
+      tpPlusVat = parseAmount(trimmedRow[5]);
+      tpSales = parseAmount(trimmedRow[6]);
     } else if (trimmedRow.length === 7 && parseAmount(trimmedRow[5]) !== null && parseAmount(trimmedRow[6]) !== null) {
       // 7-column layout without SN: [Employee Name, Code, Designation, Zone, Area, Sale Value, Sales TP]
       name = (trimmedRow[0] || '').trim();
@@ -489,17 +503,24 @@ export async function scanSalesSheetImageFile(
   const imageDataUrl = await prepareSalesSheetImageDataUrl(file);
   const maxAttempts = 2;
   let lastError: Error | null = null;
+  let shouldUseFreeOcr = false;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const response = await fetch('/api/scan-sales-sheet', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ imageDataUrl }),
-    });
+    let response: Response;
+    try {
+      response = await fetch('/api/scan-sales-sheet', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ imageDataUrl }),
+      });
+    } catch {
+      shouldUseFreeOcr = true;
+      break;
+    }
 
     const rawText = await response.text().catch(() => '');
     let data: {
@@ -544,17 +565,28 @@ export async function scanSalesSheetImageFile(
       });
     }
 
+    if (
+      response.status === 403 ||
+      response.status === 404 ||
+      response.status === 405 ||
+      !data.error
+    ) {
+      shouldUseFreeOcr = true;
+      break;
+    }
+
     if ((response.status === 503 || response.status === 429) && attempt < maxAttempts) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       continue;
     }
 
-    if (data.error) {
-      lastError = new Error(data.error);
-      break;
-    }
-    lastError = new Error(`Sales sheet image scan failed (HTTP ${response.status}).`);
+    lastError = new Error(data.error || `Sales sheet image scan failed (HTTP ${response.status}).`);
     break;
+  }
+
+  if (shouldUseFreeOcr) {
+    const tableText = await extractTableTextWithFreeOcr(imageDataUrl);
+    return parseSalesSheetText(tableText, yearMonth);
   }
 
   throw lastError ?? new Error('Sales sheet image scan failed. Please try again.');

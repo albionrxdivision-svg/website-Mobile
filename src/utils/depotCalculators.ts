@@ -13,7 +13,12 @@ import {
   DaAreaCommissionSummary,
   DaMpoCommissionRow,
   DayWiseDepositSummary,
+  DepotDetailDateColumn,
+  DepotDetailDateLogRow,
+  DepotDetailEmployeeRow,
+  DepotDetailReportData,
   DepotNetSummary,
+  EmployeeSheetAdjustment,
   GroupedReportRow,
   HisabTransaction,
   Member,
@@ -29,7 +34,9 @@ const AM_RE = /\b(a\.?m|sr\.?\s*am|area\s*manager)\b/i;
 const ASM_RE = /\b(a\.?s\.?m|sr\.?\s*asm|assistant\s*sales\s*manager|area\s*sales\s*manager)\b/i;
 const RSC_RE = /\b(r\.?s\.?c|sr\.?\s*rsc|regional\s*sales\s*coordinator|sales\s*coordinator)\b/i;
 const RM_RE = /\b(r\.?m|r\.?s\.?m|z\.?m|sr\.?\s*rsm|region\s*manager|regional\s*manager|regional\s*sales\s*manager|zonal\s*manager)\b/i;
-const DA_RE = /\b(d\.?a|delivery\s*(?:man|assistant)|deliveryman)\b/i;
+const DA_RE = /\b(d[./]?a|sr\.?\s*da|senior\s*da|delivery\s*(?:man|assistant)|deliveryman|distribution\s*assistant)\b/i;
+const DISTRIBUTION_DESIG_RE =
+  /^(?:d[./]?a\.?|sr\.?\s*da|senior\s*da|dic|asst\s*[:.\-]?\s*dic|assistant\s*dic|driver|store\s*officer|packer|delivery\s*(?:man|assistant)|deliveryman|distribution\s*assistant)$/i;
 
 export type MemberRoleTier = 'RSM' | 'RSC' | 'ASM' | 'AM' | 'MPO' | 'DA' | 'OTHER';
 
@@ -47,6 +54,32 @@ export function normalizeText(raw: string | undefined | null): string {
   return String(raw || '')
     .trim()
     .replace(/\s+/g, ' ');
+}
+
+const DEPOT_SUFFIX_RE = /(?:\s+(?:head\s*office|depot|zone|head|office))+$/i;
+
+export function normalizeDepotGroupKey(rawDepot: string | undefined | null): string {
+  const clean = normalizeText(rawDepot).toLowerCase();
+  if (!clean) return '';
+  const stripped = clean.replace(DEPOT_SUFFIX_RE, '').trim();
+  return stripped || clean;
+}
+
+function pickDepotDisplayTitle(
+  items: MemberSalesDuesSummary[],
+  areaDepotMap: Map<string, string>,
+  fallbackTitle: string
+): string {
+  const candidates = items
+    .map(
+      (i) =>
+        normalizeText(i.depot) || areaDepotMap.get(normalizeText(i.area).toLowerCase()) || ''
+    )
+    .filter(Boolean);
+  if (candidates.length === 0) return fallbackTitle;
+  const withoutSuffix = candidates.find((c) => !DEPOT_SUFFIX_RE.test(c));
+  if (withoutSuffix) return withoutSuffix;
+  return candidates[0].replace(DEPOT_SUFFIX_RE, '').trim() || candidates[0];
 }
 
 export function todayIso(): string {
@@ -154,7 +187,18 @@ export function buildApkDownloadUrl(customBaseUrl?: string): string {
 export function isMpoDesignation(designation: string | undefined): boolean {
   const normalized = normalizeText(designation);
   if (!normalized) return false;
-  return MPO_RE.test(normalized) || normalized.toLowerCase().includes('mpo');
+  if (
+    isAmDesignation(normalized) ||
+    isAsmDesignation(normalized) ||
+    isRscDesignation(normalized) ||
+    isRsmDesignation(normalized) ||
+    isDaDesignation(normalized) ||
+    isDistributionDesignation(normalized)
+  ) {
+    return false;
+  }
+  const lower = normalized.toLowerCase();
+  return MPO_RE.test(normalized) || lower.includes('mpo') || lower.includes('m.p.o');
 }
 
 export function isAsmDesignation(designation: string | undefined): boolean {
@@ -297,16 +341,23 @@ export function getRoleRowStyle(designation: string | undefined): RoleRowStyle {
   }
 }
 
+export function isDistributionDesignation(designation: string | undefined): boolean {
+  const normalized = normalizeText(designation);
+  if (!normalized) return false;
+  return DISTRIBUTION_DESIG_RE.test(normalized);
+}
+
 export function isDistributionMember(member: Member): boolean {
-  if ((member.memberCategory || '').toLowerCase() === 'distribution') return true;
-  const desig = normalizeText(member.designation).toLowerCase();
-  return (
-    isDaDesignation(desig) ||
-    desig.includes('dic') ||
-    desig.includes('driver') ||
-    desig.includes('store officer') ||
-    desig.includes('packer')
-  );
+  const desig = normalizeText(member.designation);
+  const isSalesHierarchy =
+    isMpoDesignation(desig) ||
+    isAmDesignation(desig) ||
+    isAsmDesignation(desig) ||
+    isRscDesignation(desig) ||
+    isRsmDesignation(desig);
+  if (isSalesHierarchy) return false;
+  if (isDistributionDesignation(desig)) return true;
+  return (member.memberCategory || '').toLowerCase() === 'distribution';
 }
 
 function naturalCompare(a: string, b: string): number {
@@ -432,19 +483,28 @@ function matchesSalesRecord(
   memberCode: string,
   memberName: string
 ): boolean {
-  const cleanCode = String(memberCode || '').trim().toLowerCase();
+  const cleanCode = normalizeText(memberCode).toLowerCase();
   const cleanName = normalizeText(memberName).toLowerCase();
-  const recCode = String(record.code || '').trim().toLowerCase();
+  const recCode = normalizeText(record.code).toLowerCase();
   const recName = normalizeText(record.name).toLowerCase();
   return (Boolean(cleanCode) && recCode === cleanCode) || (Boolean(cleanName) && recName === cleanName);
 }
 
-function matchesSubmissionToMember(entry: MemberTakaJoma, member: Member): boolean {
+function matchesSubmissionToMember(
+  entry: MemberTakaJoma,
+  member: Member,
+  knownMemberIds?: Set<string>
+): boolean {
   if (member.id && entry.memberId === member.id) return true;
-  const allowFallback = !entry.memberId || entry.memberId === 'admin_manual';
-  if (!allowFallback) return false;
-  const cleanMemberCode = String(member.code || '').trim().toLowerCase();
-  const cleanEntryCode = String(entry.code || '').trim().toLowerCase();
+  if (
+    entry.memberId &&
+    entry.memberId !== 'admin_manual' &&
+    knownMemberIds?.has(entry.memberId)
+  ) {
+    return false;
+  }
+  const cleanMemberCode = normalizeText(member.code).toLowerCase();
+  const cleanEntryCode = normalizeText(entry.code).toLowerCase();
   if (cleanMemberCode && cleanEntryCode === cleanMemberCode) return true;
   const cleanMemberName = normalizeText(member.name).toLowerCase();
   const cleanEntryName = normalizeText(entry.name).toLowerCase();
@@ -462,7 +522,8 @@ export function calculateMemberSummary(
   monthlySales: MonthlySalesRecord[],
   submissions: MemberTakaJoma[],
   selectedMonth: string,
-  scope: ReportScope
+  scope: ReportScope,
+  knownMemberIds?: Set<string>
 ): MemberSalesDuesSummary {
   const scopedSales =
     scope === 'selected_month' && selectedMonth
@@ -480,7 +541,9 @@ export function calculateMemberSummary(
     scope === 'all_time' ? Math.max(0, Number(member.salesAmount) || 0) : 0;
   const totalSales = uploadedTpPlusVat + manualSales;
 
-  const matchedSubs = scopedSubs.filter((s) => matchesSubmissionToMember(s, member));
+  const matchedSubs = scopedSubs.filter((s) =>
+    matchesSubmissionToMember(s, member, knownMemberIds)
+  );
   let approvedJoma = 0;
   let pendingJoma = 0;
   let rejectedJoma = 0;
@@ -508,7 +571,12 @@ export function calculateMemberSummary(
     memberId: member.id,
     code: String(member.code || '').trim(),
     name: String(member.name || '').trim(),
-    designation: String(member.designation || '').trim(),
+    designation: String(
+      member.designation ||
+        matchedSales.find((s) => s.designation)?.designation ||
+        member.role ||
+        ''
+    ).trim(),
     area: String(member.area || matchedSales.find((s) => s.area)?.area || '').trim(),
     depot: String(
       member.depot ||
@@ -551,16 +619,45 @@ export function buildScopedMemberSummaries(
   const summaries: MemberSalesDuesSummary[] = [];
   const matchedSaleIds = new Set<string>();
   const matchedSubIds = new Set<string>();
+  const knownMemberIds = new Set(members.map((m) => m.id).filter(Boolean));
 
   for (const member of members) {
     const matchedSales = scopedSales.filter((s) => matchesSalesRecord(s, member.code, member.name));
     matchedSales.forEach((s) => matchedSaleIds.add(s.id));
 
-    const matchedSubs = scopedSubs.filter((s) => matchesSubmissionToMember(s, member));
+    const matchedSubs = scopedSubs.filter((s) =>
+      matchesSubmissionToMember(s, member, knownMemberIds)
+    );
     matchedSubs.forEach((s) => matchedSubIds.add(s.id));
 
     if (!isDistributionMember(member)) {
-      summaries.push(calculateMemberSummary(member, scopedSales, scopedSubs, selectedMonth, scope));
+      summaries.push(
+        calculateMemberSummary(
+          member,
+          scopedSales,
+          scopedSubs,
+          selectedMonth,
+          scope,
+          knownMemberIds
+        )
+      );
+    } else if (matchedSubs.length > 0) {
+      const distSummary = calculateMemberSummary(
+        member,
+        [],
+        matchedSubs,
+        selectedMonth,
+        scope,
+        knownMemberIds
+      );
+      summaries.push({
+        ...distSummary,
+        uploadedTpSales: 0,
+        uploadedSales: 0,
+        manualSales: 0,
+        totalSales: 0,
+        dues: 0,
+      });
     }
   }
 
@@ -664,18 +761,27 @@ export function selectMpoOnlyTarget<T extends { designation?: string }>(
   hasGlobalMpo?: boolean,
   hasGlobalHierarchy?: boolean
 ): T[] {
-  const explicitMpos = items.filter((i) => isMpoDesignation(i.designation));
-  if (explicitMpos.length > 0) return explicitMpos;
-  if (hasGlobalMpo) return [];
+  const nonLeaders = items.filter(
+    (i) =>
+      !isAmDesignation(i.designation) &&
+      !isDepotLeaderDesignation(i.designation) &&
+      !isDaDesignation(i.designation) &&
+      !isDistributionDesignation(i.designation)
+  );
+  const explicitMpos = nonLeaders.filter((i) => isMpoDesignation(i.designation));
+  if (explicitMpos.length > 0) {
+    return explicitMpos;
+  }
+  if (hasGlobalMpo) {
+    return [];
+  }
   const localHierarchy = items.some(
     (i) => isAmDesignation(i.designation) || isDepotLeaderDesignation(i.designation)
   );
   if (hasGlobalHierarchy || localHierarchy) {
-    return items.filter(
-      (i) => !isAmDesignation(i.designation) && !isDepotLeaderDesignation(i.designation)
-    );
+    return nonLeaders;
   }
-  return items;
+  return nonLeaders;
 }
 
 export function calculateSalesSheetMpoTotals(records: MonthlySalesRecord[]): {
@@ -747,7 +853,6 @@ export function calculateDepotNetSummary(
     );
 
   const mpoSummaries = selectMpoOnlyTarget(summaries, hasExplicitMpo, hasHierarchyRole);
-  const totalDues = mpoSummaries.reduce((acc, s) => acc + Math.max(0, s.dues), 0);
 
   const totalSales =
     hasExplicitMpo || hasHierarchyRole
@@ -756,6 +861,8 @@ export function calculateDepotNetSummary(
         (scope === 'all_time'
           ? members.reduce((acc, m) => acc + Math.max(0, Number(m.salesAmount) || 0), 0)
           : 0);
+
+  const totalDues = Math.max(0, totalSales - totalDeposits);
 
   return {
     totalDeposits,
@@ -790,8 +897,8 @@ function aggregateGroup(
 
   const totalTpSales = totalItems.reduce((a, i) => a + i.uploadedTpSales, 0);
   const totalTpPlusVat = totalItems.reduce((a, i) => a + i.totalSales, 0);
-  const approvedJoma = totalItems.reduce((a, i) => a + i.approvedJoma, 0);
-  const pendingJoma = totalItems.reduce((a, i) => a + i.pendingJoma, 0);
+  const approvedJoma = items.reduce((a, i) => a + i.approvedJoma, 0);
+  const pendingJoma = items.reduce((a, i) => a + i.pendingJoma, 0);
   const dues = Math.max(0, totalTpPlusVat - approvedJoma);
   const advance = Math.max(0, approvedJoma - totalTpPlusVat);
 
@@ -874,20 +981,15 @@ export function buildDepotWiseReport(allItems: MemberSalesDuesSummary[]): Groupe
   for (const item of allItems) {
     const cleanDepot =
       normalizeText(item.depot) || areaDepotMap.get(normalizeText(item.area).toLowerCase()) || '';
-    const key = cleanDepot ? `DEPOT:${cleanDepot.toLowerCase()}` : 'UNASSIGNED';
+    const depotKey = normalizeDepotGroupKey(cleanDepot);
+    const key = depotKey ? `DEPOT:${depotKey}` : 'UNASSIGNED';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
 
   return [...groups.entries()]
     .map(([key, items]) => {
-      const displayDepot =
-        items
-          .map(
-            (i) =>
-              normalizeText(i.depot) || areaDepotMap.get(normalizeText(i.area).toLowerCase()) || ''
-          )
-          .find(Boolean) || 'Unassigned Depot';
+      const displayDepot = pickDepotDisplayTitle(items, areaDepotMap, 'Unassigned Depot');
       const rsms = [...new Set(items.filter((i) => isRsmDesignation(i.designation)).map((i) => i.name))];
       const rscs = [...new Set(items.filter((i) => isRscDesignation(i.designation)).map((i) => i.name))];
       const asms = [...new Set(items.filter((i) => isAsmDesignation(i.designation)).map((i) => i.name))];
@@ -941,20 +1043,15 @@ export function buildAsmDepotWiseReport(allItems: MemberSalesDuesSummary[]): Gro
   for (const item of allItems) {
     const cleanDepot =
       normalizeText(item.depot) || areaDepotMap.get(normalizeText(item.area).toLowerCase()) || '';
-    const key = cleanDepot ? `ASM_DEPOT:${cleanDepot.toLowerCase()}` : 'UNASSIGNED';
+    const depotKey = normalizeDepotGroupKey(cleanDepot);
+    const key = depotKey ? `ASM_DEPOT:${depotKey}` : 'UNASSIGNED';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
 
   return [...groups.entries()]
     .map(([key, items]) => {
-      const displayDepot =
-        items
-          .map(
-            (i) =>
-              normalizeText(i.depot) || areaDepotMap.get(normalizeText(i.area).toLowerCase()) || ''
-          )
-          .find(Boolean) || 'Unassigned Depot';
+      const displayDepot = pickDepotDisplayTitle(items, areaDepotMap, 'Unassigned Depot');
       const asms = [...new Set(items.filter((i) => isAsmDesignation(i.designation)).map((i) => i.name))];
       const rscs = [...new Set(items.filter((i) => isRscDesignation(i.designation)).map((i) => i.name))];
       const rsms = [...new Set(items.filter((i) => isRsmDesignation(i.designation)).map((i) => i.name))];
@@ -1007,7 +1104,7 @@ export function buildAsmNameWiseReport(
 
   const asmCountByDepot = new Map<string, number>();
   for (const asm of asmItems) {
-    const d = normalizeText(asm.depot).toLowerCase();
+    const d = normalizeDepotGroupKey(asm.depot);
     if (d) asmCountByDepot.set(d, (asmCountByDepot.get(d) || 0) + 1);
   }
 
@@ -1016,7 +1113,7 @@ export function buildAsmNameWiseReport(
   const itemsByDepotArea = new Map<string, MemberSalesDuesSummary[]>();
   if (scopeMode === 'depot_team') {
     for (const item of allItems) {
-      const d = normalizeText(item.depot).toLowerCase();
+      const d = normalizeDepotGroupKey(item.depot);
       const a = normalizeText(item.area).toLowerCase();
       if (d) {
         if (!itemsByDepot.has(d)) itemsByDepot.set(d, []);
@@ -1038,18 +1135,20 @@ export function buildAsmNameWiseReport(
   const rows = sortedAsms.map((asm) => {
     const d = normalizeText(asm.depot);
     const a = normalizeText(asm.area);
-    const dLower = d.toLowerCase();
+    const dLower = normalizeDepotGroupKey(asm.depot);
     const aLower = a.toLowerCase();
+    const isDepotHeadScope =
+      !aLower || aLower === 'head' || aLower === 'head office' || aLower === dLower;
 
     let matched = [asm];
     if (scopeMode === 'depot_team') {
       const sameDepotCount = dLower ? asmCountByDepot.get(dLower) || 0 : 0;
       const team =
-        sameDepotCount > 1 && dLower && aLower
+        !isDepotHeadScope && sameDepotCount > 1 && dLower && aLower
           ? itemsByDepotArea.get(`${dLower}||${aLower}`) || []
           : dLower
             ? itemsByDepot.get(dLower) || []
-            : aLower
+            : aLower && !isDepotHeadScope
               ? itemsByArea.get(aLower) || []
               : [asm];
       const dedup = new Map<string, MemberSalesDuesSummary>();
@@ -1059,8 +1158,8 @@ export function buildAsmNameWiseReport(
 
     const meta: string[] = [];
     if (asm.code) meta.push(`Code: ${asm.code}`);
-    if (d) meta.push(`Depot: ${d}`);
-    if (a) meta.push(`Area: ${a}`);
+    if (d) meta.push(`Depot: ${d.replace(DEPOT_SUFFIX_RE, '').trim() || d}`);
+    if (a && !isDepotHeadScope) meta.push(`Area: ${a}`);
     if (meta.length === 0) meta.push('ASM');
 
     return aggregateGroup(`ASM_NAME:${asm.memberId}`, asm.name, meta.join(' • '), matched, {
@@ -1247,20 +1346,19 @@ export function buildRegionWiseReport(allItems: MemberSalesDuesSummary[]): Group
   for (const item of allItems) {
     const cleanDepot =
       normalizeText(item.depot) || areaDepotMap.get(normalizeText(item.area).toLowerCase()) || '';
-    const key = cleanDepot ? `REGION:${cleanDepot.toLowerCase()}` : 'UNASSIGNED';
+    const depotKey = normalizeDepotGroupKey(cleanDepot);
+    const key = depotKey ? `REGION:${depotKey}` : 'UNASSIGNED';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(item);
   }
 
   return [...groups.entries()]
     .map(([key, items]) => {
-      const displayRegion =
-        items
-          .map(
-            (i) =>
-              normalizeText(i.depot) || areaDepotMap.get(normalizeText(i.area).toLowerCase()) || ''
-          )
-          .find(Boolean) || 'Unassigned Region / Depot';
+      const displayRegion = pickDepotDisplayTitle(
+        items,
+        areaDepotMap,
+        'Unassigned Region / Depot'
+      );
       const rms = [
         ...new Set(items.filter((i) => isRsmDesignation(i.designation)).map((i) => i.name)),
       ];
@@ -1293,23 +1391,34 @@ export function buildAllDaSummaries(
   members: Member[],
   monthlySales: MonthlySalesRecord[],
   selectedMonth: string,
-  scope: ReportScope
+  scope: ReportScope,
+  includeAllDistribution = false
 ): DaAreaCommissionSummary[] {
   const daMembers = members
-    .filter((m) => isDaDesignation(m.designation))
+    .filter((m) =>
+      includeAllDistribution
+        ? isDistributionMember(m)
+        : isDaDesignation(m.designation) || isDaDesignation(m.role)
+    )
     .sort(compareMembersByHierarchy);
 
   const salesDirectory = members.filter((m) => !isDistributionMember(m));
 
-  return daMembers.map((daMember) => {
-    const cleanArea = normalizeText(daMember.area);
-    const areaLower = cleanArea.toLowerCase();
-    const depotLower = normalizeText(daMember.depot || daMember.zone).toLowerCase();
+  const scopedSales =
+    scope === 'selected_month' && selectedMonth
+      ? monthlySales.filter((s) => s.yearMonth === selectedMonth)
+      : monthlySales;
 
-    if (!areaLower) {
+  return daMembers.map((daMember) => {
+    const cleanMatchInput = normalizeText(daMember.area);
+    const depotLower = normalizeText(daMember.depot || daMember.zone).toLowerCase();
+    const earnsDaCommission =
+      isDaDesignation(daMember.designation) || isDaDesignation(daMember.role);
+
+    if (!cleanMatchInput || !earnsDaCommission) {
       return {
         daMember,
-        area: '',
+        area: cleanMatchInput,
         mpoRows: [],
         totalMpoTpSales: 0,
         totalMpoTpPlusVatSales: 0,
@@ -1317,23 +1426,72 @@ export function buildAllDaSummaries(
       };
     }
 
-    const areaMatched = salesDirectory.filter((cand) => {
-      const candArea = normalizeText(cand.area).toLowerCase();
-      if (candArea !== areaLower) return false;
-      if (!depotLower) return true;
-      const candDepot = normalizeText(cand.depot || cand.zone).toLowerCase();
-      return !candDepot || candDepot === depotLower;
-    });
+    const codeTokens = cleanMatchInput
+      .split(/[,;\n\r\t|]+/)
+      .flatMap((part) => part.trim().split(/\s+/))
+      .map((tok) => tok.trim())
+      .filter(Boolean);
 
-    const explicitMpos = areaMatched.filter((m) => isMpoDesignation(m.designation));
-    const targetMpos =
-      explicitMpos.length > 0
-        ? explicitMpos
-        : areaMatched.filter(
-            (m) => !isAmDesignation(m.designation) && !isDepotLeaderDesignation(m.designation)
-          );
+    const tokenMatchesCode = (candidateCode: string | undefined): boolean => {
+      const rawCode = normalizeText(candidateCode).toLowerCase();
+      const normKey = normalizeCodeKey(candidateCode);
+      if (!rawCode && !normKey) return false;
+      return codeTokens.some((tok) => {
+        const tLower = tok.toLowerCase();
+        const tNorm = normalizeCodeKey(tok);
+        return (rawCode && rawCode === tLower) || (normKey && tNorm && normKey === tNorm);
+      });
+    };
 
-    const sortedMpos = [...targetMpos].sort(compareMembersByHierarchy);
+    const matchedMembersByCode = salesDirectory.filter((cand) => tokenMatchesCode(cand.code));
+    const seenMatchedKeys = new Set(
+      matchedMembersByCode.map(
+        (m) => normalizeCodeKey(m.code) || normalizeText(m.code).toLowerCase()
+      )
+    );
+
+    // Also include sales records whose code is listed in Matched Code even if not in Member List
+    const extraSalesStubs: Member[] = [];
+    for (const s of scopedSales) {
+      if (!tokenMatchesCode(s.code)) continue;
+      const key = normalizeCodeKey(s.code) || normalizeText(s.code).toLowerCase();
+      if (!key || seenMatchedKeys.has(key)) continue;
+      seenMatchedKeys.add(key);
+      extraSalesStubs.push({
+        id: `sales_code_${key}`,
+        name: s.name || s.code,
+        code: s.code,
+        designation: s.designation || 'MPO',
+        area: s.area || '',
+        market: s.market || '',
+        depot: s.zone || daMember.depot || '',
+        zone: s.zone || daMember.zone || '',
+        phone: '',
+      });
+    }
+
+    let targetMembers = [...matchedMembersByCode, ...extraSalesStubs];
+
+    // Legacy fallback ONLY if input has no digits (e.g., an old Area name) and no codes matched
+    if (targetMembers.length === 0 && !/\d/.test(cleanMatchInput)) {
+      const areaLower = cleanMatchInput.toLowerCase();
+      const areaMatched = salesDirectory.filter((cand) => {
+        const candArea = normalizeText(cand.area).toLowerCase();
+        if (candArea !== areaLower) return false;
+        if (!depotLower) return true;
+        const candDepot = normalizeText(cand.depot || cand.zone).toLowerCase();
+        return !candDepot || candDepot === depotLower;
+      });
+      const explicitMpos = areaMatched.filter((m) => isMpoDesignation(m.designation));
+      targetMembers =
+        explicitMpos.length > 0
+          ? explicitMpos
+          : areaMatched.filter(
+              (m) => !isAmDesignation(m.designation) && !isDepotLeaderDesignation(m.designation)
+            );
+    }
+
+    const sortedMpos = [...targetMembers].sort(compareMembersByHierarchy);
     const mpoRows: DaMpoCommissionRow[] = sortedMpos.map((mpo) => {
       const summary = calculateMemberSummary(mpo, monthlySales, [], selectedMonth, scope);
       const tpPlusVat = Math.max(0, summary.totalSales);
@@ -1350,7 +1508,7 @@ export function buildAllDaSummaries(
 
     return {
       daMember,
-      area: cleanArea,
+      area: cleanMatchInput,
       mpoRows,
       totalMpoTpSales,
       totalMpoTpPlusVatSales,
@@ -1623,3 +1781,1072 @@ export function buildTransactionFromDeposit(dep: MemberTakaJoma): HisabTransacti
     createdAtMs: dep.reviewedAtMs || dep.createdAtMs || Date.now(),
   };
 }
+
+export function normalizeCodeKey(raw: string | undefined | null): string {
+  return String(raw || '')
+    .replace(/,/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function formatShortDayMonth(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || '').trim());
+  if (!match) return isoDate || '-';
+  const d = new Date(
+    Number.parseInt(match[1], 10),
+    Number.parseInt(match[2], 10) - 1,
+    Number.parseInt(match[3], 10)
+  );
+  const day = d.getDate();
+  const mon = d.toLocaleDateString('en-US', { month: 'short' });
+  return `${day}-${mon}`;
+}
+
+function formatSlashDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || '').trim());
+  if (!match) return isoDate || '-';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function formatShortMonthYearLabel(ym: string): string {
+  if (!ym) return 'All Time';
+  const [yStr, mStr] = ym.split('-');
+  const y = Number.parseInt(yStr || '', 10);
+  const m = Number.parseInt(mStr || '', 10);
+  if (!y || !m) return ym;
+  const d = new Date(y, m - 1, 1);
+  const mon = d.toLocaleDateString('en-US', { month: 'short' });
+  return `${mon}'${String(y).slice(-2)}`;
+}
+
+function inferSubRegionHint(areaRaw: string, depotRaw: string): string {
+  const area = normalizeText(areaRaw).toLowerCase();
+  const depot = normalizeDepotGroupKey(depotRaw);
+  if (
+    area.includes('gaibanda') ||
+    area.includes('gaibandha') ||
+    area.includes('sundorgonj') ||
+    area.includes('sundargonj') ||
+    area.includes('gobindganj') ||
+    area.includes('gobindagonj') ||
+    area.includes('palashbari') ||
+    area.includes('saghata') ||
+    area.includes('fulchari') ||
+    area.includes('sadullapur')
+  ) {
+    return 'gaibandha';
+  }
+  if (
+    area.includes('natore') ||
+    area.includes('rajshahi') ||
+    area.includes('bogura') ||
+    area.includes('bogra') ||
+    area.includes('naogaon') ||
+    area.includes('pabna')
+  ) {
+    return area.includes('natore') ? 'natore' : 'rajshahi';
+  }
+  if (
+    area.includes('rng') ||
+    area.includes('rangpur') ||
+    area.includes('nilphamari') ||
+    area.includes('kurigram') ||
+    area.includes('lalmonirhat') ||
+    area.includes('domar') ||
+    area.includes('patgram') ||
+    area.includes('jaldhaka') ||
+    area.includes('pirganj') ||
+    area.includes('badarganj') ||
+    area.includes('mithapukur') ||
+    area.includes('kaunia') ||
+    area.includes('gangachara') ||
+    area.includes('taraganj') ||
+    area.includes('saidpur') ||
+    area.includes('dimla') ||
+    area.includes('kishoregonj') ||
+    area.includes('kishoreganj') ||
+    area.includes('hatibandha') ||
+    area.includes('kaliganj') ||
+    area.includes('aditmari') ||
+    area.includes('ulipur') ||
+    area.includes('nageswari') ||
+    area.includes('bhurungamari') ||
+    area.includes('chilmari') ||
+    area.includes('rajarhat')
+  ) {
+    return 'rangpur';
+  }
+  return depot || area || '';
+}
+
+function sumDailyMaps(rows: DepotDetailEmployeeRow[]): Record<string, number> {
+  const acc: Record<string, number> = {};
+  for (const row of rows) {
+    for (const [dt, val] of Object.entries(row.dailyAmounts)) {
+      if (!val) continue;
+      acc[dt] = (acc[dt] || 0) + val;
+    }
+  }
+  return acc;
+}
+
+function makeBankBranchLabel(entry: MemberTakaJoma): string {
+  const bank = normalizeText(entry.bankName) || 'Cash';
+  const note = normalizeText(entry.note);
+  if (!note) return bank;
+  const lowerNote = note.toLowerCase();
+  if (lowerNote === 'admin entry' || lowerNote === 'verified photo slip') {
+    return bank;
+  }
+  if (lowerNote.startsWith('trxid:')) {
+    const trx = note.slice(6).trim();
+    if (!trx) return bank;
+    return `${bank}${bank.toLowerCase() === 'nagad' ? ' Pay' : ''}-${trx}`;
+  }
+  if (lowerNote.includes(bank.toLowerCase())) {
+    return note;
+  }
+  return `${bank} ${note}`;
+}
+
+export function buildDepotDetailReport(options: {
+  members: Member[];
+  monthlySales: MonthlySalesRecord[];
+  submissions: MemberTakaJoma[];
+  selectedMonth: string;
+  scope: ReportScope;
+  depotFilterKey?: string;
+  adjustmentsByCode?: Record<string, EmployeeSheetAdjustment>;
+  adjustmentsByMonth?: Record<string, Record<string, EmployeeSheetAdjustment>>;
+}): DepotDetailReportData {
+  const {
+    members,
+    monthlySales,
+    submissions,
+    selectedMonth,
+    scope,
+    depotFilterKey = 'ALL',
+    adjustmentsByCode = {},
+    adjustmentsByMonth,
+  } = options;
+
+  const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
+  const isMonthScope = scope === 'selected_month' && YEAR_MONTH_RE.test(selectedMonth);
+
+  const scopedSales =
+    scope === 'selected_month' && selectedMonth
+      ? monthlySales.filter((s) => s.yearMonth === selectedMonth)
+      : monthlySales;
+  const scopedSubs =
+    scope === 'selected_month' && selectedMonth
+      ? submissions.filter((s) => !s.date || s.date.startsWith(selectedMonth))
+      : submissions;
+
+  const knownMemberIds = new Set(members.map((m) => m.id).filter(Boolean));
+  const areaDepotMap = new Map<string, string>();
+
+  const registerAreaDepot = (areaRaw: string | undefined, depotRaw: string | undefined) => {
+    const a = normalizeText(areaRaw).toLowerCase();
+    const d = normalizeText(depotRaw);
+    if (a && d && !areaDepotMap.has(a)) {
+      areaDepotMap.set(a, d);
+    }
+  };
+  members.forEach((m) => registerAreaDepot(m.area, m.depot || m.zone));
+  monthlySales.forEach((s) => registerAreaDepot(s.area, s.zone));
+  submissions.forEach((s) => registerAreaDepot(s.area, s.depot));
+
+  // Compute previous months' closing Dues Balance per member / unlinked code so
+  // the running month's Opening Blance equals last month's Dues Blance.
+  const memberPriorDues = new Map<string, number>();
+  const unlinkedPriorDues = new Map<
+    string,
+    { balance: number; sampleSale?: MonthlySalesRecord; sampleSub?: MemberTakaJoma }
+  >();
+
+  if (isMonthScope) {
+    const priorMonthsSet = new Set<string>();
+    for (const s of monthlySales) {
+      if (YEAR_MONTH_RE.test(s.yearMonth) && s.yearMonth < selectedMonth) {
+        priorMonthsSet.add(s.yearMonth);
+      }
+    }
+    for (const sub of submissions) {
+      const subYm = String(sub.date || '').trim().slice(0, 7);
+      if (YEAR_MONTH_RE.test(subYm) && subYm < selectedMonth) {
+        priorMonthsSet.add(subYm);
+      }
+    }
+    if (adjustmentsByMonth) {
+      for (const ym of Object.keys(adjustmentsByMonth)) {
+        if (YEAR_MONTH_RE.test(ym) && ym < selectedMonth) {
+          priorMonthsSet.add(ym);
+        }
+      }
+    }
+    const priorMonths = [...priorMonthsSet].sort((a, b) => a.localeCompare(b));
+
+    for (const ym of priorMonths) {
+      const monthSales = monthlySales.filter((s) => s.yearMonth === ym);
+      const monthSubs = submissions.filter((s) => String(s.date || '').trim().startsWith(ym));
+      const monthAdjMap = adjustmentsByMonth?.[ym] || {};
+
+      const mMatchedSaleIds = new Set<string>();
+      const mMatchedSubIds = new Set<string>();
+      const memberCodeKeys = new Set<string>();
+
+      for (const member of members) {
+        const mCode = String(member.code || '').trim();
+        const mCodeKey = normalizeCodeKey(mCode);
+        if (mCodeKey) memberCodeKeys.add(mCodeKey);
+        const mNameLower = normalizeText(member.name).toLowerCase();
+        const isDist = isDistributionMember(member);
+
+        const mSales = isDist
+          ? []
+          : monthSales.filter((s) => {
+              if (mMatchedSaleIds.has(s.id)) return false;
+              const sCodeKey = normalizeCodeKey(s.code);
+              if (mCodeKey && sCodeKey) {
+                return sCodeKey === mCodeKey;
+              }
+              const sNameLower = normalizeText(s.name).toLowerCase();
+              return Boolean(mNameLower) && sNameLower === mNameLower;
+            });
+        mSales.forEach((s) => mMatchedSaleIds.add(s.id));
+
+        const mSubs = monthSubs.filter((sub) => {
+          if (mMatchedSubIds.has(sub.id)) return false;
+          const sCodeKey = normalizeCodeKey(sub.code);
+          if (mCodeKey && sCodeKey) {
+            return sCodeKey === mCodeKey;
+          }
+          if (member.id && sub.memberId === member.id) return true;
+          if (
+            sub.memberId &&
+            sub.memberId !== 'admin_manual' &&
+            knownMemberIds.has(sub.memberId)
+          ) {
+            return false;
+          }
+          const sNameLower = normalizeText(sub.name).toLowerCase();
+          return Boolean(mNameLower) && sNameLower === mNameLower;
+        });
+        mSubs.forEach((s) => mMatchedSubIds.add(s.id));
+
+        const salesAmt = mSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0);
+        const collectionAmt = mSubs
+          .filter((s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED')
+          .reduce((acc, s) => acc + Math.max(0, Number(s.amount) || 0), 0);
+
+        const adj =
+          (mCodeKey ? monthAdjMap[mCodeKey] : undefined) ||
+          (member.id ? monthAdjMap[`id:${member.id}`] : undefined) ||
+          {};
+        const opening =
+          adj.openingBalance !== undefined
+            ? Number(adj.openingBalance) || 0
+            : memberPriorDues.get(member.id) || 0;
+        const ret = Number(adj.returnAmt) || 0;
+        const sal = Number(adj.salaryAmt) || 0;
+        const set = Number(adj.settlementAmt) || 0;
+        const oth = Number(adj.othersAmt) || 0;
+        const closingDues = opening + salesAmt - ret - sal - set - oth - collectionAmt;
+        memberPriorDues.set(member.id, closingDues);
+      }
+
+      const monthUnlinked = new Map<
+        string,
+        { sales: MonthlySalesRecord[]; subs: MemberTakaJoma[] }
+      >();
+      for (const s of monthSales) {
+        if (mMatchedSaleIds.has(s.id)) continue;
+        const ck = normalizeCodeKey(s.code);
+        const key = ck ? `code:${ck}` : `name:${normalizeText(s.name).toLowerCase()}`;
+        if (!monthUnlinked.has(key)) monthUnlinked.set(key, { sales: [], subs: [] });
+        monthUnlinked.get(key)!.sales.push(s);
+      }
+      for (const sub of monthSubs) {
+        if (mMatchedSubIds.has(sub.id)) continue;
+        const ck = normalizeCodeKey(sub.code);
+        const key = ck ? `code:${ck}` : `name:${normalizeText(sub.name).toLowerCase()}`;
+        if (!monthUnlinked.has(key)) monthUnlinked.set(key, { sales: [], subs: [] });
+        monthUnlinked.get(key)!.subs.push(sub);
+      }
+
+      const allUnlinkedKeys = new Set<string>([
+        ...unlinkedPriorDues.keys(),
+        ...monthUnlinked.keys(),
+      ]);
+      for (const key of allUnlinkedKeys) {
+        const pair = monthUnlinked.get(key) || { sales: [], subs: [] };
+        const prev = unlinkedPriorDues.get(key);
+        const rawCode = normalizeText(
+          pair.sales.find((s) => s.code)?.code ||
+            pair.subs.find((s) => s.code)?.code ||
+            prev?.sampleSale?.code ||
+            prev?.sampleSub?.code ||
+            ''
+        );
+        const ck = normalizeCodeKey(rawCode);
+        if (ck && memberCodeKeys.has(ck)) continue;
+        const adj = (ck ? monthAdjMap[ck] : undefined) || {};
+        const opening =
+          adj.openingBalance !== undefined
+            ? Number(adj.openingBalance) || 0
+            : prev?.balance || 0;
+        const salesAmt = pair.sales.reduce(
+          (acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0),
+          0
+        );
+        const collectionAmt = pair.subs
+          .filter((s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED')
+          .reduce((acc, s) => acc + Math.max(0, Number(s.amount) || 0), 0);
+        const ret = Number(adj.returnAmt) || 0;
+        const sal = Number(adj.salaryAmt) || 0;
+        const set = Number(adj.settlementAmt) || 0;
+        const oth = Number(adj.othersAmt) || 0;
+        const closingDues = opening + salesAmt - ret - sal - set - oth - collectionAmt;
+
+        unlinkedPriorDues.set(key, {
+          balance: closingDues,
+          sampleSale: pair.sales[0] || prev?.sampleSale,
+          sampleSub: pair.subs[0] || prev?.sampleSub,
+        });
+      }
+    }
+  }
+
+  interface BaseEntry {
+    memberId: string;
+    code: string;
+    codeKey: string;
+    name: string;
+    designation: string;
+    area: string;
+    depot: string;
+    zone: string;
+    isDist: boolean;
+    sales: number;
+    matchedSubs: MemberTakaJoma[];
+    openingBalance: number;
+    returnAmt: number;
+    salaryAmt: number;
+    settlementAmt: number;
+    othersAmt: number;
+    bankCollection: number;
+    dailyAmounts: Record<string, number>;
+  }
+
+  const matchedSaleIds = new Set<string>();
+  const matchedSubIds = new Set<string>();
+
+  const baseEntries: BaseEntry[] = [];
+
+  for (const member of members) {
+    const mCode = String(member.code || '').trim();
+    const mCodeKey = normalizeCodeKey(mCode);
+    const mNameLower = normalizeText(member.name).toLowerCase();
+    const isDist = isDistributionMember(member);
+
+    const mSales = isDist
+      ? []
+      : scopedSales.filter((s) => {
+          if (matchedSaleIds.has(s.id)) return false;
+          const sCodeKey = normalizeCodeKey(s.code);
+          if (mCodeKey && sCodeKey) {
+            return sCodeKey === mCodeKey;
+          }
+          const sNameLower = normalizeText(s.name).toLowerCase();
+          return Boolean(mNameLower) && sNameLower === mNameLower;
+        });
+    mSales.forEach((s) => matchedSaleIds.add(s.id));
+
+    const mSubs = scopedSubs.filter((sub) => {
+      if (matchedSubIds.has(sub.id)) return false;
+      const sCodeKey = normalizeCodeKey(sub.code);
+      if (mCodeKey && sCodeKey) {
+        return sCodeKey === mCodeKey;
+      }
+      if (member.id && sub.memberId === member.id) return true;
+      if (
+        sub.memberId &&
+        sub.memberId !== 'admin_manual' &&
+        knownMemberIds.has(sub.memberId)
+      ) {
+        return false;
+      }
+      const sNameLower = normalizeText(sub.name).toLowerCase();
+      return Boolean(mNameLower) && sNameLower === mNameLower;
+    });
+    mSubs.forEach((s) => matchedSubIds.add(s.id));
+
+    const manualSales =
+      !isDist && scope === 'all_time' ? Math.max(0, Number(member.salesAmount) || 0) : 0;
+    const totalSales =
+      mSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0) + manualSales;
+
+    const approvedSubs = mSubs.filter(
+      (s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED'
+    );
+    const dailyAmounts: Record<string, number> = {};
+    let bankCollection = 0;
+    for (const sub of approvedSubs) {
+      const amt = Math.max(0, Number(sub.amount) || 0);
+      bankCollection += amt;
+      const iso = String(sub.date || '').trim() || todayIso();
+      dailyAmounts[iso] = (dailyAmounts[iso] || 0) + amt;
+    }
+
+    const adj =
+      (mCodeKey ? adjustmentsByCode[mCodeKey] : undefined) ||
+      (member.id ? adjustmentsByCode[`id:${member.id}`] : undefined) ||
+      {};
+    const carriedOpening = isMonthScope ? memberPriorDues.get(member.id) || 0 : 0;
+    const openingBalance =
+      adj.openingBalance !== undefined ? Number(adj.openingBalance) || 0 : carriedOpening;
+    const returnAmt = Number(adj.returnAmt) || 0;
+    const salaryAmt = Number(adj.salaryAmt) || 0;
+    const settlementAmt = Number(adj.settlementAmt) || 0;
+    const othersAmt = Number(adj.othersAmt) || 0;
+
+    if (
+      isDist &&
+      totalSales === 0 &&
+      bankCollection === 0 &&
+      openingBalance === 0 &&
+      returnAmt === 0 &&
+      salaryAmt === 0 &&
+      settlementAmt === 0 &&
+      othersAmt === 0
+    ) {
+      continue;
+    }
+
+    const resolvedArea = normalizeText(
+      member.area || mSales.find((s) => s.area)?.area || mSubs.find((s) => s.area)?.area || ''
+    );
+    const resolvedZone = normalizeText(
+      member.zone || mSales.find((s) => s.zone)?.zone || ''
+    );
+    const resolvedDepot = normalizeText(
+      member.depot ||
+        resolvedZone ||
+        mSubs.find((s) => s.depot)?.depot ||
+        areaDepotMap.get(resolvedArea.toLowerCase()) ||
+        ''
+    );
+
+    baseEntries.push({
+      memberId: member.id,
+      code: mCode,
+      codeKey: mCodeKey,
+      name: normalizeText(member.name) || mCode,
+      designation: normalizeText(member.designation),
+      area: resolvedArea,
+      depot: resolvedDepot,
+      zone: resolvedZone,
+      isDist,
+      sales: totalSales,
+      matchedSubs: mSubs,
+      openingBalance,
+      returnAmt,
+      salaryAmt,
+      settlementAmt,
+      othersAmt,
+      bankCollection,
+      dailyAmounts,
+    });
+  }
+
+  // Add unmatched sales/deposits by code (and prior-month unlinked carryovers) so zero collection or sale is ever dropped
+  const extraGroups = new Map<
+    string,
+    { sales: MonthlySalesRecord[]; subs: MemberTakaJoma[] }
+  >();
+  for (const s of scopedSales) {
+    if (matchedSaleIds.has(s.id)) continue;
+    const ck = normalizeCodeKey(s.code);
+    const key = ck ? `code:${ck}` : `name:${normalizeText(s.name).toLowerCase()}`;
+    if (!extraGroups.has(key)) extraGroups.set(key, { sales: [], subs: [] });
+    extraGroups.get(key)!.sales.push(s);
+  }
+  for (const sub of scopedSubs) {
+    if (matchedSubIds.has(sub.id)) continue;
+    const ck = normalizeCodeKey(sub.code);
+    const key = ck ? `code:${ck}` : `name:${normalizeText(sub.name).toLowerCase()}`;
+    if (!extraGroups.has(key)) extraGroups.set(key, { sales: [], subs: [] });
+    extraGroups.get(key)!.subs.push(sub);
+  }
+  if (isMonthScope) {
+    for (const [key, priorInfo] of unlinkedPriorDues.entries()) {
+      if (priorInfo.balance !== 0 && !extraGroups.has(key)) {
+        extraGroups.set(key, { sales: [], subs: [] });
+      }
+    }
+  }
+
+  for (const [key, pair] of extraGroups.entries()) {
+    const priorInfo = isMonthScope ? unlinkedPriorDues.get(key) : undefined;
+    const code = normalizeText(
+      pair.sales.find((s) => s.code)?.code ||
+        pair.subs.find((s) => s.code)?.code ||
+        priorInfo?.sampleSale?.code ||
+        priorInfo?.sampleSub?.code ||
+        ''
+    );
+    const codeKey = normalizeCodeKey(code);
+    const name = normalizeText(
+      pair.sales.find((s) => s.name)?.name ||
+        pair.subs.find((s) => s.name)?.name ||
+        priorInfo?.sampleSale?.name ||
+        priorInfo?.sampleSub?.name ||
+        code
+    );
+    const designation = normalizeText(
+      pair.sales.find((s) => s.designation)?.designation ||
+        pair.subs.find((s) => s.designation)?.designation ||
+        priorInfo?.sampleSale?.designation ||
+        priorInfo?.sampleSub?.designation ||
+        'MPO'
+    );
+    const area = normalizeText(
+      pair.sales.find((s) => s.area)?.area ||
+        pair.subs.find((s) => s.area)?.area ||
+        priorInfo?.sampleSale?.area ||
+        priorInfo?.sampleSub?.area ||
+        ''
+    );
+    const zone = normalizeText(
+      pair.sales.find((s) => s.zone)?.zone || priorInfo?.sampleSale?.zone || ''
+    );
+    const depot = normalizeText(
+      zone ||
+        pair.subs.find((s) => s.depot)?.depot ||
+        priorInfo?.sampleSub?.depot ||
+        areaDepotMap.get(area.toLowerCase()) ||
+        ''
+    );
+
+    const sales = pair.sales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0);
+    const approvedSubs = pair.subs.filter(
+      (s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED'
+    );
+    const dailyAmounts: Record<string, number> = {};
+    let bankCollection = 0;
+    for (const sub of approvedSubs) {
+      const amt = Math.max(0, Number(sub.amount) || 0);
+      bankCollection += amt;
+      const iso = String(sub.date || '').trim() || todayIso();
+      dailyAmounts[iso] = (dailyAmounts[iso] || 0) + amt;
+    }
+
+    const adj = (codeKey ? adjustmentsByCode[codeKey] : undefined) || {};
+    const carriedOpening = isMonthScope ? priorInfo?.balance || 0 : 0;
+    const openingBalance =
+      adj.openingBalance !== undefined ? Number(adj.openingBalance) || 0 : carriedOpening;
+    const returnAmt = Number(adj.returnAmt) || 0;
+    const salaryAmt = Number(adj.salaryAmt) || 0;
+    const settlementAmt = Number(adj.settlementAmt) || 0;
+    const othersAmt = Number(adj.othersAmt) || 0;
+
+    if (
+      sales === 0 &&
+      bankCollection === 0 &&
+      openingBalance === 0 &&
+      returnAmt === 0 &&
+      salaryAmt === 0 &&
+      settlementAmt === 0 &&
+      othersAmt === 0
+    ) {
+      continue;
+    }
+
+    baseEntries.push({
+      memberId: `unlinked_${key}`,
+      code,
+      codeKey,
+      name: name || code || 'Unknown',
+      designation,
+      area,
+      depot,
+      zone,
+      isDist: false,
+      sales,
+      matchedSubs: pair.subs,
+      openingBalance,
+      returnAmt,
+      salaryAmt,
+      settlementAmt,
+      othersAmt,
+      bankCollection,
+      dailyAmounts,
+    });
+  }
+
+  // Discover available depots
+  const depotLabels = new Map<string, string>();
+  for (const e of baseEntries) {
+    const dKey = normalizeDepotGroupKey(e.depot || e.zone);
+    if (!dKey) continue;
+    const rawTitle = normalizeText(e.depot || e.zone);
+    if (!depotLabels.has(dKey) || !DEPOT_SUFFIX_RE.test(rawTitle)) {
+      depotLabels.set(dKey, rawTitle.replace(DEPOT_SUFFIX_RE, '').trim() || rawTitle);
+    }
+  }
+  const availableDepots = [...depotLabels.entries()]
+    .map(([key, label]) => ({ key, label }))
+    .sort((a, b) => naturalCompare(a.label, b.label));
+
+  const normalizedFilter =
+    depotFilterKey && depotFilterKey.toUpperCase() !== 'ALL'
+      ? normalizeDepotGroupKey(depotFilterKey)
+      : 'ALL';
+
+  const scopedEntries =
+    normalizedFilter === 'ALL'
+      ? baseEntries
+      : baseEntries.filter((e) => normalizeDepotGroupKey(e.depot || e.zone) === normalizedFilter);
+
+  const depotDisplayName =
+    normalizedFilter === 'ALL'
+      ? availableDepots.length === 1
+        ? availableDepots[0].label
+        : availableDepots.some((d) => d.key === 'rangpur')
+          ? 'Rangpur'
+          : 'All Depots'
+      : depotLabels.get(normalizedFilter) || depotFilterKey;
+
+  // Count pending submissions within filtered entries
+  let pendingCount = 0;
+  let pendingAmount = 0;
+  for (const e of scopedEntries) {
+    for (const sub of e.matchedSubs) {
+      if ((sub.approvalStatus || '').toUpperCase() === 'PENDING') {
+        pendingCount += 1;
+        pendingAmount += Math.max(0, Number(sub.amount) || 0);
+      }
+    }
+  }
+
+  // Classify role tier per entry for hierarchical report table
+  const mpoAreaKeys = new Set<string>();
+  for (const e of scopedEntries) {
+    if (
+      !isAmDesignation(e.designation) &&
+      !isAsmDesignation(e.designation) &&
+      !isRscDesignation(e.designation) &&
+      !isRsmDesignation(e.designation)
+    ) {
+      const aKey = normalizeText(e.area).toLowerCase();
+      if (aKey) mpoAreaKeys.add(aKey);
+    }
+  }
+
+  const getTierForSheet = (e: BaseEntry): 'region_leader' | 'area_leader' | 'member' => {
+    if (isAsmDesignation(e.designation) || isRsmDesignation(e.designation)) {
+      return 'region_leader';
+    }
+    if (isRscDesignation(e.designation)) {
+      const aKey = normalizeText(e.area).toLowerCase();
+      return aKey && mpoAreaKeys.has(aKey) ? 'area_leader' : 'region_leader';
+    }
+    if (isAmDesignation(e.designation)) {
+      return 'area_leader';
+    }
+    return 'member';
+  };
+
+  const regionLeaders: BaseEntry[] = [];
+  const areaLeaders: BaseEntry[] = [];
+  const memberEntries: BaseEntry[] = [];
+
+  for (const e of scopedEntries) {
+    const kind = getTierForSheet(e);
+    if (kind === 'region_leader') regionLeaders.push(e);
+    else if (kind === 'area_leader') areaLeaders.push(e);
+    else memberEntries.push(e);
+  }
+
+  // Group memberEntries into areas, linking each area to its Area Leader
+  interface AreaBlock {
+    areaKey: string;
+    areaLabel: string;
+    regionHint: string;
+    leader: BaseEntry | null;
+    members: BaseEntry[];
+    memberRows: DepotDetailEmployeeRow[];
+    subtotalRow: DepotDetailEmployeeRow;
+  }
+
+  const areaBuckets = new Map<
+    string,
+    { areaLabel: string; leaders: BaseEntry[]; members: BaseEntry[] }
+  >();
+
+  const ensureBucket = (rawArea: string) => {
+    const clean = normalizeText(rawArea);
+    const key = clean.toLowerCase() || '__unassigned__';
+    if (!areaBuckets.has(key)) {
+      areaBuckets.set(key, {
+        areaLabel: clean || 'Unassigned',
+        leaders: [],
+        members: [],
+      });
+    }
+    return areaBuckets.get(key)!;
+  };
+
+  for (const al of areaLeaders) {
+    ensureBucket(al.area).leaders.push(al);
+  }
+  for (const mem of memberEntries) {
+    ensureBucket(mem.area).members.push(mem);
+  }
+
+  const toMemberRow = (e: BaseEntry, regionName: string): DepotDetailEmployeeRow => {
+    const total = e.openingBalance + e.sales;
+    const duesBalance =
+      total - e.returnAmt - e.salaryAmt - e.settlementAmt - e.othersAmt - e.bankCollection;
+    return {
+      rowKey: `mem:${e.memberId}`,
+      rowKind: 'member',
+      memberId: e.memberId,
+      code: e.code,
+      name: e.name,
+      designation: e.designation || 'MPO',
+      area: e.area,
+      regionName,
+      depot: e.depot,
+      openingBalance: e.openingBalance,
+      sales: e.sales,
+      total,
+      returnAmt: e.returnAmt,
+      salaryAmt: e.salaryAmt,
+      settlementAmt: e.settlementAmt,
+      othersAmt: e.othersAmt,
+      bankCollection: e.bankCollection,
+      duesBalance,
+      dailyAmounts: { ...e.dailyAmounts },
+    };
+  };
+
+  const resolveRegionNameForArea = (areaLabel: string, entries: BaseEntry[]): string => {
+    const sampleZone = entries.map((x) => normalizeText(x.zone || x.depot)).find(Boolean) || '';
+    const hint = inferSubRegionHint(areaLabel, sampleZone);
+    if (hint) {
+      const matchedRL = regionLeaders.find((rl) => {
+        const rlArea = normalizeText(rl.area).toLowerCase();
+        const rlZone = normalizeDepotGroupKey(rl.zone || rl.depot);
+        return rlArea === hint || rlZone === hint;
+      });
+      if (matchedRL) return normalizeText(matchedRL.area || matchedRL.depot || hint);
+      return hint.charAt(0).toUpperCase() + hint.slice(1);
+    }
+    return sampleZone || depotDisplayName;
+  };
+
+  const areaBlocks: AreaBlock[] = [];
+  for (const [areaKey, bucket] of areaBuckets.entries()) {
+    const sortedMembers = [...bucket.members].sort((a, b) =>
+      naturalCompare(a.code || a.name, b.code || b.name)
+    );
+    const sortedLeaders = [...bucket.leaders].sort((a, b) =>
+      naturalCompare(a.code || a.name, b.code || b.name)
+    );
+    const primaryLeader = sortedLeaders[0] || null;
+    const extraLeaders = sortedLeaders.slice(1);
+    const allInArea = [...sortedMembers, ...sortedLeaders];
+    const regionName = resolveRegionNameForArea(bucket.areaLabel, allInArea);
+    const regionHint = regionName.toLowerCase();
+
+    // Extra area leaders (if an area has >1) render right before subtotal so totals never miss a row
+    const memberRows = [...sortedMembers, ...extraLeaders].map((m) =>
+      toMemberRow(m, regionName)
+    );
+
+    const leaderContribution = primaryLeader
+      ? [toMemberRow(primaryLeader, regionName)]
+      : [];
+    const sumSource = [...memberRows, ...leaderContribution];
+
+    const openingBalance = sumSource.reduce((a, r) => a + r.openingBalance, 0);
+    const sales = sumSource.reduce((a, r) => a + r.sales, 0);
+    const total = openingBalance + sales;
+    const returnAmt = sumSource.reduce((a, r) => a + r.returnAmt, 0);
+    const salaryAmt = sumSource.reduce((a, r) => a + r.salaryAmt, 0);
+    const settlementAmt = sumSource.reduce((a, r) => a + r.settlementAmt, 0);
+    const othersAmt = sumSource.reduce((a, r) => a + r.othersAmt, 0);
+    const bankCollection = sumSource.reduce((a, r) => a + r.bankCollection, 0);
+    const duesBalance =
+      total - returnAmt - salaryAmt - settlementAmt - othersAmt - bankCollection;
+
+    const subtotalRow: DepotDetailEmployeeRow = {
+      rowKey: `area_sub:${areaKey}:${primaryLeader?.memberId || 'auto'}`,
+      rowKind: 'area_subtotal',
+      memberId: primaryLeader?.memberId || `area_${areaKey}`,
+      code: primaryLeader?.code || '',
+      name: primaryLeader?.name || `${bucket.areaLabel} Total`,
+      designation: primaryLeader?.designation || 'AM',
+      area: primaryLeader?.area || bucket.areaLabel,
+      regionName,
+      depot: primaryLeader?.depot || depotDisplayName,
+      openingBalance,
+      sales,
+      total,
+      returnAmt,
+      salaryAmt,
+      settlementAmt,
+      othersAmt,
+      bankCollection,
+      duesBalance,
+      dailyAmounts: sumDailyMaps(sumSource),
+    };
+
+    areaBlocks.push({
+      areaKey,
+      areaLabel: bucket.areaLabel,
+      regionHint,
+      leader: primaryLeader,
+      members: sortedMembers,
+      memberRows,
+      subtotalRow,
+    });
+  }
+
+  // Sort areaBlocks naturally, keeping Rangpur areas -> Gaibandha areas -> other areas coherent
+  areaBlocks.sort((a, b) => naturalCompare(a.areaLabel, b.areaLabel));
+
+  // Assign each area block to a Region Leader if applicable
+  const sortedRegionLeaders = [...regionLeaders].sort((a, b) =>
+    naturalCompare(a.code || a.name, b.code || b.name)
+  );
+  const regionGroups = new Map<
+    string,
+    { leader: BaseEntry; blocks: AreaBlock[] }
+  >();
+  for (const rl of sortedRegionLeaders) {
+    regionGroups.set(rl.memberId, { leader: rl, blocks: [] });
+  }
+  const standaloneBlocks: AreaBlock[] = [];
+
+  for (const blk of areaBlocks) {
+    let matchedRl: BaseEntry | undefined;
+    // 1. Match Region Leader whose area or depot matches blk.regionHint
+    matchedRl = sortedRegionLeaders.find((rl) => {
+      const rlArea = normalizeText(rl.area).toLowerCase();
+      const rlDepot = normalizeDepotGroupKey(rl.zone || rl.depot);
+      return (
+        (rlArea && (rlArea === blk.regionHint || blk.regionHint.includes(rlArea))) ||
+        (sortedRegionLeaders.length === 1 && rlDepot === normalizeDepotGroupKey(blk.subtotalRow.depot))
+      );
+    });
+    // 2. Fallback: if single Region Leader in scope, check depot key match (unless area looks like another distinct standalone region like Natore)
+    if (!matchedRl && sortedRegionLeaders.length === 1) {
+      const rl = sortedRegionLeaders[0];
+      const rlHint = inferSubRegionHint(rl.area, rl.zone || rl.depot);
+      if (!rlHint || !blk.regionHint || rlHint === blk.regionHint) {
+        matchedRl = rl;
+      }
+    }
+
+    if (matchedRl) {
+      regionGroups.get(matchedRl.memberId)!.blocks.push(blk);
+    } else {
+      standaloneBlocks.push(blk);
+    }
+  }
+
+  const finalRows: DepotDetailEmployeeRow[] = [];
+  const regionSummaryRows: DepotDetailEmployeeRow[] = [];
+
+  for (const rl of sortedRegionLeaders) {
+    const group = regionGroups.get(rl.memberId)!;
+    for (const blk of group.blocks) {
+      finalRows.push(...blk.memberRows, blk.subtotalRow);
+    }
+
+    const regionLabel = normalizeText(rl.area || rl.depot || rl.zone || depotDisplayName);
+    const rlSelf = toMemberRow(rl, regionLabel);
+    const subRows = group.blocks.map((b) => b.subtotalRow);
+    const sumSource = [...subRows, rlSelf];
+
+    const openingBalance = sumSource.reduce((a, r) => a + r.openingBalance, 0);
+    const sales = sumSource.reduce((a, r) => a + r.sales, 0);
+    const total = openingBalance + sales;
+    const returnAmt = sumSource.reduce((a, r) => a + r.returnAmt, 0);
+    const salaryAmt = sumSource.reduce((a, r) => a + r.salaryAmt, 0);
+    const settlementAmt = sumSource.reduce((a, r) => a + r.settlementAmt, 0);
+    const othersAmt = sumSource.reduce((a, r) => a + r.othersAmt, 0);
+    const bankCollection = sumSource.reduce((a, r) => a + r.bankCollection, 0);
+    const duesBalance =
+      total - returnAmt - salaryAmt - settlementAmt - othersAmt - bankCollection;
+
+    const regionSubtotalRow: DepotDetailEmployeeRow = {
+      rowKey: `region_sub:${rl.memberId}`,
+      rowKind: 'region_subtotal',
+      memberId: rl.memberId,
+      code: rl.code,
+      name: rl.name,
+      designation: rl.designation || 'ASM',
+      area: regionLabel,
+      regionName: regionLabel,
+      depot: rl.depot || depotDisplayName,
+      openingBalance,
+      sales,
+      total,
+      returnAmt,
+      salaryAmt,
+      settlementAmt,
+      othersAmt,
+      bankCollection,
+      duesBalance,
+      dailyAmounts: sumDailyMaps(sumSource),
+    };
+
+    finalRows.push(regionSubtotalRow);
+    regionSummaryRows.push(regionSubtotalRow);
+  }
+
+  for (const blk of standaloneBlocks) {
+    finalRows.push(...blk.memberRows, blk.subtotalRow);
+    regionSummaryRows.push(blk.subtotalRow);
+  }
+
+  // Build code/memberId lookup map so Sheet 3 rows use resolved Code, Profile Name, and Region Name
+  const entryLookupByMemberId = new Map<string, { code: string; name: string; region: string }>();
+  const entryLookupByCode = new Map<string, { code: string; name: string; region: string }>();
+  for (const row of finalRows) {
+    const resolved = {
+      code: row.code,
+      name: row.name,
+      region: row.regionName || depotDisplayName,
+    };
+    if (row.rowKind === 'member') {
+      entryLookupByMemberId.set(row.memberId, resolved);
+      if (row.code) {
+        entryLookupByCode.set(normalizeCodeKey(row.code), resolved);
+      }
+    }
+  }
+  for (const row of finalRows) {
+    if (row.rowKind !== 'member') {
+      const resolved = {
+        code: row.code,
+        name: row.name,
+        region: row.regionName || depotDisplayName,
+      };
+      if (!entryLookupByMemberId.has(row.memberId)) {
+        entryLookupByMemberId.set(row.memberId, resolved);
+      }
+      if (row.code && !entryLookupByCode.has(normalizeCodeKey(row.code))) {
+        entryLookupByCode.set(normalizeCodeKey(row.code), resolved);
+      }
+    }
+  }
+
+  // Build Sheet 3 Date-wise Bank Collection rows strictly from approved subs in scopedEntries
+  const approvedSubsAll: Array<{ sub: MemberTakaJoma; entry: BaseEntry }> = [];
+  const seenSubKeys = new Set<string>();
+  for (const entry of scopedEntries) {
+    for (const sub of entry.matchedSubs) {
+      if (seenSubKeys.has(sub.id)) continue;
+      if ((sub.approvalStatus || 'APPROVED').toUpperCase() !== 'APPROVED') continue;
+      seenSubKeys.add(sub.id);
+      approvedSubsAll.push({ sub, entry });
+    }
+  }
+
+  approvedSubsAll.sort((a, b) => {
+    const da = String(a.sub.date || '').trim();
+    const db = String(b.sub.date || '').trim();
+    if (da !== db) return da.localeCompare(db);
+    return (a.sub.createdAtMs || 0) - (b.sub.createdAtMs || 0);
+  });
+
+  const uniqueIsoDates = new Set<string>();
+  let bandIndex = -1;
+  let lastDate = '';
+  const dateLogRows: DepotDetailDateLogRow[] = approvedSubsAll.map(({ sub, entry }) => {
+    const iso = String(sub.date || '').trim() || todayIso();
+    uniqueIsoDates.add(iso);
+    const showDateLabel = iso !== lastDate;
+    if (showDateLabel) {
+      bandIndex += 1;
+      lastDate = iso;
+    }
+    const ck = normalizeCodeKey(sub.code || entry.code);
+    const info =
+      entryLookupByMemberId.get(entry.memberId) ||
+      (ck ? entryLookupByCode.get(ck) : undefined);
+
+    const bankLabel = makeBankBranchLabel(sub);
+    const noteRaw = normalizeText(sub.note);
+    const remarks =
+      noteRaw &&
+      noteRaw.toLowerCase() !== 'admin entry' &&
+      noteRaw.toLowerCase() !== 'verified photo slip' &&
+      bankLabel !== noteRaw
+        ? noteRaw
+        : '';
+
+    return {
+      id: sub.id,
+      isoDate: iso,
+      displayDate: formatSlashDate(iso),
+      bankAndBranch: bankLabel,
+      regionName: info?.region || entry.zone || entry.depot || depotDisplayName,
+      amount: Math.max(0, Number(sub.amount) || 0),
+      code: info?.code || sub.code || entry.code || '',
+      profile: info?.name || sub.name || entry.name || '-',
+      remarks,
+      bandIndex,
+      showDateLabel,
+    };
+  });
+
+  // Sort Sheet 2 date columns chronologically
+  const dateColumns: DepotDetailDateColumn[] = [...uniqueIsoDates]
+    .sort((a, b) => a.localeCompare(b))
+    .map((isoDate) => ({
+      isoDate,
+      label: formatShortDayMonth(isoDate),
+    }));
+
+  const allDateTotals = sumDailyMaps(regionSummaryRows);
+  const grandTotalCollection = regionSummaryRows.reduce((a, r) => a + r.bankCollection, 0);
+  const totalOpeningBalance = regionSummaryRows.reduce((a, r) => a + r.openingBalance, 0);
+  const totalSales = regionSummaryRows.reduce((a, r) => a + r.sales, 0);
+  const totalCombined = regionSummaryRows.reduce((a, r) => a + r.total, 0);
+  const totalReturn = regionSummaryRows.reduce((a, r) => a + r.returnAmt, 0);
+  const totalSalary = regionSummaryRows.reduce((a, r) => a + r.salaryAmt, 0);
+  const totalSettlement = regionSummaryRows.reduce((a, r) => a + r.settlementAmt, 0);
+  const totalOthers = regionSummaryRows.reduce((a, r) => a + r.othersAmt, 0);
+  const totalDuesBalance = regionSummaryRows.reduce((a, r) => a + r.duesBalance, 0);
+
+  return {
+    depotKey: normalizedFilter,
+    depotDisplayName,
+    periodTitle: scope === 'selected_month' ? formatDisplayMonth(selectedMonth) : 'All Time',
+    shortPeriodTitle:
+      scope === 'selected_month' ? formatShortMonthYearLabel(selectedMonth) : 'All Time',
+    rows: finalRows,
+    regionSummaryRows,
+    dateColumns,
+    allDateTotals,
+    grandTotalCollection,
+    totalOpeningBalance,
+    totalSales,
+    totalCombined,
+    totalReturn,
+    totalSalary,
+    totalSettlement,
+    totalOthers,
+    totalDuesBalance,
+    dateLogRows,
+    pendingCount,
+    pendingAmount,
+    availableDepots,
+  };
+}
+

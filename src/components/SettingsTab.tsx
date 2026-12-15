@@ -53,8 +53,11 @@ import {
   formatTaka,
   getLiveWebsiteBaseUrl,
   getRoleRowStyle,
+  isAsmDesignation,
   isDaDesignation,
+  isDistributionDesignation,
   isDistributionMember,
+  normalizeDepotGroupKey,
   sortTeamByHierarchy,
   todayIso,
 } from '../utils/depotCalculators';
@@ -158,6 +161,7 @@ interface SettingsTabProps {
   onDeleteMember: (id: string) => Promise<void>;
   onSubmitDeposit: (entry: Omit<MemberTakaJoma, 'id'>) => Promise<void>;
   onUpdateDepositStatus: (id: string, nextStatus: TakaJomaStatus) => Promise<void>;
+  onDeleteDeposit?: (id: string) => Promise<void>;
   onSaveSalesRecord: (record: MonthlySalesRecord) => Promise<void>;
   onBulkSaveSales: (records: MonthlySalesRecord[], replaceMonth?: boolean) => Promise<void>;
   onDeleteSalesRecord: (id: string) => Promise<void>;
@@ -180,6 +184,11 @@ interface SettingsTabProps {
   onLockSession: () => void;
   onLoadSampleData: () => void;
   onResetLocalData: () => void;
+  onRequireAdminDelete?: (
+    title: string,
+    description: string,
+    action: () => Promise<void>
+  ) => Promise<boolean>;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -224,6 +233,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onDeleteMember,
   onSubmitDeposit,
   onUpdateDepositStatus,
+  onDeleteDeposit,
   onSaveSalesRecord,
   onBulkSaveSales,
   onDeleteSalesRecord,
@@ -235,6 +245,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onLockSession,
   onLoadSampleData,
   onResetLocalData,
+  onRequireAdminDelete,
 }) => {
   const [memberSearch, setMemberSearch] = useState('');
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
@@ -252,6 +263,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [newMemberPassword, setNewMemberPassword] = useState('');
   const [showNewMemberPassword, setShowNewMemberPassword] = useState(false);
   const [distDesignation, setDistDesignation] = useState('DA');
+  const [distSearch, setDistSearch] = useState('');
   const [savingMember, setSavingMember] = useState(false);
 
   // Member Login ID (Code) & Password Modal State
@@ -277,6 +289,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [tpSales, setTpSales] = useState('');
   const [tpPlusVat, setTpPlusVat] = useState('');
   const [salesSearch, setSalesSearch] = useState('');
+  const [salesDepotFilter, setSalesDepotFilter] = useState<string>('AUTO');
   const [showSalesPasteBox, setShowSalesPasteBox] = useState(false);
   const [salesPasteText, setSalesPasteText] = useState('');
   const [replaceMonthSales, setReplaceMonthSales] = useState(false);
@@ -284,12 +297,28 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [uploadStatus, setUploadStatus] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [savingSales, setSavingSales] = useState(false);
+  const [editingSalesId, setEditingSalesId] = useState<string | null>(null);
+  const [editSalesDraft, setEditSalesDraft] = useState<{
+    name: string;
+    code: string;
+    designation: string;
+    zone: string;
+    area: string;
+    tpPlusVat: string;
+    tpSales: string;
+  } | null>(null);
+  const [updatingSalesRow, setUpdatingSalesRow] = useState(false);
 
   useEffect(() => {
     if (selectedMonth) {
       setSalesMonth(selectedMonth);
     }
   }, [selectedMonth]);
+
+  useEffect(() => {
+    setEditingSalesId(null);
+    setEditSalesDraft(null);
+  }, [salesMonth, selectedMonth, scope]);
 
   const [linkMemberCode, setLinkMemberCode] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -338,9 +367,25 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   );
 
   const daSummaries = useMemo(
-    () => buildAllDaSummaries(appState.members, appState.monthlySales, selectedMonth, scope),
+    () => buildAllDaSummaries(appState.members, appState.monthlySales, selectedMonth, scope, true),
     [appState.members, appState.monthlySales, selectedMonth, scope]
   );
+
+  const filteredDaSummaries = useMemo(() => {
+    const q = distSearch.trim().toLowerCase();
+    if (!q) return daSummaries;
+    return daSummaries.filter(({ daMember }) => {
+      return (
+        daMember.name.toLowerCase().includes(q) ||
+        (daMember.code || '').toLowerCase().includes(q) ||
+        (daMember.designation || '').toLowerCase().includes(q) ||
+        (daMember.role || '').toLowerCase().includes(q) ||
+        (daMember.area || '').toLowerCase().includes(q) ||
+        (daMember.zone || daMember.depot || '').toLowerCase().includes(q) ||
+        (daMember.phone || '').toLowerCase().includes(q)
+      );
+    });
+  }, [daSummaries, distSearch]);
 
   const allScopedItems = useMemo(
     () =>
@@ -379,8 +424,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     );
   }, [salesMembers, memberSearch]);
 
-  const enrichedScopedSales = useMemo(() => {
-    const q = salesSearch.trim().toLowerCase();
+  const enrichedAllScopedSales = useMemo(() => {
     const mapped = sortTeamByHierarchy(
       scopedSales.map((s) => {
         const matched = appState.members.find(
@@ -404,8 +448,74 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         code: s.code || '',
       })
     );
-    if (!q) return mapped;
-    return mapped.filter(
+
+    const byDepot = new Map<string, typeof mapped>();
+    for (const row of mapped) {
+      const dk = normalizeDepotGroupKey(row.zone);
+      if (!dk) continue;
+      if (!byDepot.has(dk)) byDepot.set(dk, []);
+      byDepot.get(dk)!.push(row);
+    }
+
+    return mapped.map((row) => {
+      if (
+        isAsmDesignation(row.designation) &&
+        (Number(row.tpPlusVat) || 0) === 0 &&
+        (Number(row.tpSales) || 0) === 0
+      ) {
+        const dk = normalizeDepotGroupKey(row.zone);
+        const depotRows = dk ? byDepot.get(dk) || [] : [];
+        const depotTotals = calculateSalesSheetMpoTotals(depotRows);
+        if (depotTotals.saleValue > 0 || depotTotals.salesTp > 0) {
+          return {
+            ...row,
+            tpPlusVat: depotTotals.saleValue,
+            tpSales: depotTotals.salesTp,
+          };
+        }
+      }
+      return row;
+    });
+  }, [scopedSales, appState.members]);
+
+  const availableSalesDepots = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; count: number }>();
+    for (const s of enrichedAllScopedSales) {
+      const key = normalizeDepotGroupKey(s.zone);
+      if (!key) continue;
+      const cleanLabel =
+        (s.zone || '')
+          .trim()
+          .replace(/(?:\s+(?:head\s*office|depot|zone|head|office))+$/i, '')
+          .trim() || key.toUpperCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(key, { key, label: cleanLabel, count: 1 });
+      }
+    }
+    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
+  }, [enrichedAllScopedSales]);
+
+  const effectiveSalesDepotFilter = useMemo(() => {
+    if (salesDepotFilter === 'ALL') return 'ALL';
+    if (salesDepotFilter === 'AUTO') {
+      return availableSalesDepots.some((d) => d.key === 'rangpur') ? 'rangpur' : 'ALL';
+    }
+    return availableSalesDepots.some((d) => d.key === salesDepotFilter) ? salesDepotFilter : 'ALL';
+  }, [salesDepotFilter, availableSalesDepots]);
+
+  const enrichedScopedSales = useMemo(() => {
+    const depotFiltered =
+      effectiveSalesDepotFilter === 'ALL'
+        ? enrichedAllScopedSales
+        : enrichedAllScopedSales.filter(
+            (s) => normalizeDepotGroupKey(s.zone) === effectiveSalesDepotFilter
+          );
+    const q = salesSearch.trim().toLowerCase();
+    if (!q) return depotFiltered;
+    return depotFiltered.filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
         s.code.toLowerCase().includes(q) ||
@@ -414,7 +524,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         (s.market || '').toLowerCase().includes(q) ||
         (s.zone || '').toLowerCase().includes(q)
     );
-  }, [scopedSales, appState.members, salesSearch]);
+  }, [enrichedAllScopedSales, effectiveSalesDepotFilter, salesSearch]);
 
   const salesTotals = useMemo(
     () => calculateSalesSheetMpoTotals(enrichedScopedSales),
@@ -438,6 +548,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setNewName('');
     setNewCode('');
     setNewDesignation('MPO');
+    setDistDesignation('DA');
     setNewMarket('');
     setNewArea('');
     setNewPhone('');
@@ -456,6 +567,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setNewName(m.name || '');
     setNewCode(m.code || '');
     setNewDesignation(m.designation || 'MPO');
+    setDistDesignation(m.designation || 'DA');
     setNewMarket(m.market || '');
     setNewArea(m.area || '');
     setNewPhone(m.phone || '');
@@ -575,7 +687,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     try {
       const desig = forceDistribution ? distDesignation : newDesignation;
       const zoneValue = newZone.trim();
-      const activeBool = forceDistribution ? true : newActiveStatus === 'Yes';
+      const activeBool =
+        forceDistribution && !editingMemberId ? true : newActiveStatus === 'Yes';
       const customHash = rawPass ? await hashPasswordPbkdf2(rawPass, 4) : undefined;
       await onSaveMember(
         {
@@ -594,7 +707,20 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           active: activeBool,
           isActive: activeBool,
           salesAmount: 0,
-          memberCategory: forceDistribution || isDaDesignation(desig) ? 'distribution' : 'sales',
+          memberCategory:
+            forceDistribution ||
+            isDistributionMember({
+              id: '',
+              name: newName.trim(),
+              code: newCode.trim(),
+              designation: desig,
+              role: forceDistribution ? suggestRoleTitle(desig) : newRoleTitle.trim(),
+              phone: newPhone.trim(),
+              depot: zoneValue,
+              area: newArea.trim(),
+            })
+              ? 'distribution'
+              : 'sales',
           ...(customHash !== undefined
             ? { passwordHash: customHash, isDefaultPassword: false }
             : {}),
@@ -633,8 +759,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       const normalized = forceDistribution
         ? parsed.map((m) => ({
             ...m,
-            designation: m.designation && m.designation !== 'MPO' ? m.designation : 'DA',
-            role: m.role || 'Delivery Assistant',
+            designation: isDistributionDesignation(m.designation) ? m.designation : 'DA',
+            role: m.role || suggestRoleTitle(isDistributionDesignation(m.designation) ? m.designation : 'DA'),
             memberCategory: 'distribution',
           }))
         : parsed;
@@ -709,6 +835,64 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       setTpPlusVat('');
     } finally {
       setSavingSales(false);
+    }
+  };
+
+  const handleStartEditSalesRow = (s: MonthlySalesRecord) => {
+    const rawRecord = scopedSales.find((r) => r.id === s.id);
+    setUploadError('');
+    setEditingSalesId(s.id);
+    setEditSalesDraft({
+      name: rawRecord?.name ?? s.name ?? '',
+      code: rawRecord?.code ?? s.code ?? '',
+      designation: s.designation || rawRecord?.designation || '',
+      zone: s.zone || rawRecord?.zone || '',
+      area: s.area || rawRecord?.area || '',
+      tpPlusVat: String(rawRecord ? rawRecord.tpPlusVat || 0 : s.tpPlusVat || 0),
+      tpSales: String(rawRecord ? rawRecord.tpSales || 0 : s.tpSales || 0),
+    });
+  };
+
+  const handleCancelEditSalesRow = () => {
+    setEditingSalesId(null);
+    setEditSalesDraft(null);
+  };
+
+  const handleSaveEditedSalesRow = async (s: MonthlySalesRecord) => {
+    if (!editSalesDraft || updatingSalesRow) return;
+    const rawRecord = scopedSales.find((r) => r.id === s.id);
+    const nextTpPlusVat = Math.max(0, Number.parseFloat(editSalesDraft.tpPlusVat) || 0);
+    const nextTpSales = Math.max(0, Number.parseFloat(editSalesDraft.tpSales) || 0);
+    const updatedRecord: MonthlySalesRecord = {
+      id: s.id,
+      yearMonth: s.yearMonth,
+      name: editSalesDraft.name.trim() || s.name,
+      code: editSalesDraft.code.trim(),
+      designation: editSalesDraft.designation.trim(),
+      zone: editSalesDraft.zone.trim(),
+      area: editSalesDraft.area.trim(),
+      market: rawRecord?.market || s.market || '',
+      tpPlusVat: nextTpPlusVat,
+      tpSales: nextTpSales,
+      createdAtMs: rawRecord?.createdAtMs ?? s.createdAtMs ?? Date.now(),
+      updatedAtMs: Date.now(),
+    };
+
+    setUpdatingSalesRow(true);
+    setUploadError('');
+    try {
+      await onSaveSalesRecord(updatedRecord);
+      setEditingSalesId(null);
+      setEditSalesDraft(null);
+      setUploadStatus(
+        `Updated sales row for ${updatedRecord.name || updatedRecord.code || 'employee'}.`
+      );
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Failed to update monthly sales row.'
+      );
+    } finally {
+      setUpdatingSalesRow(false);
     }
   };
 
@@ -1023,16 +1207,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
                   >
                     <option value="MPO">MPO</option>
+                    <option value="Sr. MPO">Sr. MPO</option>
                     <option value="AM">AM</option>
+                    <option value="Sr. AM">Sr. AM</option>
                     <option value="ASM">ASM</option>
                     <option value="RSC">RSC</option>
                     <option value="RSM">RSM</option>
-                    <option value="DA">DA</option>
-                    <option value="DIC">DIC</option>
-                    <option value="Asst:DIC">Asst:DIC</option>
-                    <option value="Driver">Driver</option>
-                    <option value="Store Officer">Store Officer</option>
-                    <option value="Packer">Packer</option>
+                    {![
+                      'MPO',
+                      'Sr. MPO',
+                      'AM',
+                      'Sr. AM',
+                      'ASM',
+                      'RSC',
+                      'RSM',
+                    ].includes(newDesignation) && (
+                      <option value={newDesignation}>{newDesignation}</option>
+                    )}
                   </select>
                 </div>
                 <div>
@@ -1215,23 +1406,33 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               {filteredSalesMembers.length === 0 ? (
                 <p className="py-6 text-center text-sm text-[#9CB3D1]">No members found.</p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-[#1E3352] bg-[#091322]">
-                  <table className="w-full border-collapse text-left text-xs">
+                <div className="max-h-[72dvh] overflow-auto rounded-lg border border-[#1E3352] bg-[#091322]">
+                  <table className="w-full border-separate border-spacing-0 text-left text-xs">
                     <thead>
                       <tr className="bg-[#0B2D3D] text-[#7FE9F6] font-bold">
-                        <th className="border-b border-r border-[#1E3E52] px-2.5 py-2.5 text-center whitespace-nowrap">SN</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Code</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Name</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Designation</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Area</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Market</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Role</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Mobile</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Joining Date</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Zone</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 text-center whitespace-nowrap">Login</th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 text-center whitespace-nowrap">Active</th>
-                        <th className="border-b border-[#1E3E52] px-2.5 py-2.5 text-center whitespace-nowrap">Action</th>
+                        <th className="sticky top-0 left-0 z-30 w-[40px] min-w-[40px] max-w-[40px] sm:w-[48px] sm:min-w-[48px] sm:max-w-[48px] bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-1.5 sm:px-2.5 py-2.5 text-center whitespace-nowrap">
+                          SN
+                        </th>
+                        <th className="sticky top-0 left-[40px] sm:left-[48px] z-30 w-[62px] min-w-[62px] max-w-[62px] sm:w-[82px] sm:min-w-[82px] sm:max-w-[82px] bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-2 sm:px-3 py-2.5 whitespace-nowrap">
+                          Code
+                        </th>
+                        <th className="sticky top-0 left-[102px] sm:left-[130px] z-30 w-[108px] min-w-[108px] max-w-[108px] sm:w-[190px] sm:min-w-[190px] sm:max-w-[190px] bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-2 sm:px-3 py-2.5 whitespace-nowrap shadow-[4px_0_8px_rgba(4,9,18,0.65)]">
+                          Name
+                        </th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Designation</th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Area</th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Market</th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Role</th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Mobile</th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Joining Date</th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Zone</th>
+                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 text-center whitespace-nowrap">Login</th>
+                        <th className="sticky top-0 right-[88px] sm:right-[98px] z-30 w-[52px] min-w-[52px] max-w-[52px] sm:w-[64px] sm:min-w-[64px] sm:max-w-[64px] bg-[#0B2D3D] border-b border-l border-r border-[#1E3E52] px-1.5 sm:px-3 py-2.5 text-center whitespace-nowrap shadow-[-4px_0_8px_rgba(4,9,18,0.65)]">
+                          Active
+                        </th>
+                        <th className="sticky top-0 right-0 z-30 w-[88px] min-w-[88px] max-w-[88px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-[#0B2D3D] border-b border-[#1E3E52] px-1.5 sm:px-2.5 py-2.5 text-center whitespace-nowrap">
+                          Action
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1245,17 +1446,35 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           roleStyle.tier === 'ASM' ||
                           roleStyle.tier === 'RSC' ||
                           roleStyle.tier === 'RSM';
+                        const stickyCellBgClass =
+                          roleStyle.tier === 'AM'
+                            ? 'bg-[#4A2F08] group-hover:bg-[#5E3C0B]'
+                            : roleStyle.tier === 'ASM'
+                              ? 'bg-[#331B5E] group-hover:bg-[#412377]'
+                              : roleStyle.tier === 'RSC'
+                                ? 'bg-[#0B4354] group-hover:bg-[#0F556B]'
+                                : roleStyle.tier === 'RSM'
+                                  ? 'bg-[#54162C] group-hover:bg-[#6B1D38]'
+                                  : idx % 2 === 0
+                                    ? 'bg-[#091322] group-hover:bg-[#142847]'
+                                    : 'bg-[#0D1A2E] group-hover:bg-[#142847]';
                         return (
-                          <tr key={m.id} className={`${roleStyle.trClass} transition-colors`}>
+                          <tr key={m.id} className={`group ${roleStyle.trClass} transition-colors`}>
                             <td
-                              className={`border-b border-r border-[#1F3556] px-2.5 py-2 text-center font-mono-num text-[#D4E2F4] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                              className={`sticky left-0 z-10 w-[40px] min-w-[40px] max-w-[40px] sm:w-[48px] sm:min-w-[48px] sm:max-w-[48px] border-b border-r border-[#1F3556] px-1.5 sm:px-2.5 py-2 text-center font-mono-num text-[#D4E2F4] whitespace-nowrap transition-colors ${stickyCellBgClass} ${roleStyle.firstCellBorderClass}`}
                             >
                               {idx + 1}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
+                            <td
+                              title={m.code || '-'}
+                              className={`sticky left-[40px] sm:left-[48px] z-10 w-[62px] min-w-[62px] max-w-[62px] sm:w-[82px] sm:min-w-[82px] sm:max-w-[82px] truncate border-b border-r border-[#1F3556] px-2 sm:px-3 py-2 font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap transition-colors ${stickyCellBgClass}`}
+                            >
                               {m.code || '-'}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
+                            <td
+                              title={m.name}
+                              className={`sticky left-[102px] sm:left-[130px] z-10 w-[108px] min-w-[108px] max-w-[108px] sm:w-[190px] sm:min-w-[190px] sm:max-w-[190px] truncate border-b border-r border-[#1F3556] px-2 sm:px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap shadow-[4px_0_8px_rgba(4,9,18,0.6)] transition-colors ${stickyCellBgClass}`}
+                            >
                               {m.name}
                             </td>
                             <td className="border-b border-r border-[#1F3556] px-3 py-2 whitespace-nowrap">
@@ -1302,7 +1521,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                 <span>{hasCustomPass ? 'Custom Pass' : 'Default (Code)'}</span>
                               </button>
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-2.5 py-1.5 text-center whitespace-nowrap">
+                            <td
+                              className={`sticky right-[88px] sm:right-[98px] z-10 w-[52px] min-w-[52px] max-w-[52px] sm:w-[64px] sm:min-w-[64px] sm:max-w-[64px] border-b border-l border-r border-[#1F3556] px-1.5 sm:px-2.5 py-1.5 text-center whitespace-nowrap shadow-[-4px_0_8px_rgba(4,9,18,0.6)] transition-colors ${stickyCellBgClass}`}
+                            >
                               <button
                                 type="button"
                                 onClick={() => onToggleMemberActive(m.id)}
@@ -1315,8 +1536,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                 {isActive ? 'Yes' : 'No'}
                               </button>
                             </td>
-                            <td className="border-b border-[#1F3556] px-2.5 py-1.5 text-center whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
+                            <td
+                              className={`sticky right-0 z-10 w-[88px] min-w-[88px] max-w-[88px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] border-b border-[#1F3556] px-1.5 sm:px-2.5 py-1.5 text-center whitespace-nowrap transition-colors ${stickyCellBgClass}`}
+                            >
+                              <div className="inline-flex items-center gap-1 sm:gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => handleOpenCredModal(m)}
@@ -1384,6 +1607,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <p className="mt-3 text-xs font-medium text-[#FB7185]">{memberImportError}</p>
               )}
               <form
+                ref={memberFormRef}
                 onSubmit={(e) => void handleSaveNewMember(e, true)}
                 className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
               >
@@ -1415,12 +1639,24 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <option value="Driver">Driver</option>
                   <option value="Store Officer">Store Officer</option>
                   <option value="Packer">Packer</option>
+                  {![
+                    'DA',
+                    'DIC',
+                    'Asst:DIC',
+                    'Driver',
+                    'Store Officer',
+                    'Packer',
+                  ].includes(distDesignation) && (
+                    <option value={distDesignation}>{distDesignation}</option>
+                  )}
                 </select>
                 <input
                   type="text"
                   value={newArea}
                   onChange={(e) => setNewArea(e.target.value)}
-                  placeholder="Matched Area"
+                  placeholder="Matched Code (e.g. 2501, 2502)"
+                  aria-label="Matched Member Code"
+                  title="Enter one or more Member Codes separated by commas"
                   className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
                 />
                 <input
@@ -1441,77 +1677,139 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   type="password"
                   value={newMemberPassword}
                   onChange={(e) => setNewMemberPassword(e.target.value)}
-                  placeholder="Login Password (optional)"
+                  placeholder={editingMemberId ? 'New Password (optional)' : 'Login Password (optional)'}
                   className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
                 />
-                <button
-                  type="submit"
-                  disabled={savingMember}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#34F59B] px-4 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] min-h-[42px] cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Add Distribution Member</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={savingMember}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#34F59B] px-4 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] min-h-[42px] cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{editingMemberId ? 'Update Member' : 'Add Distribution Member'}</span>
+                  </button>
+                  {editingMemberId && (
+                    <button
+                      type="button"
+                      onClick={resetMemberForm}
+                      aria-label="Cancel edit"
+                      className="rounded-lg border border-[#243B5E] px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:text-[#F8FBFF] min-h-[42px] cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               </form>
             </section>
 
             <section className="p-4 sm:p-5">
-              <h3 className="text-base font-semibold text-[#F8FBFF] mb-3">
-                Distribution Team &amp; 2% Commission ({daSummaries.length})
-              </h3>
-              {daSummaries.length === 0 ? (
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+                <h3 className="text-base font-semibold text-[#F8FBFF]">
+                  Distribution Team &amp; 2% Commission ({filteredDaSummaries.length})
+                </h3>
+                <div className="relative flex-1 sm:max-w-xs w-full">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
+                  <input
+                    type="search"
+                    value={distSearch}
+                    onChange={(e) => setDistSearch(e.target.value)}
+                    placeholder="Search name, code, role, matched code..."
+                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-8 pr-3 py-1.5 text-xs text-[#F8FBFF] min-h-[36px]"
+                  />
+                </div>
+              </div>
+              {filteredDaSummaries.length === 0 ? (
                 <p className="py-6 text-center text-sm text-[#9CB3D1]">
-                  No distribution members added yet.
+                  {daSummaries.length === 0
+                    ? 'No distribution members added yet.'
+                    : 'No matching distribution members found.'}
                 </p>
               ) : (
                 <div className="rounded-lg border border-[#1E3352] bg-[#091322] divide-y divide-[#1E3352] overflow-hidden">
-                  {daSummaries.map((da, idx) => (
-                    <div
-                      key={da.daMember.id}
-                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3.5 py-3 hover:bg-[#13243C]/60 transition-colors"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-sm font-semibold text-[#F8FBFF]">
-                          <span className="font-mono-num text-xs text-[#738BA8] mr-1.5">
-                            #{idx + 1}
-                          </span>
-                          {da.daMember.name}{' '}
-                          <span className="font-mono-num text-xs text-[#00D4FF]">
-                            ({da.daMember.code || '-'} · {da.daMember.designation || 'DA'})
-                          </span>
-                        </p>
-                        <p className="text-xs text-[#9CB3D1] break-words">
-                          Area: {da.area || 'Unassigned'} · MPOs: {da.mpoRows.length} · MPO TP+VAT:{' '}
-                          <span className="font-mono-num text-[#F8FBFF]">
-                            {formatTaka(da.totalMpoTpPlusVatSales)}
-                          </span>{' '}
-                          · 2% Comm:{' '}
-                          <span className="font-mono-num font-semibold text-[#00D4FF]">
-                            {formatTaka(da.totalTwoPercentCommission)}
-                          </span>
-                        </p>
+                  {filteredDaSummaries.map((da, idx) => {
+                    const isActive = da.daMember.active ?? da.daMember.isActive ?? true;
+                    const isDa =
+                      isDaDesignation(da.daMember.designation) ||
+                      isDaDesignation(da.daMember.role);
+                    return (
+                      <div
+                        key={da.daMember.id}
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3.5 py-3 hover:bg-[#13243C]/60 transition-colors"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm font-semibold text-[#F8FBFF]">
+                            <span className="font-mono-num text-xs text-[#738BA8] mr-1.5">
+                              #{idx + 1}
+                            </span>
+                            {da.daMember.name}{' '}
+                            <span className="font-mono-num text-xs text-[#00D4FF]">
+                              ({da.daMember.code || '-'} · {da.daMember.designation || 'DA'})
+                            </span>
+                          </p>
+                          <p className="text-xs text-[#9CB3D1] break-words">
+                            Depot: {da.daMember.zone || da.daMember.depot || 'Rangpur Depot'}
+                            {da.daMember.phone ? ` · ${da.daMember.phone}` : ''}
+                            {da.area ? ` · Matched Code: ${da.area}` : ''}
+                            {isDa ? (
+                              <>
+                                {' '}
+                                · Members: {da.mpoRows.length} · Sales TP+VAT:{' '}
+                                <span className="font-mono-num text-[#F8FBFF]">
+                                  {formatTaka(da.totalMpoTpPlusVatSales)}
+                                </span>{' '}
+                                · 2% Comm:{' '}
+                                <span className="font-mono-num font-semibold text-[#00D4FF]">
+                                  {formatTaka(da.totalTwoPercentCommission)}
+                                </span>
+                              </>
+                            ) : (
+                              <> · {da.daMember.role || da.daMember.designation || 'Distribution Staff'}</>
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onToggleMemberActive(da.daMember.id)}
+                            className={`rounded border px-2 py-1 text-[11px] font-semibold min-h-[32px] cursor-pointer ${
+                              isActive
+                                ? 'border-[#34F59B]/45 bg-[#34F59B]/10 text-[#34F59B]'
+                                : 'border-[#FB7185]/45 bg-[#FB7185]/10 text-[#FB7185]'
+                            }`}
+                          >
+                            {isActive ? 'Active' : 'Inactive'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditMember(da.daMember)}
+                            aria-label="Edit distribution member"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs text-[#00D4FF] hover:bg-[#13243C] min-h-[32px] cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCredModal(da.daMember)}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs text-[#34F59B] hover:border-[#34F59B]/50 min-h-[32px] cursor-pointer"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                            <span>Code / Pass</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteMember(da.daMember.id)}
+                            aria-label="Delete DA member"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] px-2.5 py-1.5 text-xs text-[#FB7185] min-h-[32px] cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-end gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenCredModal(da.daMember)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs text-[#34F59B] hover:border-[#34F59B]/50 min-h-[34px] cursor-pointer"
-                        >
-                          <KeyRound className="h-3.5 w-3.5" />
-                          <span>Code / Pass</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteMember(da.daMember.id)}
-                          aria-label="Delete DA member"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] px-2.5 py-1.5 text-xs text-[#FB7185] min-h-[34px] cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Delete</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -1526,6 +1824,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             onlinePaymentConfig={appState.onlinePaymentConfig}
             onSubmitDeposit={onSubmitDeposit}
             onUpdateStatus={onUpdateDepositStatus}
+            onDeleteDeposit={onDeleteDeposit}
           />
         );
 
@@ -1746,7 +2045,24 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                  <div className="relative flex-1 sm:w-64">
+                  {availableSalesDepots.length > 0 && (
+                    <select
+                      aria-label="Filter sales sheet by Depot"
+                      value={effectiveSalesDepotFilter}
+                      onChange={(e) => setSalesDepotFilter(e.target.value)}
+                      className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[36px] cursor-pointer"
+                    >
+                      {availableSalesDepots.map((d) => (
+                        <option key={d.key} value={d.key}>
+                          {d.label} Depot ({d.count})
+                        </option>
+                      ))}
+                      <option value="ALL">
+                        All Depots ({enrichedAllScopedSales.length})
+                      </option>
+                    </select>
+                  )}
+                  <div className="relative flex-1 sm:w-56">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
                     <input
                       type="search"
@@ -1853,6 +2169,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           roleStyle.tier === 'ASM' ||
                           roleStyle.tier === 'RSC' ||
                           roleStyle.tier === 'RSM';
+                        const isEditing = editingSalesId === s.id && editSalesDraft !== null;
+                        const handleEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSaveEditedSalesRow(s);
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            handleCancelEditSalesRow();
+                          }
+                        };
                         return (
                           <tr key={s.id} className={`${roleStyle.trClass} transition-colors`}>
                             <td
@@ -1861,13 +2187,56 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                               {idx + 1}
                             </td>
                             <td className="border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
-                              {s.name || '-'}
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit employee name"
+                                  value={editSalesDraft.name}
+                                  onChange={(e) =>
+                                    setEditSalesDraft((prev) =>
+                                      prev ? { ...prev, name: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleEditKeyDown}
+                                  className="w-40 rounded border border-[#00D4FF]/60 bg-[#091322] px-2 py-1 text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                                />
+                              ) : (
+                                s.name || '-'
+                              )}
                             </td>
                             <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#E0ECFA] whitespace-nowrap">
-                              {s.code || '-'}
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit employee code"
+                                  value={editSalesDraft.code}
+                                  onChange={(e) =>
+                                    setEditSalesDraft((prev) =>
+                                      prev ? { ...prev, code: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleEditKeyDown}
+                                  className="w-24 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs font-mono-num text-[#E0ECFA] focus:border-[#00D4FF] focus:outline-none"
+                                />
+                              ) : (
+                                s.code || '-'
+                              )}
                             </td>
                             <td className="border-b border-r border-[#172842] px-3 py-2 whitespace-nowrap">
-                              {isLeaderTier ? (
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit designation"
+                                  value={editSalesDraft.designation}
+                                  onChange={(e) =>
+                                    setEditSalesDraft((prev) =>
+                                      prev ? { ...prev, designation: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleEditKeyDown}
+                                  className="w-24 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                                />
+                              ) : isLeaderTier ? (
                                 <span
                                   className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${roleStyle.badgeClass}`}
                                 >
@@ -1878,31 +2247,136 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                               )}
                             </td>
                             <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#E2E8F0] whitespace-nowrap">
-                              {s.zone || '-'}
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit zone"
+                                  value={editSalesDraft.zone}
+                                  onChange={(e) =>
+                                    setEditSalesDraft((prev) =>
+                                      prev ? { ...prev, zone: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleEditKeyDown}
+                                  className="w-28 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs text-[#E2E8F0] focus:border-[#00D4FF] focus:outline-none"
+                                />
+                              ) : (
+                                s.zone || '-'
+                              )}
                             </td>
                             <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#CBD5E1] whitespace-nowrap">
-                              {s.area || ''}
+                              {isEditing ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit area"
+                                  value={editSalesDraft.area}
+                                  onChange={(e) =>
+                                    setEditSalesDraft((prev) =>
+                                      prev ? { ...prev, area: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleEditKeyDown}
+                                  className="w-28 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs text-[#CBD5E1] focus:border-[#00D4FF] focus:outline-none"
+                                />
+                              ) : (
+                                s.area || ''
+                              )}
                             </td>
                             <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
-                              {(Number(s.tpPlusVat) || 0).toLocaleString('en-IN', {
-                                maximumFractionDigits: 2,
-                              })}
+                              {isEditing ? (
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0"
+                                  aria-label="Edit sale value"
+                                  value={editSalesDraft.tpPlusVat}
+                                  onChange={(e) =>
+                                    setEditSalesDraft((prev) =>
+                                      prev ? { ...prev, tpPlusVat: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleEditKeyDown}
+                                  className="w-28 rounded border border-[#00D4FF]/60 bg-[#091322] px-2 py-1 text-right text-xs font-mono-num text-[#00D4FF] focus:border-[#00D4FF] focus:outline-none"
+                                />
+                              ) : (
+                                (Number(s.tpPlusVat) || 0).toLocaleString('en-IN', {
+                                  maximumFractionDigits: 2,
+                                })
+                              )}
                             </td>
                             <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
-                              {(Number(s.tpSales) || 0).toLocaleString('en-IN', {
-                                minimumFractionDigits: (Number(s.tpSales) || 0) % 1 === 0 ? 0 : 2,
-                                maximumFractionDigits: 2,
-                              })}
+                              {isEditing ? (
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0"
+                                  aria-label="Edit sales TP"
+                                  value={editSalesDraft.tpSales}
+                                  onChange={(e) =>
+                                    setEditSalesDraft((prev) =>
+                                      prev ? { ...prev, tpSales: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleEditKeyDown}
+                                  className="w-28 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-right text-xs font-mono-num text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                                />
+                              ) : (
+                                (Number(s.tpSales) || 0).toLocaleString('en-IN', {
+                                  minimumFractionDigits: (Number(s.tpSales) || 0) % 1 === 0 ? 0 : 2,
+                                  maximumFractionDigits: 2,
+                                })
+                              )}
                             </td>
                             <td className="border-b border-[#172842] px-2.5 py-1.5 text-center whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => onDeleteSalesRecord(s.id)}
-                                aria-label="Delete sales record"
-                                className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#9CB3D1] hover:border-[#FB7185]/60 hover:text-[#FB7185] cursor-pointer"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              {isEditing ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={updatingSalesRow}
+                                    onClick={() => void handleSaveEditedSalesRow(s)}
+                                    aria-label="Save sales record"
+                                    title="Save changes"
+                                    className="inline-flex items-center justify-center rounded border border-[#34F59B]/50 bg-[#0D2E26] p-1 text-[#34F59B] hover:bg-[#134237] disabled:opacity-60 cursor-pointer"
+                                  >
+                                    {updatingSalesRow ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Check className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={updatingSalesRow}
+                                    onClick={handleCancelEditSalesRow}
+                                    aria-label="Cancel editing sales record"
+                                    title="Cancel"
+                                    className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#9CB3D1] hover:border-[#FB7185]/60 hover:text-[#FB7185] disabled:opacity-60 cursor-pointer"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditSalesRow(s)}
+                                    aria-label="Edit sales record"
+                                    title="Edit sales row"
+                                    className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#9CB3D1] hover:border-[#00D4FF]/60 hover:text-[#00D4FF] cursor-pointer"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteSalesRecord(s.id)}
+                                    aria-label="Delete sales record"
+                                    title="Delete sales row"
+                                    className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#9CB3D1] hover:border-[#FB7185]/60 hover:text-[#FB7185] cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              )}
                             </td>
                           </tr>
                         );
@@ -2400,6 +2874,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             onClearDriveError={onClearDriveError}
             onApplyDriveRestore={onApplyDriveRestore}
             onSyncDriveMetaToCloud={onSyncDriveMetaToCloud}
+            onRequireAdminDelete={onRequireAdminDelete}
           />
         );
 

@@ -120,19 +120,35 @@ function drawMemberRowsTable(
   footerDuesColor: string
 ): void {
   const rowHeight = 36;
+  const colDividers = [268, 358, 478, 590, 760, 930];
+
+  const drawVerticalDividers = (yPos: number, h: number, strokeHex: string, skipInnerRoleCols = false) => {
+    ctx.strokeStyle = strokeHex;
+    colDividers.forEach((xPos, i) => {
+      if (skipInnerRoleCols && (i === 1 || i === 2)) return;
+      ctx.beginPath();
+      ctx.moveTo(xPos, yPos);
+      ctx.lineTo(xPos, yPos + h);
+      ctx.stroke();
+    });
+  };
+
   ctx.fillStyle = '#0C192C';
   ctx.fillRect(28, tableTop, width - 56, 36);
   ctx.strokeStyle = '#1E3352';
   ctx.strokeRect(28, tableTop, width - 56, 36);
+  drawVerticalDividers(tableTop, 36, '#1E3352');
 
   ctx.fillStyle = '#F8FBFF';
   ctx.font = '700 12px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Member', 44, tableTop + 22);
-  ctx.fillText('Role · Area · Depot', 330, tableTop + 22);
+  ctx.fillText('Member', 40, tableTop + 22);
+  ctx.fillText('Role', 278, tableTop + 22);
+  ctx.fillText('Area', 368, tableTop + 22);
+  ctx.fillText('Depot', 488, tableTop + 22);
   ctx.textAlign = 'right';
-  ctx.fillText('TP+VAT Sales', 700, tableTop + 22);
-  ctx.fillText('Approved Deposit', 890, tableTop + 22);
-  ctx.fillText('Dues / Adv', width - 44, tableTop + 22);
+  ctx.fillText('TP+VAT Sales', 750, tableTop + 22);
+  ctx.fillText('Approved Deposit', 920, tableTop + 22);
+  ctx.fillText('Dues / Adv', width - 40, tableTop + 22);
   ctx.textAlign = 'left';
 
   if (rows.length === 0) {
@@ -168,33 +184,38 @@ function drawMemberRowsTable(
     ctx.moveTo(28, y + rowHeight);
     ctx.lineTo(width - 28, y + rowHeight);
     ctx.stroke();
+    drawVerticalDividers(y, rowHeight, '#1B304D');
 
     ctx.fillStyle = '#F8FBFF';
     ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-    ctx.fillText(`${idx + 1}. ${m.name}`.slice(0, 32), 44, y + 22);
+    const memberLabel = `${idx + 1}. ${m.name}${m.code ? ` (${m.code})` : ''}`.slice(0, 29);
+    ctx.fillText(memberLabel, 40, y + 22);
 
     ctx.fillStyle = isLeaderTier ? roleStyle.canvasTextHex : '#D4E2F4';
     ctx.font = isLeaderTier
-      ? '700 12px system-ui, -apple-system, sans-serif'
-      : '400 12px system-ui, -apple-system, sans-serif';
-    const meta = [m.designation || 'MPO', m.area, m.depot, m.code]
-      .filter(Boolean)
-      .join(' · ')
-      .slice(0, 40);
-    ctx.fillText(meta || '-', 330, y + 22);
+      ? '700 11px system-ui, -apple-system, sans-serif'
+      : '500 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText((m.designation || 'MPO').slice(0, 10), 278, y + 22);
+
+    ctx.fillStyle = '#D4E2F4';
+    ctx.font = '400 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText((m.area || '-').slice(0, 15), 368, y + 22);
+
+    ctx.fillStyle = '#9CB3D1';
+    ctx.fillText((m.depot || '-').slice(0, 14), 488, y + 22);
 
     ctx.textAlign = 'right';
     ctx.font = '600 12px ui-monospace, SFMono-Regular, monospace';
     ctx.fillStyle = '#F8FBFF';
-    ctx.fillText(formatTaka(m.totalSales), 700, y + 22);
+    ctx.fillText(formatTaka(m.totalSales), 750, y + 22);
 
     ctx.fillStyle = '#34F59B';
-    ctx.fillText(formatTaka(m.approvedJoma), 890, y + 22);
+    ctx.fillText(formatTaka(m.approvedJoma), 920, y + 22);
 
     ctx.fillStyle = m.advance > 0 ? '#34F59B' : m.dues > 0 ? '#FB7185' : '#9CB3D1';
     ctx.fillText(
       m.advance > 0 ? `Adv ${formatTaka(m.advance)}` : formatTaka(m.dues),
-      width - 44,
+      width - 40,
       y + 22
     );
     ctx.textAlign = 'left';
@@ -205,21 +226,22 @@ function drawMemberRowsTable(
   ctx.fillRect(28, totalY, width - 56, 36);
   ctx.strokeStyle = '#243B5E';
   ctx.strokeRect(28, totalY, width - 56, 36);
+  drawVerticalDividers(totalY, 36, '#243B5E', true);
 
   ctx.fillStyle = '#F8FBFF';
   ctx.font = '700 12px system-ui, -apple-system, sans-serif';
-  ctx.fillText(footerLabel, 44, totalY + 22);
+  ctx.fillText(footerLabel, 40, totalY + 22);
   ctx.fillStyle = '#00D4FF';
-  ctx.fillText(`${footerPercent}% Collected`, 330, totalY + 22);
+  ctx.fillText(`${footerPercent}% Collected`, 278, totalY + 22);
 
   ctx.textAlign = 'right';
   ctx.font = '700 12px ui-monospace, SFMono-Regular, monospace';
   ctx.fillStyle = '#00D4FF';
-  ctx.fillText(formatTaka(footerSales), 700, totalY + 22);
+  ctx.fillText(formatTaka(footerSales), 750, totalY + 22);
   ctx.fillStyle = '#34F59B';
-  ctx.fillText(formatTaka(footerApproved), 890, totalY + 22);
+  ctx.fillText(formatTaka(footerApproved), 920, totalY + 22);
   ctx.fillStyle = footerDuesColor;
-  ctx.fillText(footerDuesOrAdvLabel, width - 44, totalY + 22);
+  ctx.fillText(footerDuesOrAdvLabel, width - 40, totalY + 22);
   ctx.textAlign = 'left';
 }
 

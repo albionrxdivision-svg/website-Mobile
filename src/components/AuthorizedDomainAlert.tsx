@@ -11,6 +11,7 @@ interface AuthorizedDomainAlertProps {
 const FIREBASE_AUTH_SETTINGS_URL = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/settings`;
 const GCP_AUTH_AUDIENCE_URL = `https://console.cloud.google.com/auth/audience?project=${FIREBASE_PROJECT_ID}`;
 const GCP_OAUTH_CONSENT_URL = `https://console.cloud.google.com/apis/credentials/consent?project=${FIREBASE_PROJECT_ID}`;
+const GCP_DRIVE_API_URL = `https://console.cloud.google.com/apis/library/drive.googleapis.com?project=${FIREBASE_PROJECT_ID}`;
 
 export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
   error,
@@ -28,6 +29,10 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
     lower.includes('access blocked') ||
     lower.includes('access_denied') ||
     lower.includes('test users');
+  const isDriveApiDisabled =
+    lower.includes('drive.googleapis.com') ||
+    lower.includes('has not been used in project') ||
+    (lower.includes('disabled') && lower.includes('google drive'));
   const needsNewTab =
     lower.includes('new browser tab') ||
     lower.includes('new tab') ||
@@ -64,6 +69,26 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
       className={`rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 p-3 text-xs text-[#FDA4AF] space-y-2.5 ${className}`}
     >
       <p className="leading-relaxed">{error}</p>
+
+      {isDriveApiDisabled && (
+        <div className="space-y-2 border-t border-[#FB7185]/25 pt-2.5">
+          <p className="text-[11px] text-[#F8FBFF]/90 leading-relaxed">
+            Google Drive API is being enabled for project{' '}
+            <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>. If this message still appears after a minute, open the Google Cloud API page below and verify <strong>Google Drive API</strong> shows <strong>Enabled</strong>, then retry.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <a
+              href={GCP_DRIVE_API_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Enable Google Drive API</span>
+            </a>
+          </div>
+        </div>
+      )}
 
       {isVerificationBlocked && (
         <div className="space-y-2 border-t border-[#FB7185]/25 pt-2.5">

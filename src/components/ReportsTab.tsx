@@ -35,6 +35,9 @@ import {
   formatDisplayMonth,
   formatTaka,
   getRoleRowStyle,
+  isAsmDesignation,
+  isDaDesignation,
+  normalizeDepotGroupKey,
   sortTeamByHierarchy,
 } from '../utils/depotCalculators';
 import {
@@ -44,6 +47,7 @@ import {
   downloadSingleGroupPng,
 } from '../utils/reportImageExporter';
 import { buildSalesCsv } from '../utils/salesSheetParser';
+import { getDepotVisualTheme } from '../utils/depotThemes';
 import { REPORT_CATEGORIES } from './ReportsPopupModal';
 
 interface ReportsTabProps {
@@ -77,6 +81,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     role: AreaManagerRoleFilter;
   } | null>(null);
   const [mpoViewMode, setMpoViewMode] = useState<'all_team' | 'mpo_only'>('all_team');
+  const [salesDepotFilter, setSalesDepotFilter] = useState<string>('AUTO');
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<Record<string, boolean>>({});
   const activeCategoryMeta =
     REPORT_CATEGORIES.find((c) => c.id === selectedCategory) || REPORT_CATEGORIES[0];
@@ -126,7 +131,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       scope === 'selected_month' && selectedMonth
         ? monthlySales.filter((s) => s.yearMonth === selectedMonth)
         : monthlySales;
-    const scopedSales = sortTeamByHierarchy(
+    const enrichedAllSalesBase = sortTeamByHierarchy(
       rawScopedSales.map((s) => {
         const matched = members.find(
           (m) =>
@@ -148,6 +153,68 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         code: s.code || '',
       })
     );
+
+    const salesByDepot = new Map<string, typeof enrichedAllSalesBase>();
+    for (const row of enrichedAllSalesBase) {
+      const dk = normalizeDepotGroupKey(row.zone);
+      if (!dk) continue;
+      if (!salesByDepot.has(dk)) salesByDepot.set(dk, []);
+      salesByDepot.get(dk)!.push(row);
+    }
+
+    const allScopedSales = enrichedAllSalesBase.map((row) => {
+      if (
+        isAsmDesignation(row.designation) &&
+        (Number(row.tpPlusVat) || 0) === 0 &&
+        (Number(row.tpSales) || 0) === 0
+      ) {
+        const dk = normalizeDepotGroupKey(row.zone);
+        const depotRows = dk ? salesByDepot.get(dk) || [] : [];
+        const depotTotals = calculateSalesSheetMpoTotals(depotRows);
+        if (depotTotals.saleValue > 0 || depotTotals.salesTp > 0) {
+          return {
+            ...row,
+            tpPlusVat: depotTotals.saleValue,
+            tpSales: depotTotals.salesTp,
+          };
+        }
+      }
+      return row;
+    });
+
+    const depotMap = new Map<string, { key: string; label: string; count: number }>();
+    for (const s of allScopedSales) {
+      const key = normalizeDepotGroupKey(s.zone);
+      if (!key) continue;
+      const cleanLabel =
+        (s.zone || '')
+          .trim()
+          .replace(/(?:\s+(?:head\s*office|depot|zone|head|office))+$/i, '')
+          .trim() || key.toUpperCase();
+      const existing = depotMap.get(key);
+      if (existing) existing.count += 1;
+      else depotMap.set(key, { key, label: cleanLabel, count: 1 });
+    }
+    const availableSalesDepots = [...depotMap.values()].sort((a, b) =>
+      a.label.localeCompare(b.label)
+    );
+
+    const effectiveSalesDepot =
+      salesDepotFilter === 'ALL'
+        ? 'ALL'
+        : salesDepotFilter === 'AUTO'
+          ? availableSalesDepots.some((d) => d.key === 'rangpur')
+            ? 'rangpur'
+            : 'ALL'
+          : availableSalesDepots.some((d) => d.key === salesDepotFilter)
+            ? salesDepotFilter
+            : 'ALL';
+
+    const scopedSales =
+      effectiveSalesDepot === 'ALL'
+        ? allScopedSales
+        : allScopedSales.filter((s) => normalizeDepotGroupKey(s.zone) === effectiveSalesDepot);
+
     const salesMpoTotals = calculateSalesSheetMpoTotals(scopedSales);
 
     return {
@@ -160,9 +227,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       tpPlusVat: salesMpoTotals.saleValue,
       mpoCount: salesMpoTotals.mpoCount,
       filteredToMpo: salesMpoTotals.filteredToMpo,
+      allScopedSalesCount: allScopedSales.length,
+      availableSalesDepots,
+      effectiveSalesDepot,
       scopedSales,
     };
-  }, [transactions, monthlySales, members, selectedMonth, scope]);
+  }, [transactions, monthlySales, members, selectedMonth, scope, salesDepotFilter]);
 
   const allScopedItems = useMemo(
     () => buildScopedMemberSummaries(members, monthlySales, submissions, selectedMonth, scope),
@@ -176,6 +246,17 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const mpoTotals = useMemo(() => calculateMemberTotals(allScopedItems, true), [allScopedItems]);
 
   const depotWiseRows = useMemo(() => buildDepotWiseReport(allScopedItems), [allScopedItems]);
+
+  const depotIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    depotWiseRows.forEach((row, idx) => {
+      const k = row.key.trim().toLowerCase();
+      const t = row.title.trim().toLowerCase();
+      if (k) map.set(k, idx);
+      if (t) map.set(t, idx);
+    });
+    return map;
+  }, [depotWiseRows]);
 
   const asmDepotRows = useMemo(() => buildAsmDepotWiseReport(allScopedItems), [allScopedItems]);
 
@@ -192,7 +273,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const regionRows = useMemo(() => buildRegionWiseReport(allScopedItems), [allScopedItems]);
 
   const daSummaries = useMemo(
-    () => buildAllDaSummaries(members, monthlySales, selectedMonth, scope),
+    () => buildAllDaSummaries(members, monthlySales, selectedMonth, scope, true),
     [members, monthlySales, selectedMonth, scope]
   );
 
@@ -302,7 +383,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     </div>
   );
 
-  const renderGroupedRows = (rows: GroupedReportRow[], emptyLabel: string, showMpoFooter = true) => {
+  const renderGroupedRows = (
+    rows: GroupedReportRow[],
+    emptyLabel: string,
+    showMpoFooter = true,
+    colorByDepot = false,
+    showSalesTpCol = false
+  ) => {
     if (rows.length === 0) {
       return <p className="py-8 text-center text-sm text-[#9CB3D1]">{emptyLabel}</p>;
     }
@@ -314,7 +401,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Group / Area</th>
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Leader · Team</th>
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">%</th>
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Sales</th>
+              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">
+                {showSalesTpCol ? 'Sale Value' : 'Sales'}
+              </th>
+              {showSalesTpCol && (
+                <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">
+                  Sales TP
+                </th>
+              )}
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Approved Deposit</th>
               <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Dues</th>
               <th className="no-print border-b border-[#1E3352] px-2.5 py-2.5 text-center whitespace-nowrap">
@@ -323,8 +417,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </tr>
           </thead>
           <tbody>
-            {rows.map((grp) => {
+            {rows.map((grp, idx) => {
               const isOpen = Boolean(expandedGroupKeys[grp.key]);
+              const depotIdx =
+                depotIndexMap.get(grp.key.trim().toLowerCase()) ??
+                depotIndexMap.get(grp.title.trim().toLowerCase()) ??
+                idx;
+              const depotTheme = colorByDepot ? getDepotVisualTheme(grp.key, depotIdx) : null;
               const areaMap = new Map<string, typeof grp.members>();
               for (const m of grp.members) {
                 const areaLabel = m.area.trim();
@@ -346,7 +445,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <React.Fragment key={grp.key}>
                   <tr
                     onClick={() => toggleGroup(grp.key)}
-                    className="hover:bg-[#13243C]/65 transition-colors cursor-pointer"
+                    className={`${
+                      depotTheme ? depotTheme.tableRowClass : 'hover:bg-[#13243C]/65'
+                    } transition-colors cursor-pointer`}
                   >
                     <td className="border-b border-r border-[#172842] px-3 py-2.5 font-semibold text-[#F8FBFF] whitespace-nowrap">
                       <span className="inline-flex items-center gap-2">
@@ -355,18 +456,36 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         ) : (
                           <ChevronRight className="h-4 w-4 text-[#738BA8] shrink-0" />
                         )}
-                        <span>{grp.title}</span>
+                        {depotTheme ? (
+                          <span className="inline-flex items-center gap-2">
+                            <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${depotTheme.dotClass}`} />
+                            <span className={`font-bold ${depotTheme.titleTextClass}`}>
+                              {grp.title}
+                            </span>
+                          </span>
+                        ) : (
+                          <span>{grp.title}</span>
+                        )}
                       </span>
                     </td>
                     <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
                       {grp.leaderLabel} · {grp.memberCount} {grp.memberCount === 1 ? 'member' : 'members'}
                     </td>
-                    <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
+                    <td
+                      className={`border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
+                        depotTheme ? depotTheme.accentTextClass : 'text-[#00D4FF]'
+                      }`}
+                    >
                       {grp.collectionPercent}%
                     </td>
                     <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
                       {formatTaka(grp.totalTpPlusVat)}
                     </td>
+                    {showSalesTpCol && (
+                      <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                        {formatTaka(grp.totalTpSales)}
+                      </td>
+                    )}
                     <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
                       {formatTaka(grp.approvedJoma)}
                     </td>
@@ -405,7 +524,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </tr>
                   {isOpen && grp.members.length > 0 && (
                     <tr>
-                      <td colSpan={7} className="border-b border-[#1E3352] bg-[#070E1A]/85 p-3">
+                      <td colSpan={showSalesTpCol ? 8 : 7} className="border-b border-[#1E3352] bg-[#070E1A]/85 p-3">
                         <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <button
@@ -457,11 +576,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           <table className="w-full border-collapse text-left text-xs">
                             <thead>
                               <tr className="bg-[#091322] text-[#9CB3D1] font-semibold">
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2">Member</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2">Role · Area · Code</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right">Sales (TP+VAT)</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right">Approved Deposit</th>
-                                <th className="border-b border-[#1E3352] px-3 py-2 text-right">Dues</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Member</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Role</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Area</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Code</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Sales (TP+VAT)</th>
+                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Approved Deposit</th>
+                                <th className="border-b border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Dues</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -483,13 +604,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                       <span
                                         className={
                                           isLeaderTier
-                                            ? `inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold mr-1 ${roleStyle.badgeClass}`
-                                            : 'mr-1'
+                                            ? `inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${roleStyle.badgeClass}`
+                                            : ''
                                         }
                                       >
                                         {m.designation || 'MPO'}
                                       </span>
-                                      {[m.area || m.depot, m.code].filter(Boolean).join(' · ')}
+                                    </td>
+                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-[#D4E2F4] whitespace-nowrap">
+                                      {m.area || m.depot || '-'}
+                                    </td>
+                                    <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                                      {m.code || '-'}
                                     </td>
                                     <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#D4E2F4] whitespace-nowrap">
                                       {formatTaka(m.totalSales)}
@@ -536,6 +662,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF]">
                   {formatTaka(mpoTotals.totalTpPlusVat)}
                 </td>
+                {showSalesTpCol && (
+                  <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B]">
+                    {formatTaka(mpoTotals.totalTpSales)}
+                  </td>
+                )}
                 <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B]">
                   {formatTaka(mpoTotals.approvedJoma)}
                 </td>
@@ -734,12 +865,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   <table className="w-full border-collapse text-left text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Member</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Role · Area · Depot</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">TP (Info)</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">TP+VAT</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Approved Deposit</th>
-                        <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">Dues / Advance</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">Member</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">Role</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">Area</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">Depot</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">TP (Info)</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">TP+VAT</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">Approved Deposit</th>
+                        <th className="border-b border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">Dues / Advance</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -761,14 +894,39 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                               <span
                                 className={
                                   isLeaderTier
-                                    ? `inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold mr-1.5 ${roleStyle.badgeClass}`
-                                    : 'mr-1'
+                                    ? `inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${roleStyle.badgeClass}`
+                                    : ''
                                 }
                               >
                                 {row.designation || 'MPO'}
                               </span>
-                              · {row.area || row.depot || '-'}
-                              {row.area && row.depot ? ` · ${row.depot}` : ''}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#D4E2F4] whitespace-nowrap">
+                              {row.area || '-'}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs whitespace-nowrap">
+                              {row.depot ? (
+                                <span
+                                  className={`inline-flex items-center gap-1.5 font-semibold ${
+                                    getDepotVisualTheme(
+                                      row.depot,
+                                      depotIndexMap.get(row.depot.trim().toLowerCase())
+                                    ).titleTextClass
+                                  }`}
+                                >
+                                  <span
+                                    className={`h-2 w-2 rounded-full shrink-0 ${
+                                      getDepotVisualTheme(
+                                        row.depot,
+                                        depotIndexMap.get(row.depot.trim().toLowerCase())
+                                      ).dotClass
+                                    }`}
+                                  />
+                                  {row.depot}
+                                </span>
+                              ) : (
+                                <span className="text-[#9CB3D1]">-</span>
+                              )}
                             </td>
                             <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
                               {formatTaka(row.uploadedTpSales)}
@@ -799,7 +957,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF]">
                           Total MPO ({mpoTotals.memberCount})
                         </td>
-                        <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#00D4FF]">
+                        <td
+                          colSpan={3}
+                          className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#00D4FF]"
+                        >
                           {mpoTotals.collectionPercent}% Collected
                         </td>
                         <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1]">
@@ -862,7 +1023,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </button>
                 </div>
               </div>
-              {renderGroupedRows(depotWiseRows, 'No depot records found.')}
+              {renderGroupedRows(depotWiseRows, 'No depot records found.', true, true)}
             </div>
           )}
 
@@ -906,7 +1067,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </button>
                 </div>
               </div>
-              {renderGroupedRows(asmDepotRows, 'No depot records found.')}
+              {renderGroupedRows(asmDepotRows, 'No depot records found.', true, true)}
             </div>
           )}
 
@@ -940,7 +1101,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               {renderGroupedRows(
                 asmNameReport.rows,
                 'No ASM records found.',
-                asmNameScope === 'depot_team'
+                asmNameScope === 'depot_team',
+                false,
+                true
               )}
             </div>
           )}
@@ -985,7 +1148,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* 6. Region Wise Report */}
           {selectedCategory === 'region_wise' && (
             <div className="p-4 sm:p-5">
-              {renderGroupedRows(regionRows, 'No region / depot records found.')}
+              {renderGroupedRows(regionRows, 'No region / depot records found.', true, true)}
             </div>
           )}
 
@@ -1002,32 +1165,37 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     <thead>
                       <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
                         <th className="border-b border-r border-[#1E3352] px-3 py-2.5">DA Member</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Area</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">MPOs</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Matched Code</th>
+                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Members</th>
                         <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Total TP+VAT</th>
                         <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">2% Commission</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {daSummaries.map((da) => (
-                        <tr key={da.daMember.id} className="hover:bg-[#13243C]/60">
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 font-semibold text-[#F8FBFF] whitespace-nowrap">
-                            {da.daMember.name} ({da.daMember.code || 'DA'})
-                          </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
-                            {da.area || 'Unassigned'}
-                          </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
-                            {da.mpoRows.length}
-                          </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
-                            {formatTaka(da.totalMpoTpPlusVatSales)}
-                          </td>
-                          <td className="border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-bold text-[#00D4FF] whitespace-nowrap">
-                            {formatTaka(da.totalTwoPercentCommission)}
-                          </td>
-                        </tr>
-                      ))}
+                      {daSummaries.map((da) => {
+                        const isDa =
+                          isDaDesignation(da.daMember.designation) ||
+                          isDaDesignation(da.daMember.role);
+                        return (
+                          <tr key={da.daMember.id} className="hover:bg-[#13243C]/60">
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 font-semibold text-[#F8FBFF] whitespace-nowrap">
+                              {da.daMember.name} ({da.daMember.code || da.daMember.designation || 'DA'})
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
+                              {da.area || da.daMember.designation || 'Unassigned'}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                              {isDa ? da.mpoRows.length : '—'}
+                            </td>
+                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                              {isDa ? formatTaka(da.totalMpoTpPlusVatSales) : '—'}
+                            </td>
+                            <td className="border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-bold text-[#00D4FF] whitespace-nowrap">
+                              {isDa ? formatTaka(da.totalTwoPercentCommission) : '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1044,7 +1212,26 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </p>
               ) : (
                 <>
-                  <div className="no-print">{renderRoleColorLegend()}</div>
+                  <div className="no-print flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>{renderRoleColorLegend()}</div>
+                    {monthlyAnalytics.availableSalesDepots.length > 0 && (
+                      <select
+                        aria-label="Filter sales sheet by Depot"
+                        value={monthlyAnalytics.effectiveSalesDepot}
+                        onChange={(e) => setSalesDepotFilter(e.target.value)}
+                        className="mb-3 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[34px] cursor-pointer"
+                      >
+                        {monthlyAnalytics.availableSalesDepots.map((d) => (
+                          <option key={d.key} value={d.key}>
+                            {d.label} Depot ({d.count})
+                          </option>
+                        ))}
+                        <option value="ALL">
+                          All Depots ({monthlyAnalytics.allScopedSalesCount})
+                        </option>
+                      </select>
+                    )}
+                  </div>
                   <div className="overflow-x-auto rounded-lg border border-[#1E3352] bg-[#091322]">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>

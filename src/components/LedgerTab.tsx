@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -62,27 +62,6 @@ interface CodeWiseGroupRow {
   totalIncome: number;
   totalExpense: number;
   netAmount: number;
-}
-
-const DISMISSED_DEP_TX_STORAGE_KEY = 'rangpur_depot_dismissed_tx_dep_ids_v1';
-
-function loadDismissedDepositIds(): string[] {
-  try {
-    const raw = localStorage.getItem(DISMISSED_DEP_TX_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map((v) => String(v)) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveDismissedDepositIds(ids: string[]) {
-  try {
-    localStorage.setItem(DISMISSED_DEP_TX_STORAGE_KEY, JSON.stringify(ids));
-  } catch {
-    // Ignore storage errors
-  }
 }
 
 const PAYMENT_METHOD_FILTERS = ['Cash', 'Nagad', 'Bkash', 'IBBL', 'Transfer'] as const;
@@ -196,28 +175,12 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
   selectedMonth,
   scope,
   onDeleteTransaction,
+  onDeleteDeposit,
 }) => {
   const [filterMethod, setFilterMethod] = useState<PaymentMethodFilter>('all');
   const [txViewMode, setTxViewMode] = useState<'entries' | 'code_wise'>('entries');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewerPhotoUrl, setViewerPhotoUrl] = useState<string | null>(null);
-  const [dismissedDepositIds, setDismissedDepositIds] = useState<string[]>(loadDismissedDepositIds);
-
-  useEffect(() => {
-    const activeLinkedIds = new Set(
-      transactions
-        .filter((t) => t.id.startsWith('taka_joma_'))
-        .map((t) => t.id.replace('taka_joma_', ''))
-    );
-    setDismissedDepositIds((prev) => {
-      const next = prev.filter((id) => !activeLinkedIds.has(id));
-      if (next.length !== prev.length) {
-        saveDismissedDepositIds(next);
-        return next;
-      }
-      return prev;
-    });
-  }, [transactions]);
 
   const subById = useMemo(
     () => new Map(submissions.map((s) => [s.id, s])),
@@ -246,10 +209,9 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
       rows.push(parseTransactionFields(tx, subById));
     }
 
-    const dismissedSet = new Set(dismissedDepositIds);
     for (const dep of scopedSubmissions) {
       if ((dep.approvalStatus || 'APPROVED').toUpperCase() !== 'APPROVED') continue;
-      if (seenDepositIds.has(dep.id) || dismissedSet.has(dep.id)) continue;
+      if (seenDepositIds.has(dep.id)) continue;
       const amt = Math.max(0, Number(dep.amount) || 0);
       if (amt <= 0) continue;
       const resolved = classifyPaymentMethodLabel(dep.bankName || 'Cash');
@@ -270,7 +232,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
     }
 
     return rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [transactions, subById, scopedSubmissions, scope, selectedMonth, dismissedDepositIds]);
+  }, [transactions, subById, scopedSubmissions, scope, selectedMonth]);
 
   const monthSummary = useMemo(() => {
     const income = allScopedCardRows
@@ -390,12 +352,8 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
 
   const handleDeleteCardRow = async (row: TransactionCardRow) => {
     if (row.linkedDepositId) {
-      setDismissedDepositIds((prev) => {
-        if (prev.includes(row.linkedDepositId!)) return prev;
-        const next = [...prev, row.linkedDepositId!];
-        saveDismissedDepositIds(next);
-        return next;
-      });
+      await onDeleteDeposit(row.linkedDepositId);
+      return;
     }
     if (!row.isVirtualFromDeposit) {
       await onDeleteTransaction(row.id);

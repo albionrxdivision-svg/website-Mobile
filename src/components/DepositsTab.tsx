@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, CheckCircle2, Clock3, Copy, Upload, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock3, Copy, Trash2, Upload, X, XCircle } from 'lucide-react';
 import { ALL_PAYMENT_METHODS } from '../data/bankDirectory';
 import {
   Member,
@@ -29,6 +29,7 @@ interface DepositsTabProps {
   onlinePaymentConfig: OnlinePaymentConfig;
   onSubmitDeposit: (entry: Omit<MemberTakaJoma, 'id'>) => Promise<void>;
   onUpdateStatus: (id: string, nextStatus: TakaJomaStatus) => Promise<void>;
+  onDeleteDeposit?: (id: string) => Promise<void>;
 }
 
 export const DepositsTab: React.FC<DepositsTabProps> = ({
@@ -37,6 +38,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
   onlinePaymentConfig,
   onSubmitDeposit,
   onUpdateStatus,
+  onDeleteDeposit,
 }) => {
   const [date, setDate] = useState(todayIso());
   const [memberId, setMemberId] = useState('');
@@ -277,7 +279,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
         memberId: chosenMember?.id || 'admin_manual',
         name: finalName,
         code: finalCode,
-        depot: chosenMember?.depot || 'Rangpur Depot',
+        depot: chosenMember?.depot || chosenMember?.zone || 'Rangpur Depot',
         designation: chosenMember?.designation || '',
         area: chosenMember?.area || '',
         bankName: classifyPaymentMethodLabel(selectedBank || 'Cash').channelLabel,
@@ -687,26 +689,39 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                           )}
                         </td>
                         <td className="border-b border-[#172842] px-3 py-2.5 text-right whitespace-nowrap">
-                          {status === 'PENDING' ? (
-                            <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-1.5">
+                            {status === 'PENDING' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateStatus(dep.id, 'APPROVED')}
+                                  className="rounded-md bg-[#34F59B] px-2.5 py-1 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateStatus(dep.id, 'REJECTED')}
+                                  className="rounded-md border border-[#FB7185]/40 px-2.5 py-1 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-xs text-[#738BA8]">Done</span>
+                            )}
+                            {onDeleteDeposit && (
                               <button
                                 type="button"
-                                onClick={() => onUpdateStatus(dep.id, 'APPROVED')}
-                                className="rounded-md bg-[#34F59B] px-2.5 py-1 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] cursor-pointer"
+                                onClick={() => void onDeleteDeposit(dep.id)}
+                                aria-label="Delete deposit slip"
+                                title="Delete deposit slip"
+                                className="rounded-md p-1.5 text-[#738BA8] hover:text-[#FB7185] cursor-pointer"
                               >
-                                Approve
+                                <Trash2 className="h-3.5 w-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => onUpdateStatus(dep.id, 'REJECTED')}
-                                className="rounded-md border border-[#FB7185]/40 px-2.5 py-1 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 cursor-pointer"
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-[#738BA8]">Done</span>
-                          )}
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -763,22 +778,37 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                         </p>
                       </div>
                     </div>
-                    {status === 'PENDING' && (
+                    {(status === 'PENDING' || onDeleteDeposit) && (
                       <div className="flex items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateStatus(dep.id, 'APPROVED')}
-                          className="flex-1 rounded-lg bg-[#34F59B] py-2 text-xs font-semibold text-[#052315] min-h-[40px] cursor-pointer"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateStatus(dep.id, 'REJECTED')}
-                          className="flex-1 rounded-lg border border-[#FB7185]/40 py-2 text-xs font-medium text-[#FB7185] min-h-[40px] cursor-pointer"
-                        >
-                          Reject
-                        </button>
+                        {status === 'PENDING' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateStatus(dep.id, 'APPROVED')}
+                              className="flex-1 rounded-lg bg-[#34F59B] py-2 text-xs font-semibold text-[#052315] min-h-[40px] cursor-pointer"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateStatus(dep.id, 'REJECTED')}
+                              className="flex-1 rounded-lg border border-[#FB7185]/40 py-2 text-xs font-medium text-[#FB7185] min-h-[40px] cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        {onDeleteDeposit && (
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteDeposit(dep.id)}
+                            aria-label="Delete deposit slip"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#FB7185]/40 px-3 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[40px] cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

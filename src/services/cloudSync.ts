@@ -16,7 +16,11 @@ import {
   signInWithRedirect,
   signOut,
 } from 'firebase/auth';
-import { getLiveWebsiteBaseUrl, getPublicWebsiteBaseUrl } from '../utils/depotCalculators';
+import {
+  getLiveWebsiteBaseUrl,
+  getPublicWebsiteBaseUrl,
+  isDistributionMember,
+} from '../utils/depotCalculators';
 import {
   Firestore,
   collection,
@@ -95,8 +99,6 @@ export interface FirestoreErrorInfo {
   };
 }
 
-const DRIVE_TOKEN_STORAGE_KEY = 'rangpur_depot_drive_token_v1';
-
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
@@ -119,25 +121,11 @@ export function setDriveAccessToken(token: string | null, expiresInSec = 3500): 
   if (!token) {
     cachedDriveAccessToken = null;
     cachedDriveTokenExpiresAtMs = 0;
-    try {
-      localStorage.removeItem(DRIVE_TOKEN_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
     return;
   }
   const safeExpiresInSec = Number.isFinite(expiresInSec) && expiresInSec > 60 ? expiresInSec : 3500;
-  const expiresAtMs = Date.now() + safeExpiresInSec * 1000;
   cachedDriveAccessToken = token;
-  cachedDriveTokenExpiresAtMs = expiresAtMs;
-  try {
-    localStorage.setItem(
-      DRIVE_TOKEN_STORAGE_KEY,
-      JSON.stringify({ token, expiresAtMs })
-    );
-  } catch {
-    // Ignore storage errors
-  }
+  cachedDriveTokenExpiresAtMs = Date.now() + safeExpiresInSec * 1000;
 }
 
 export function getDriveAccessToken(): string | null {
@@ -145,23 +133,8 @@ export function getDriveAccessToken(): string | null {
     if (!cachedDriveTokenExpiresAtMs || cachedDriveTokenExpiresAtMs > Date.now() + 15_000) {
       return cachedDriveAccessToken;
     }
-  }
-  try {
-    const raw = localStorage.getItem(DRIVE_TOKEN_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { token?: string; expiresAtMs?: number };
-      if (
-        parsed?.token &&
-        typeof parsed.expiresAtMs === 'number' &&
-        parsed.expiresAtMs > Date.now() + 15_000
-      ) {
-        cachedDriveAccessToken = parsed.token;
-        cachedDriveTokenExpiresAtMs = parsed.expiresAtMs;
-        return cachedDriveAccessToken;
-      }
-    }
-  } catch {
-    // Ignore storage errors
+    cachedDriveAccessToken = null;
+    cachedDriveTokenExpiresAtMs = 0;
   }
   return null;
 }
@@ -303,7 +276,10 @@ export function subscribeAuthUser(
 ): () => void {
   const { auth } = ensureFirebase();
   return onAuthStateChanged(auth, (user) => {
-    callback(user, getDriveAccessToken());
+    if (!user) {
+      clearDriveAccessToken();
+    }
+    callback(user, user ? getDriveAccessToken() : null);
   });
 }
 
@@ -846,15 +822,33 @@ export function attachDepotCloudListeners(
         if (!name) return;
         const activeFlag = d.active !== false;
         const depotVal = String(d.depot || '').trim();
+        const desigStr = String(d.designation || '');
+        const roleStr = String(d.role || '');
+        const rawCategory = String(d.memberCategory || '').trim().toLowerCase();
+        const inferredDistribution =
+          rawCategory === 'distribution' ||
+          isDistributionMember({
+            id: docSnap.id,
+            name,
+            designation: desigStr,
+            role: roleStr,
+            phone: String(d.phone || ''),
+            depot: depotVal,
+            code: String(d.code || ''),
+            area: String(d.area || ''),
+            memberCategory: rawCategory,
+          });
         items.push({
           id: docSnap.id,
           name,
-          designation: String(d.designation || ''),
+          designation: desigStr,
+          role: roleStr,
           phone: String(d.phone || ''),
           depot: depotVal,
           zone: depotVal,
           code: String(d.code || ''),
           area: String(d.area || ''),
+          market: String(d.market || ''),
           active: activeFlag,
           isActive: activeFlag,
           createdAtMs: Number(d.clientCreatedAtMs) || Date.now(),
@@ -864,7 +858,7 @@ export function attachDepotCloudListeners(
           address: String(d.address || ''),
           joiningDate: String(d.joiningDate || ''),
           salesAmount: Math.max(0, Number(d.salesAmount) || 0),
-          memberCategory: d.memberCategory === 'distribution' ? 'distribution' : 'sales',
+          memberCategory: inferredDistribution ? 'distribution' : 'sales',
         });
       });
       handlers.onMembers(items);
@@ -926,6 +920,10 @@ export function attachDepotCloudListeners(
           yearMonth,
           code,
           name: name || code,
+          designation: String(d.designation || '').trim(),
+          area: String(d.area || '').trim(),
+          market: String(d.market || '').trim(),
+          zone: String(d.zone || '').trim(),
           tpSales: Math.max(0, Number(d.tpSales) || 0),
           tpPlusVat: Math.max(0, Number(d.tpPlusVat) || 0),
           createdAtMs: Number(d.clientCreatedAtMs) || Date.now(),
@@ -1098,15 +1096,19 @@ export async function writeCloudMember(uid: string, member: Member): Promise<voi
   const activeFlag = member.active ?? member.isActive ?? true;
   const depotValue = String(member.depot || member.zone || '').trim().slice(0, 100);
   const categoryValue =
-    member.memberCategory === 'distribution' ? 'distribution' : 'sales';
+    member.memberCategory === 'distribution' || isDistributionMember(member)
+      ? 'distribution'
+      : 'sales';
 
   await upsertCompliantDoc(uid, COL_MEMBERS, member.id, {
     name: cleanName,
     designation: String(member.designation || '').trim().slice(0, 100),
+    role: String(member.role || '').trim().slice(0, 100),
     phone: String(member.phone || '').trim().slice(0, 40),
     depot: depotValue,
     code: String(member.code || '').trim().slice(0, 50),
     area: String(member.area || '').trim().slice(0, 100),
+    market: String(member.market || '').trim().slice(0, 100),
     active: Boolean(activeFlag),
     clientCreatedAtMs: Math.max(0, Math.round(Number(member.createdAtMs) || Date.now())),
     passwordHash: cleanHash,
@@ -1212,6 +1214,10 @@ export async function writeCloudMonthlySales(
     yearMonth: cleanMonth,
     code: cleanCode,
     name: cleanName,
+    designation: String(record.designation || '').trim().slice(0, 100),
+    area: String(record.area || '').trim().slice(0, 100),
+    market: String(record.market || '').trim().slice(0, 100),
+    zone: String(record.zone || '').trim().slice(0, 100),
     tpSales: clampAmount(record.tpSales),
     tpPlusVat: clampAmount(record.tpPlusVat),
     clientCreatedAtMs: Math.max(0, Math.round(Number(record.createdAtMs) || Date.now())),

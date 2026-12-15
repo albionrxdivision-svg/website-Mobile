@@ -1,0 +1,1007 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  Download,
+  ImageDown,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  DepotDetailEmployeeRow,
+  DepotDetailReportData,
+  DepotSheetSubTab,
+  EmployeeSheetAdjustment,
+  Member,
+  MemberTakaJoma,
+  MonthlySalesRecord,
+  ReportScope,
+} from '../types/depot';
+import {
+  buildDepotDetailReport,
+  normalizeCodeKey,
+} from '../utils/depotCalculators';
+import {
+  downloadDateWiseBankLogPng,
+  downloadDayWiseCollectionMatrixPng,
+  downloadEmployeeDuesCollectionPng,
+  exportDateWiseBankLogCsv,
+  exportDayWiseCollectionMatrixCsv,
+  exportEmployeeDuesCollectionCsv,
+} from '../utils/depotDetailExporter';
+
+const ADJ_STORAGE_PREFIX = 'rangpur_depot_sheet_adj_v1';
+
+function loadMonthAdjustments(
+  monthKey: string
+): Record<string, EmployeeSheetAdjustment> {
+  try {
+    const raw = localStorage.getItem(`${ADJ_STORAGE_PREFIX}:${monthKey}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, EmployeeSheetAdjustment>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadAllMonthAdjustments(): Record<
+  string,
+  Record<string, EmployeeSheetAdjustment>
+> {
+  const result: Record<string, Record<string, EmployeeSheetAdjustment>> = {};
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(`${ADJ_STORAGE_PREFIX}:`)) continue;
+      const monthKey = k.slice(ADJ_STORAGE_PREFIX.length + 1);
+      if (!monthKey) continue;
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Record<string, EmployeeSheetAdjustment>;
+      if (parsed && typeof parsed === 'object') {
+        result[monthKey] = parsed;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return result;
+}
+
+function saveMonthAdjustments(
+  monthKey: string,
+  map: Record<string, EmployeeSheetAdjustment>
+): void {
+  try {
+    if (Object.keys(map).length === 0) {
+      localStorage.removeItem(`${ADJ_STORAGE_PREFIX}:${monthKey}`);
+    } else {
+      localStorage.setItem(`${ADJ_STORAGE_PREFIX}:${monthKey}`, JSON.stringify(map));
+    }
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function fmtNum(val: number, blankIfZero = false): string {
+  const n = Number(val) || 0;
+  if (blankIfZero && n === 0) return '';
+  return n.toLocaleString('en-IN', {
+    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+interface DepotWiseDetailReportProps {
+  members: Member[];
+  monthlySales: MonthlySalesRecord[];
+  submissions: MemberTakaJoma[];
+  selectedMonth: string;
+  scope: ReportScope;
+  onNavigateToDeposits?: () => void;
+  controlledDepotKey?: string;
+  onControlledDepotChange?: (nextKey: string) => void;
+  onDeleteDeposit?: (id: string) => Promise<void>;
+}
+
+export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
+  members,
+  monthlySales,
+  submissions,
+  selectedMonth,
+  scope,
+  onNavigateToDeposits,
+  controlledDepotKey,
+  onControlledDepotChange,
+  onDeleteDeposit,
+}) => {
+  const [activeSheet, setActiveSheet] = useState<DepotSheetSubTab>('employee_dues');
+  const [internalDepotFilterKey, setInternalDepotFilterKey] = useState<string>('ALL');
+  const depotFilterKey = controlledDepotKey !== undefined ? controlledDepotKey : internalDepotFilterKey;
+  const setDepotFilterKey = (nextKey: string) => {
+    if (onControlledDepotChange) {
+      onControlledDepotChange(nextKey);
+    } else {
+      setInternalDepotFilterKey(nextKey);
+    }
+  };
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [editAdjustments, setEditAdjustments] = useState<boolean>(false);
+
+  const storageMonthKey = scope === 'selected_month' && selectedMonth ? selectedMonth : 'ALL';
+  const [adjustmentsMap, setAdjustmentsMap] = useState<
+    Record<string, Record<string, EmployeeSheetAdjustment>>
+  >(() => loadAllMonthAdjustments());
+
+  const currentAdjustments = useMemo(() => {
+    if (adjustmentsMap[storageMonthKey]) {
+      return adjustmentsMap[storageMonthKey];
+    }
+    return loadMonthAdjustments(storageMonthKey);
+  }, [adjustmentsMap, storageMonthKey]);
+
+  const updateRowAdjustment = (
+    row: DepotDetailEmployeeRow,
+    field: keyof EmployeeSheetAdjustment,
+    rawValue: string
+  ) => {
+    const key = normalizeCodeKey(row.code) || `id:${row.memberId}`;
+    const cleaned = rawValue.replace(/,/g, '').trim();
+
+    setAdjustmentsMap((prev) => {
+      const existingMonth = prev[storageMonthKey] ?? loadMonthAdjustments(storageMonthKey);
+      const existingEntry: EmployeeSheetAdjustment = { ...(existingMonth[key] || {}) };
+      if (cleaned === '') {
+        delete existingEntry[field];
+      } else {
+        const numeric = Number.parseFloat(cleaned);
+        existingEntry[field] = Number.isFinite(numeric) ? numeric : 0;
+      }
+      const nextMonth: Record<string, EmployeeSheetAdjustment> = {
+        ...existingMonth,
+        [key]: existingEntry,
+      };
+      if (Object.keys(existingEntry).length === 0) {
+        delete nextMonth[key];
+      }
+      saveMonthAdjustments(storageMonthKey, nextMonth);
+      return {
+        ...prev,
+        [storageMonthKey]: nextMonth,
+      };
+    });
+  };
+
+  const handleResetMonthAdjustments = () => {
+    saveMonthAdjustments(storageMonthKey, {});
+    setAdjustmentsMap((prev) => ({ ...prev, [storageMonthKey]: {} }));
+    setEditAdjustments(false);
+  };
+
+  const reportData: DepotDetailReportData = useMemo(
+    () =>
+      buildDepotDetailReport({
+        members,
+        monthlySales,
+        submissions,
+        selectedMonth,
+        scope,
+        depotFilterKey,
+        adjustmentsByCode: currentAdjustments,
+        adjustmentsByMonth: adjustmentsMap,
+      }),
+    [
+      members,
+      monthlySales,
+      submissions,
+      selectedMonth,
+      scope,
+      depotFilterKey,
+      currentAdjustments,
+      adjustmentsMap,
+    ]
+  );
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
+  const filteredRows = useMemo(() => {
+    if (!normalizedSearch) return reportData.rows;
+    return reportData.rows.filter(
+      (r) =>
+        r.code.toLowerCase().includes(normalizedSearch) ||
+        r.name.toLowerCase().includes(normalizedSearch) ||
+        r.area.toLowerCase().includes(normalizedSearch) ||
+        r.designation.toLowerCase().includes(normalizedSearch)
+    );
+  }, [reportData.rows, normalizedSearch]);
+
+  const filteredLogRows = useMemo(() => {
+    if (!normalizedSearch) return reportData.dateLogRows;
+    return reportData.dateLogRows.filter(
+      (r) =>
+        r.code.toLowerCase().includes(normalizedSearch) ||
+        r.profile.toLowerCase().includes(normalizedSearch) ||
+        r.bankAndBranch.toLowerCase().includes(normalizedSearch) ||
+        r.regionName.toLowerCase().includes(normalizedSearch) ||
+        r.displayDate.toLowerCase().includes(normalizedSearch)
+    );
+  }, [reportData.dateLogRows, normalizedSearch]);
+
+  const filteredLogTotal = useMemo(
+    () => filteredLogRows.reduce((acc, r) => acc + r.amount, 0),
+    [filteredLogRows]
+  );
+
+  const handleExportCsv = () => {
+    let csv = '';
+    let filename = '';
+    if (activeSheet === 'employee_dues') {
+      csv = exportEmployeeDuesCollectionCsv(reportData);
+      filename = `${reportData.depotDisplayName.toLowerCase().replace(/\s+/g, '-')}-employee-dues-${selectedMonth || 'all'}.csv`;
+    } else if (activeSheet === 'day_wise_collection') {
+      csv = exportDayWiseCollectionMatrixCsv(reportData);
+      filename = `${reportData.depotDisplayName.toLowerCase().replace(/\s+/g, '-')}-day-wise-collection-${selectedMonth || 'all'}.csv`;
+    } else {
+      csv = exportDateWiseBankLogCsv(reportData);
+      filename = `${reportData.depotDisplayName.toLowerCase().replace(/\s+/g, '-')}-date-wise-bank-collection-${selectedMonth || 'all'}.csv`;
+    }
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const handleExportPng = () => {
+    if (activeSheet === 'employee_dues') {
+      downloadEmployeeDuesCollectionPng(reportData);
+    } else if (activeSheet === 'day_wise_collection') {
+      downloadDayWiseCollectionMatrixPng(reportData);
+    } else {
+      downloadDateWiseBankLogPng(reportData);
+    }
+  };
+
+  const getAdjustmentValue = (
+    row: DepotDetailEmployeeRow,
+    field: keyof EmployeeSheetAdjustment
+  ): number => {
+    const key = normalizeCodeKey(row.code) || `id:${row.memberId}`;
+    const saved = currentAdjustments[key]?.[field];
+    if (saved !== undefined) return saved;
+    if (field === 'openingBalance') return row.openingBalance;
+    if (field === 'returnAmt') return row.returnAmt;
+    if (field === 'salaryAmt') return row.salaryAmt;
+    if (field === 'settlementAmt') return row.settlementAmt;
+    return row.othersAmt;
+  };
+
+  // Date group color bands matching Screenshot 3 (soft peach, cyan, lavender, lime-tint, yellow)
+  const logBandColors = [
+    'bg-[#F9CB9C]',
+    'bg-[#9FC5E8]',
+    'bg-[#B4A7D6]',
+    'bg-[#C6E0B4]',
+    'bg-[#FFE599]',
+  ];
+
+  const hasAnyRows = reportData.rows.length > 0 || reportData.dateLogRows.length > 0;
+
+  return (
+    <div className="space-y-3">
+      {/* Control Header */}
+      <div className="no-print flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-sm sm:text-base font-bold text-[#F8FBFF]">
+            {reportData.depotDisplayName} Depot Report
+          </h3>
+          <span className="rounded border border-[#243B5E] bg-[#091322] px-2 py-0.5 text-[11px] font-medium text-[#00D4FF]">
+            Code-Linked Live View · {reportData.periodTitle}
+          </span>
+          {reportData.pendingCount > 0 && (
+            <button
+              type="button"
+              onClick={onNavigateToDeposits}
+              className="rounded border border-amber-400/50 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+            >
+              {reportData.pendingCount} pending (৳{fmtNum(reportData.pendingAmount)}) — Approve to reflect
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {reportData.availableDepots.length > 1 && (
+            <select
+              aria-label="Select depot for detailed report"
+              value={depotFilterKey}
+              onChange={(e) => setDepotFilterKey(e.target.value)}
+              className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[34px] cursor-pointer"
+            >
+              <option value="ALL">All Regions ({reportData.depotDisplayName} Consolidated)</option>
+              {reportData.availableDepots.map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search code / name / area..."
+              className="w-44 sm:w-52 rounded-lg border border-[#243B5E] bg-[#091322] pl-8 pr-7 py-1.5 text-xs text-[#F8FBFF] placeholder:text-[#738BA8] focus:border-[#00D4FF] focus:outline-none min-h-[34px]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportPng}
+            disabled={!hasAnyRows}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-2.5 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+          >
+            <ImageDown className="h-3.5 w-3.5" />
+            <span>Sheet PNG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={!hasAnyRows}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-2.5 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Excel CSV</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Sheet Tab Switcher matching the 3 screenshots */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#1E3352] bg-[#091322] p-1">
+          {(
+            [
+              { id: 'employee_dues', label: '1. Employee-wise Dues & Collection' },
+              { id: 'day_wise_collection', label: '2. Day Wise Bank Collection' },
+              { id: 'date_wise_log', label: '3. Date-wise Bank Collection' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSheet(tab.id)}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                activeSheet === tab.id
+                  ? 'bg-[#162B47] text-[#00D4FF]'
+                  : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeSheet === 'employee_dues' && hasAnyRows && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setEditAdjustments((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                editAdjustments
+                  ? 'border-[#34F59B] bg-[#34F59B]/15 text-[#34F59B]'
+                  : 'border-[#243B5E] bg-[#091322] text-[#D4E2F4] hover:border-[#00D4FF]'
+              }`}
+            >
+              {editAdjustments ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Done Editing</span>
+                </>
+              ) : (
+                <>
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>Edit Opening / Adjustments</span>
+                </>
+              )}
+            </button>
+            {editAdjustments && (
+              <button
+                type="button"
+                onClick={handleResetMonthAdjustments}
+                title="Clear manual Opening/Return/Salary adjustments for this period"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/40 bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {!hasAnyRows ? (
+        <div className="rounded-lg border border-[#1E3352] bg-[#091322] px-4 py-8 text-center text-sm text-[#9CB3D1]">
+          No members, sales, or collections found for this period. Add members or submit collections by Code to populate the report.
+        </div>
+      ) : (
+        <>
+          {/* SHEET 1: Employee-wise Dues & Collection Report */}
+          {activeSheet === 'employee_dues' && (
+            <div className="rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm overflow-hidden">
+              {/* Top Navy Banner */}
+              <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
+                <span className="text-sm sm:text-lg font-bold tracking-tight text-[#00B0F0]">
+                  Albion Rx Brand {reportData.depotDisplayName} —{' '}
+                </span>
+                <span className="text-sm sm:text-lg font-bold tracking-tight text-[#FF4D29]">
+                  Employee-wise Dues &amp; Collection Report | {reportData.periodTitle}
+                </span>
+              </div>
+
+              <div className="max-h-[72dvh] overflow-auto">
+                <table className="w-full min-w-[980px] border-separate border-spacing-0 text-[11px] sm:text-xs">
+                  <thead>
+                    <tr className="bg-[#071A36] text-white font-bold">
+                      <th className="sticky top-0 left-0 z-30 w-[42px] min-w-[42px] max-w-[42px] sm:w-[60px] sm:min-w-[60px] sm:max-w-[60px] bg-[#071A36] border-b border-r border-slate-400 px-1 sm:px-2 py-1.5 text-center whitespace-nowrap">
+                        Code
+                      </th>
+                      <th className="sticky top-0 left-[42px] sm:left-[60px] z-30 w-[96px] min-w-[96px] max-w-[96px] sm:w-[168px] sm:min-w-[168px] sm:max-w-[168px] bg-[#071A36] border-b border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(7,26,54,0.35)]">
+                        Employee Name
+                      </th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Designation</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Area</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Opening Blance</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Sales</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Total</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Return</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Salary</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Settalment</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Others</th>
+                      <th className="sticky top-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-[#071A36] border-b border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right whitespace-normal sm:whitespace-nowrap leading-tight shadow-[-3px_0_6px_rgba(7,26,54,0.35)]">
+                        Bank Collection
+                      </th>
+                      <th className="sticky top-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-[#071A36] border-b border-slate-400 px-1 sm:px-2 py-1.5 text-right whitespace-normal sm:whitespace-nowrap leading-tight">
+                        Dues Blance
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRows.map((row) => {
+                      const isAreaSub = row.rowKind === 'area_subtotal';
+                      const isRegionSub = row.rowKind === 'region_subtotal';
+                      const rowBg = isRegionSub
+                        ? 'bg-[#33C5E8] font-bold text-slate-950'
+                        : isAreaSub
+                          ? 'bg-[#92D050] font-bold text-slate-950'
+                          : 'bg-white text-slate-900 hover:bg-slate-50';
+                      const stickyCellBg = isRegionSub
+                        ? 'bg-[#33C5E8]'
+                        : isAreaSub
+                          ? 'bg-[#92D050]'
+                          : 'bg-white group-hover:bg-slate-50';
+                      const canEditThisRow = editAdjustments && row.rowKind === 'member';
+
+                      return (
+                        <tr key={row.rowKey} className={`group ${rowBg}`}>
+                          <td
+                            title={row.code || '-'}
+                            className={`sticky left-0 z-10 w-[42px] min-w-[42px] max-w-[42px] sm:w-[60px] sm:min-w-[60px] sm:max-w-[60px] truncate border-b border-r border-slate-300 px-1 sm:px-2 py-1 text-center font-mono-num whitespace-nowrap ${stickyCellBg}`}
+                          >
+                            {row.code || '-'}
+                          </td>
+                          <td
+                            title={row.name}
+                            className={`sticky left-[42px] sm:left-[60px] z-10 w-[96px] min-w-[96px] max-w-[96px] sm:w-[168px] sm:min-w-[168px] sm:max-w-[168px] truncate border-b border-r border-slate-300 px-1.5 sm:px-2 py-1 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
+                          >
+                            {row.name}
+                          </td>
+                          <td className="border-b border-r border-slate-300 px-2 py-1 text-center whitespace-nowrap">
+                            {row.designation}
+                          </td>
+                          <td className="border-b border-r border-slate-300 px-2 py-1 text-center whitespace-nowrap">
+                            {row.area || '-'}
+                          </td>
+
+                          {/* Opening Balance */}
+                          <td className="border-b border-r border-slate-300 px-1.5 py-1 text-right font-mono-num whitespace-nowrap">
+                            {canEditThisRow ? (
+                              <input
+                                key={`${storageMonthKey}:${row.rowKey}:openingBalance:${row.openingBalance}`}
+                                type="number"
+                                step="any"
+                                defaultValue={getAdjustmentValue(row, 'openingBalance') || ''}
+                                onBlur={(e) => {
+                                  const raw = e.target.value.replace(/,/g, '').trim();
+                                  const key = normalizeCodeKey(row.code) || `id:${row.memberId}`;
+                                  const hasManualOverride =
+                                    currentAdjustments[key]?.openingBalance !== undefined;
+                                  if (!hasManualOverride) {
+                                    if (raw === '') return;
+                                    const parsed = Number.parseFloat(raw);
+                                    if (
+                                      Number.isFinite(parsed) &&
+                                      Math.abs(parsed - row.openingBalance) < 0.001
+                                    ) {
+                                      return;
+                                    }
+                                  }
+                                  updateRowAdjustment(row, 'openingBalance', e.target.value);
+                                }}
+                                placeholder="0"
+                                className="w-20 rounded border border-slate-400 bg-yellow-50 px-1 py-0.5 text-right text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                              />
+                            ) : (
+                              fmtNum(row.openingBalance)
+                            )}
+                          </td>
+
+                          {/* Sales */}
+                          <td className="border-b border-r border-slate-300 px-2 py-1 text-right font-mono-num whitespace-nowrap">
+                            {isAreaSub || isRegionSub ? fmtNum(row.sales) : fmtNum(row.sales, true)}
+                          </td>
+
+                          {/* Total */}
+                          <td className="border-b border-r border-slate-300 px-2 py-1 text-right font-mono-num font-bold whitespace-nowrap">
+                            {fmtNum(row.total)}
+                          </td>
+
+                          {/* Return, Salary, Settlement, Others */}
+                          {(
+                            [
+                              ['returnAmt', row.returnAmt],
+                              ['salaryAmt', row.salaryAmt],
+                              ['settlementAmt', row.settlementAmt],
+                              ['othersAmt', row.othersAmt],
+                            ] as const
+                          ).map(([field, val]) => (
+                            <td
+                              key={field}
+                              className="border-b border-r border-slate-300 px-1.5 py-1 text-right font-mono-num whitespace-nowrap"
+                            >
+                              {canEditThisRow ? (
+                                <input
+                                  key={`${storageMonthKey}:${row.rowKey}:${field}`}
+                                  type="number"
+                                  step="any"
+                                  defaultValue={getAdjustmentValue(row, field) || ''}
+                                  onBlur={(e) => updateRowAdjustment(row, field, e.target.value)}
+                                  placeholder="0"
+                                  className="w-16 rounded border border-slate-400 bg-yellow-50 px-1 py-0.5 text-right text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                                />
+                              ) : isAreaSub || isRegionSub ? (
+                                fmtNum(val)
+                              ) : (
+                                fmtNum(val, true)
+                              )}
+                            </td>
+                          ))}
+
+                          {/* Bank Collection (italic for member rows, bold for subtotals, matching screenshot) */}
+                          <td
+                            className={`sticky right-[66px] sm:right-[98px] z-10 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] border-b border-l border-r border-slate-300 px-1 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg} ${
+                              isAreaSub || isRegionSub ? 'font-bold' : 'italic'
+                            }`}
+                          >
+                            {fmtNum(row.bankCollection)}
+                          </td>
+
+                          {/* Dues Balance */}
+                          <td
+                            className={`sticky right-0 z-10 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] border-b border-slate-300 px-1 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap ${stickyCellBg} ${
+                              row.duesBalance < 0 ? 'text-emerald-700 font-semibold' : ''
+                            }`}
+                          >
+                            {fmtNum(row.duesBalance)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-100 font-bold text-slate-950">
+                      <td
+                        colSpan={2}
+                        className="sticky bottom-0 left-0 z-30 bg-slate-100 border-t border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-right whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
+                      >
+                        Grand Total
+                      </td>
+                      <td
+                        colSpan={2}
+                        className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5"
+                      />
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalOpeningBalance)}
+                      </td>
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalSales)}
+                      </td>
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalCombined)}
+                      </td>
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalReturn)}
+                      </td>
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalSalary)}
+                      </td>
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalSettlement)}
+                      </td>
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalOthers)}
+                      </td>
+                      <td className="sticky bottom-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-slate-100 border-t border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num text-red-600 whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]">
+                        {fmtNum(reportData.grandTotalCollection)}
+                      </td>
+                      <td className="sticky bottom-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-slate-100 border-t border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                        {fmtNum(reportData.totalDuesBalance)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* SHEET 2: Day Wise Bank Collection Matrix */}
+          {activeSheet === 'day_wise_collection' && (
+            <div className="rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm overflow-hidden">
+              <div className="bg-white px-4 py-2 text-center border-b border-slate-400">
+                <h4 className="text-sm sm:text-xl font-extrabold text-slate-950 tracking-tight">
+                  {reportData.depotDisplayName} Day Wise Bank Collection{' '}
+                  {reportData.shortPeriodTitle}
+                </h4>
+              </div>
+
+              <div className="max-h-[72dvh] overflow-auto">
+                <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[11px] sm:text-xs">
+                  <thead>
+                    {/* Top "All Region Collection" Summary Strip */}
+                    <tr className="bg-white font-bold text-slate-950">
+                      <th
+                        colSpan={2}
+                        className="sticky top-0 left-0 z-30 h-[30px] bg-white border-b border-r border-slate-400 px-1.5 sm:px-2 py-1 text-center text-[10px] sm:text-xs whitespace-nowrap truncate shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
+                      >
+                        All Region Collection
+                      </th>
+                      <th
+                        colSpan={2}
+                        className="sticky top-0 z-20 h-[30px] bg-white border-b border-r border-slate-400 px-2 py-1"
+                      />
+                      {reportData.dateColumns.length === 0 ? (
+                        <th className="sticky top-0 z-20 h-[30px] bg-white border-b border-r border-slate-400 px-2 py-1 text-right font-mono-num">
+                          0
+                        </th>
+                      ) : (
+                        reportData.dateColumns.map((col) => (
+                          <th
+                            key={`top_${col.isoDate}`}
+                            className="sticky top-0 z-20 h-[30px] bg-white border-b border-r border-slate-400 px-2 py-1 text-right font-mono-num whitespace-nowrap"
+                          >
+                            {fmtNum(reportData.allDateTotals[col.isoDate] || 0)}
+                          </th>
+                        ))
+                      )}
+                      <th className="sticky top-0 right-0 z-30 h-[30px] w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] border-b border-l border-slate-400 bg-black px-1.5 sm:px-2.5 py-1 text-right font-mono-num text-xs sm:text-sm font-extrabold text-[#FF3B30] whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.22)]">
+                        {fmtNum(reportData.grandTotalCollection)}
+                      </th>
+                    </tr>
+
+                    {/* Double Column Headers */}
+                    <tr className="bg-slate-50 font-bold text-slate-950">
+                      <th
+                        rowSpan={2}
+                        className="sticky top-[30px] left-0 z-30 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] bg-slate-50 border-b border-r border-slate-400 px-1 sm:px-2 py-1 text-center whitespace-nowrap"
+                      >
+                        SL
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-[30px] left-[44px] sm:left-[62px] z-30 w-[104px] min-w-[104px] max-w-[104px] sm:w-[172px] sm:min-w-[172px] sm:max-w-[172px] bg-slate-50 border-b border-r border-slate-400 px-1.5 sm:px-2 py-1 text-left sm:text-center whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
+                      >
+                        Employe Name
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-[30px] z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap"
+                      >
+                        Desig.
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-[30px] z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap"
+                      >
+                        Area
+                      </th>
+                      <th
+                        colSpan={Math.max(1, reportData.dateColumns.length)}
+                        className="sticky top-[30px] z-20 h-[26px] bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap"
+                      >
+                        Date Wise Bank Statement
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-[30px] right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-slate-50 border-b border-l border-slate-400 px-1.5 sm:px-2 py-1 text-right whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]"
+                      >
+                        Total
+                      </th>
+                    </tr>
+                    <tr className="bg-slate-50 font-bold text-slate-950">
+                      {reportData.dateColumns.length === 0 ? (
+                        <th className="sticky top-[56px] z-20 h-[26px] bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap">
+                          No Deposits
+                        </th>
+                      ) : (
+                        reportData.dateColumns.map((col) => (
+                          <th
+                            key={col.isoDate}
+                            className="sticky top-[56px] z-20 h-[26px] bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap"
+                          >
+                            {col.label}
+                          </th>
+                        ))
+                      )}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {filteredRows.map((row) => {
+                      const isAreaSub = row.rowKind === 'area_subtotal';
+                      const isRegionSub = row.rowKind === 'region_subtotal';
+                      const rowBg = isRegionSub
+                        ? 'bg-[#33C5E8] font-bold text-slate-950'
+                        : isAreaSub
+                          ? 'bg-[#92D050] font-bold text-slate-950'
+                          : 'bg-white text-slate-900 hover:bg-slate-50';
+                      const stickyCellBg = isRegionSub
+                        ? 'bg-[#33C5E8]'
+                        : isAreaSub
+                          ? 'bg-[#92D050]'
+                          : 'bg-white group-hover:bg-slate-50';
+
+                      return (
+                        <tr key={`mat_${row.rowKey}`} className={`group ${rowBg}`}>
+                          <td
+                            title={row.code || '-'}
+                            className={`sticky left-0 z-10 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] truncate border-b border-r border-slate-300 px-1 sm:px-2 py-1 text-center font-mono-num whitespace-nowrap ${stickyCellBg}`}
+                          >
+                            {row.code || '-'}
+                          </td>
+                          <td
+                            title={row.name}
+                            className={`sticky left-[44px] sm:left-[62px] z-10 w-[104px] min-w-[104px] max-w-[104px] sm:w-[172px] sm:min-w-[172px] sm:max-w-[172px] truncate border-b border-r border-slate-300 px-1.5 sm:px-2 py-1 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
+                          >
+                            {row.name}
+                          </td>
+                          <td className="border-b border-r border-slate-300 px-2 py-1 text-center whitespace-nowrap">
+                            {row.designation}
+                          </td>
+                          <td className="border-b border-r border-slate-300 px-2 py-1 text-center whitespace-nowrap">
+                            {row.area || '-'}
+                          </td>
+
+                          {reportData.dateColumns.length === 0 ? (
+                            <td className="border-b border-r border-slate-300 px-2 py-1 text-right font-mono-num">
+                              0
+                            </td>
+                          ) : (
+                            reportData.dateColumns.map((col) => {
+                              const val = row.dailyAmounts[col.isoDate] || 0;
+                              return (
+                                <td
+                                  key={`${row.rowKey}_${col.isoDate}`}
+                                  className="border-b border-r border-slate-300 px-2 py-1 text-right font-mono-num whitespace-nowrap"
+                                >
+                                  {isAreaSub || isRegionSub ? fmtNum(val) : fmtNum(val, true)}
+                                </td>
+                              );
+                            })
+                          )}
+
+                          <td
+                            className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] border-b border-l border-slate-300 px-1.5 sm:px-2 py-1 text-right font-mono-num font-bold whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
+                          >
+                            {fmtNum(row.bankCollection)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {/* Spacer + Bottom "All Region Collection" Navy Block matching Screenshot 2 */}
+                    {reportData.regionSummaryRows.length > 0 && (
+                      <>
+                        <tr>
+                          <td
+                            colSpan={4 + Math.max(1, reportData.dateColumns.length) + 1}
+                            className="h-3 bg-white border-b border-slate-400"
+                          />
+                        </tr>
+                        <tr>
+                          <td
+                            colSpan={2}
+                            className="sticky left-0 z-10 border-b border-r border-slate-400 bg-[#FFFF00] px-1.5 sm:px-2 py-1 text-center text-[10px] sm:text-xs font-bold text-slate-950 whitespace-nowrap truncate shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
+                          >
+                            All Region Collection
+                          </td>
+                          <td
+                            colSpan={2}
+                            className="border-b border-r border-slate-400 bg-[#FFFF00]"
+                          />
+                          <td
+                            colSpan={Math.max(1, reportData.dateColumns.length) + 1}
+                            className="border-b border-slate-300 bg-white"
+                          />
+                        </tr>
+                        {reportData.regionSummaryRows.map((reg) => (
+                          <tr
+                            key={`regsum_${reg.rowKey}`}
+                            className="bg-[#071A36] text-white font-bold"
+                          >
+                            <td
+                              title={reg.code || '-'}
+                              className="sticky left-0 z-10 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] truncate bg-[#071A36] border-b border-r border-slate-500 px-1 sm:px-2 py-1 text-center font-mono-num whitespace-nowrap"
+                            >
+                              {reg.code || '-'}
+                            </td>
+                            <td
+                              title={reg.name}
+                              className="sticky left-[44px] sm:left-[62px] z-10 w-[104px] min-w-[104px] max-w-[104px] sm:w-[172px] sm:min-w-[172px] sm:max-w-[172px] truncate bg-[#071A36] border-b border-r border-slate-500 px-1.5 sm:px-2 py-1 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(7,26,54,0.4)]"
+                            >
+                              {reg.name}
+                            </td>
+                            <td className="border-b border-r border-slate-500 px-2 py-1 text-center whitespace-nowrap">
+                              {reg.designation}
+                            </td>
+                            <td className="border-b border-r border-slate-500 px-2 py-1 text-center whitespace-nowrap">
+                              {reg.area || reg.regionName}
+                            </td>
+                            {reportData.dateColumns.length === 0 ? (
+                              <td className="border-b border-r border-slate-500 px-2 py-1 text-right font-mono-num">
+                                0
+                              </td>
+                            ) : (
+                              reportData.dateColumns.map((col) => (
+                                <td
+                                  key={`regsum_${reg.rowKey}_${col.isoDate}`}
+                                  className="border-b border-r border-slate-500 px-2 py-1 text-right font-mono-num whitespace-nowrap"
+                                >
+                                  {fmtNum(reg.dailyAmounts[col.isoDate] || 0)}
+                                </td>
+                              ))
+                            )}
+                            <td className="sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-[#071A36] border-b border-l border-slate-500 px-1.5 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap shadow-[-3px_0_6px_rgba(7,26,54,0.4)]">
+                              {fmtNum(reg.bankCollection)}
+                            </td>
+                          </tr>
+                        ))}
+                      </>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* SHEET 3: Date-wise Bank Collection Log */}
+          {activeSheet === 'date_wise_log' && (
+            <div className="overflow-x-auto rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm">
+              <div className="min-w-[760px]">
+                <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
+                  <h4 className="text-base sm:text-xl font-bold text-white tracking-tight">
+                    Date-wise Bank Collection — {reportData.periodTitle} {reportData.depotDisplayName}
+                  </h4>
+                </div>
+
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-[#071A36] text-white font-bold">
+                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Date</th>
+                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Name Of Bank &amp; Branch Name</th>
+                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Region Name</th>
+                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Amount</th>
+                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Code</th>
+                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Profile</th>
+                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Remarks</th>
+                      {onDeleteDeposit && (
+                        <th className="no-print border border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">
+                          Action
+                        </th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredLogRows.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={onDeleteDeposit ? 8 : 7}
+                          className="border border-slate-300 px-4 py-6 text-center text-slate-600"
+                        >
+                          No approved bank collections recorded in this period.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredLogRows.map((entry) => {
+                        const bandClass = logBandColors[entry.bandIndex % logBandColors.length];
+                        return (
+                          <tr key={entry.id} className="bg-white text-slate-950 hover:bg-slate-50">
+                            <td className="border border-slate-400 px-2.5 py-1 text-center font-mono-num whitespace-nowrap">
+                              {entry.showDateLabel ? entry.displayDate : ''}
+                            </td>
+                            <td className="border border-slate-400 px-2.5 py-1 text-left whitespace-nowrap">
+                              {entry.bankAndBranch}
+                            </td>
+                            <td className="border border-slate-400 px-2.5 py-1 text-left whitespace-nowrap">
+                              {entry.regionName}
+                            </td>
+                            <td
+                              className={`border border-slate-400 px-2.5 py-1 text-right font-mono-num font-semibold whitespace-nowrap ${bandClass}`}
+                            >
+                              {fmtNum(entry.amount)}
+                            </td>
+                            <td className="border border-slate-400 px-2.5 py-1 text-center font-mono-num whitespace-nowrap">
+                              {entry.code || ''}
+                            </td>
+                            <td className="border border-slate-400 px-2.5 py-1 text-center whitespace-nowrap">
+                              {entry.profile}
+                            </td>
+                            <td className="border border-slate-400 px-2.5 py-1 text-left whitespace-nowrap">
+                              {entry.remarks}
+                            </td>
+                            {onDeleteDeposit && (
+                              <td className="no-print border border-slate-400 px-2 py-1 text-center whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => void onDeleteDeposit(entry.id)}
+                                  aria-label={`Delete bank collection ${entry.profile}`}
+                                  title="Delete bank collection"
+                                  className="inline-flex items-center justify-center rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-white font-bold text-slate-950">
+                      <td
+                        colSpan={3}
+                        className="border-t-2 border border-slate-500 px-3 py-1.5 text-center"
+                      >
+                        Grand Total Bank Deposit
+                      </td>
+                      <td className="border-t-2 border border-slate-500 px-2.5 py-1.5 text-right font-mono-num">
+                        {fmtNum(filteredLogTotal)}
+                      </td>
+                      <td colSpan={onDeleteDeposit ? 4 : 3} className="border-t-2 border border-slate-500 px-2.5 py-1.5" />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

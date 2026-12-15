@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { Member } from '../types/depot';
 import { isDaDesignation, isDistributionMember, todayIso } from './depotCalculators';
+import { extractTableTextWithFreeOcr } from './freeOcrScanner';
 
 function escapeCsvCell(val: string): string {
   return `"${String(val || '').replaceAll('"', '""')}"`;
@@ -600,17 +601,24 @@ export async function scanMemberSheetImageFile(
   const imageDataUrl = await prepareMemberSheetImageDataUrl(file);
   const maxAttempts = 2;
   let lastError: Error | null = null;
+  let shouldUseFreeOcr = false;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const response = await fetch('/api/scan-member-sheet', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ imageDataUrl }),
-    });
+    let response: Response;
+    try {
+      response = await fetch('/api/scan-member-sheet', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ imageDataUrl }),
+      });
+    } catch {
+      shouldUseFreeOcr = true;
+      break;
+    }
 
     const rawText = await response.text().catch(() => '');
     let data: {
@@ -648,17 +656,28 @@ export async function scanMemberSheetImageFile(
       );
     }
 
+    if (
+      response.status === 403 ||
+      response.status === 404 ||
+      response.status === 405 ||
+      !data.error
+    ) {
+      shouldUseFreeOcr = true;
+      break;
+    }
+
     if ((response.status === 503 || response.status === 429) && attempt < maxAttempts) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       continue;
     }
 
-    if (data.error) {
-      lastError = new Error(data.error);
-      break;
-    }
-    lastError = new Error(`Member list image scan failed (HTTP ${response.status}).`);
+    lastError = new Error(data.error || `Member list image scan failed (HTTP ${response.status}).`);
     break;
+  }
+
+  if (shouldUseFreeOcr) {
+    const tableText = await extractTableTextWithFreeOcr(imageDataUrl);
+    return parseMemberSheetText(tableText);
   }
 
   throw lastError ?? new Error('Member list image scan failed. Please try again.');

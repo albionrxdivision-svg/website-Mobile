@@ -200,47 +200,63 @@ export async function saveDepotBackupToDrive(
   const targetFileName = (options?.fileName || DRIVE_PRIMARY_FILE_NAME).trim() || DRIVE_PRIMARY_FILE_NAME;
   const existingFileId = (options?.existingFileId || '').trim();
 
-  const metadata: Record<string, unknown> = {
-    name: targetFileName,
-    mimeType: 'application/json',
-    description: `RANGPUR DEPOT backup (${formatDriveSummaryText(appState)})`,
+  const uploadPayload = async (fileIdToPatch?: string): Promise<DriveBackupFileMeta> => {
+    const metadata: Record<string, unknown> = {
+      name: targetFileName,
+      mimeType: 'application/json',
+      description: `RANGPUR DEPOT backup (${formatDriveSummaryText(appState)})`,
+    };
+
+    if (!fileIdToPatch) {
+      const folderId = await ensureDepotDriveFolder(accessToken);
+      metadata.parents = [folderId];
+    }
+
+    const boundary = `depot_backup_boundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const body = [
+      `--${boundary}`,
+      'Content-Type: application/json; charset=UTF-8',
+      '',
+      JSON.stringify(metadata),
+      `--${boundary}`,
+      'Content-Type: application/json; charset=UTF-8',
+      '',
+      jsonContent,
+      `--${boundary}--`,
+    ].join('\r\n');
+
+    const endpoint = fileIdToPatch
+      ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileIdToPatch)}?uploadType=multipart&fields=id,name,modifiedTime,size,webViewLink`
+      : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size,webViewLink';
+
+    const res = await driveFetch(endpoint, accessToken, {
+      method: fileIdToPatch ? 'PATCH' : 'POST',
+      headers: {
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body,
+    });
+
+    const saved = (await res.json()) as DriveBackupFileMeta;
+    if (!saved?.id) {
+      throw new Error('Google Drive upload completed without a file ID.');
+    }
+    return saved;
   };
 
-  if (!existingFileId) {
-    const folderId = await ensureDepotDriveFolder(accessToken);
-    metadata.parents = [folderId];
+  if (existingFileId) {
+    try {
+      return await uploadPayload(existingFileId);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/not found|404/i.test(msg)) {
+        return uploadPayload(undefined);
+      }
+      throw err;
+    }
   }
 
-  const boundary = `depot_backup_boundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const body = [
-    `--${boundary}`,
-    'Content-Type: application/json; charset=UTF-8',
-    '',
-    JSON.stringify(metadata),
-    `--${boundary}`,
-    'Content-Type: application/json; charset=UTF-8',
-    '',
-    jsonContent,
-    `--${boundary}--`,
-  ].join('\r\n');
-
-  const endpoint = existingFileId
-    ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingFileId)}?uploadType=multipart&fields=id,name,modifiedTime,size,webViewLink`
-    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size,webViewLink';
-
-  const res = await driveFetch(endpoint, accessToken, {
-    method: existingFileId ? 'PATCH' : 'POST',
-    headers: {
-      'Content-Type': `multipart/related; boundary=${boundary}`,
-    },
-    body,
-  });
-
-  const saved = (await res.json()) as DriveBackupFileMeta;
-  if (!saved?.id) {
-    throw new Error('Google Drive upload completed without a file ID.');
-  }
-  return saved;
+  return uploadPayload(undefined);
 }
 
 export async function downloadDepotBackupFromDrive(

@@ -57,6 +57,11 @@ interface GoogleDrivePanelProps {
     lastBackupAtMs: number;
     lastBackupSummary: string;
   }) => Promise<void>;
+  onRequireAdminDelete?: (
+    title: string,
+    description: string,
+    action: () => Promise<void>
+  ) => Promise<boolean>;
 }
 
 type PendingDriveConfirm =
@@ -112,6 +117,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
   onClearDriveError,
   onApplyDriveRestore,
   onSyncDriveMetaToCloud,
+  onRequireAdminDelete,
 }) => {
   const [driveFiles, setDriveFiles] = useState<DriveBackupFileMeta[]>([]);
   const [loadingFiles, setLoadingFiles] = useState(false);
@@ -308,6 +314,33 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
     }
   };
 
+  const performDeleteDriveFile = async (targetFile: DriveBackupFileMeta) => {
+    if (!isDriveConnected) return;
+    setActionBusy(true);
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      await executeWithDriveToken((token) =>
+        deleteDepotBackupFromDrive(token, targetFile.id)
+      );
+      if (drivePrefs.lastFileId === targetFile.id) {
+        onUpdateDrivePrefs({ lastFileId: '', lastFileName: '' });
+      }
+      setPanelNotice(`Deleted "${targetFile.name}" from Google Drive.`);
+      await handleLoadFiles();
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
+      }
+      setPanelError(
+        err instanceof Error ? err.message : 'Could not delete backup file from Google Drive.'
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const handleConfirmPendingAction = async () => {
     if (!pendingConfirm) return;
     const action = pendingConfirm;
@@ -337,29 +370,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
     }
 
     if (action.kind === 'delete' && isDriveConnected) {
-      setActionBusy(true);
-      setPanelError('');
-      setPanelNotice('');
-      try {
-        await executeWithDriveToken((token) =>
-          deleteDepotBackupFromDrive(token, action.targetFile.id)
-        );
-        if (drivePrefs.lastFileId === action.targetFile.id) {
-          onUpdateDrivePrefs({ lastFileId: '', lastFileName: '' });
-        }
-        setPanelNotice(`Deleted "${action.targetFile.name}" from Google Drive.`);
-        await handleLoadFiles();
-      } catch (err) {
-        if (err instanceof DriveAuthExpiredError) {
-          clearDriveAccessToken();
-          setLocalRefreshedToken(null);
-        }
-        setPanelError(
-          err instanceof Error ? err.message : 'Could not delete backup file from Google Drive.'
-        );
-      } finally {
-        setActionBusy(false);
-      }
+      await performDeleteDriveFile(action.targetFile);
     }
   };
 
@@ -459,7 +470,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                     version="1.1"
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 48 48"
-                    style={{ display: 'block', width: '20px', height: '20px' }}
+                    className="block h-5 w-5"
                   >
                     <path
                       fill="#EA4335"
@@ -736,12 +747,20 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                       <button
                         type="button"
                         disabled={actionBusy}
-                        onClick={() =>
+                        onClick={() => {
+                          if (onRequireAdminDelete) {
+                            void onRequireAdminDelete(
+                              'Delete Google Drive Backup',
+                              `This will permanently delete "${file.name}" from your Google Drive. This action cannot be undone.`,
+                              () => performDeleteDriveFile(file)
+                            );
+                            return;
+                          }
                           setPendingConfirm({
                             kind: 'delete',
                             targetFile: file,
-                          })
-                        }
+                          });
+                        }}
                         aria-label={`Delete ${file.name}`}
                         className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 disabled:opacity-50 min-h-[34px] cursor-pointer"
                       >

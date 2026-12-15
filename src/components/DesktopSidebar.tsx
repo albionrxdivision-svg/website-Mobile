@@ -3,6 +3,7 @@ import {
   BarChart3,
   Cloud,
   Download,
+  FileSpreadsheet,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -29,6 +30,7 @@ const SIDEBAR_ITEMS: Array<{
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'home', label: 'Dashboard', Icon: LayoutDashboard },
+  { id: 'rangpur_report', label: 'Rangpur Depot Report', Icon: FileSpreadsheet },
   { id: 'ledger', label: 'Transaction', Icon: ReceiptText },
   { id: 'reports', label: 'Reports', Icon: BarChart3 },
   { id: 'accounts', label: 'Accounts', Icon: Landmark },

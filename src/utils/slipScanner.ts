@@ -1,3 +1,5 @@
+import { scanDepositSlipWithFreeOcr } from './freeOcrScanner';
+
 export type ScannedBankChannel = 'Cash' | 'Nagad' | 'Bkash' | 'IBBL' | 'Transfer';
 
 export interface SlipScanResult {
@@ -15,17 +17,24 @@ export interface SlipScanResult {
 export async function scanDepositSlipImage(imageDataUrl: string): Promise<SlipScanResult> {
   const maxAttempts = 2;
   let lastError: Error | null = null;
+  let shouldUseFreeOcr = false;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const response = await fetch('/api/scan-slip', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ imageDataUrl }),
-    });
+    let response: Response;
+    try {
+      response = await fetch('/api/scan-slip', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ imageDataUrl }),
+      });
+    } catch {
+      shouldUseFreeOcr = true;
+      break;
+    }
 
     const rawText = await response.text().catch(() => '');
     let data: Partial<SlipScanResult> & { error?: string } = {};
@@ -51,34 +60,29 @@ export async function scanDepositSlipImage(imageDataUrl: string): Promise<SlipSc
       };
     }
 
+    // Automatically use free in-browser OCR when GEMINI_API_KEY is not set (403)
+    // or when running on static hosting / Android WebView without backend API routes (404/405/non-JSON)
+    if (
+      response.status === 403 ||
+      response.status === 404 ||
+      response.status === 405 ||
+      !data.error
+    ) {
+      shouldUseFreeOcr = true;
+      break;
+    }
+
     if ((response.status === 503 || response.status === 429) && attempt < maxAttempts) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       continue;
     }
 
-    if (data.error) {
-      lastError = new Error(data.error);
-      break;
-    }
-    if (response.status === 403) {
-      const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
-      const isStaticHost =
-        hostname === 'appassets.local' ||
-        hostname.endsWith('.github.io') ||
-        (hostname === 'localhost' && typeof window !== 'undefined' && !window.location.port);
-      if (isStaticHost) {
-        lastError = new Error(
-          'Slip scanning is unavailable on offline/static hosting. Open the live AI Studio app URL with GEMINI_API_KEY configured in Settings > Secrets.'
-        );
-        break;
-      }
-      lastError = new Error(
-        'Access denied (HTTP 403). Please verify GEMINI_API_KEY is added in AI Studio Settings > Secrets and reload the app.'
-      );
-      break;
-    }
-    lastError = new Error(`Slip scan failed (HTTP ${response.status}).`);
+    lastError = new Error(data.error || `Slip scan failed (HTTP ${response.status}).`);
     break;
+  }
+
+  if (shouldUseFreeOcr) {
+    return scanDepositSlipWithFreeOcr(imageDataUrl);
   }
 
   throw lastError ?? new Error('Slip scan failed. Please try again.');

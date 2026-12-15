@@ -107,17 +107,11 @@ export async function verifyPasswordPbkdf2(
   return diff === 0;
 }
 
-export async function verifyAdminCredentials(
-  loginId: string,
+export async function verifyAdminPassword(
   rawPassword: string,
   adminAuth: AdminAuthConfig
 ): Promise<boolean> {
-  const cleanedInputId = loginId.trim().toLowerCase();
-  const storedId = (adminAuth.loginId || 'rangpur').trim().toLowerCase();
-  if (!cleanedInputId || cleanedInputId !== storedId) {
-    return false;
-  }
-
+  if (!rawPassword) return false;
   const storedHash = (adminAuth.passwordHash || '').trim();
   if (!storedHash) {
     return rawPassword === 'rangpur';
@@ -129,6 +123,19 @@ export async function verifyAdminCredentials(
   }
   // Legacy plain passcode fallback
   return rawPassword === storedHash || rawPassword.trim() === storedHash;
+}
+
+export async function verifyAdminCredentials(
+  loginId: string,
+  rawPassword: string,
+  adminAuth: AdminAuthConfig
+): Promise<boolean> {
+  const cleanedInputId = loginId.trim().toLowerCase();
+  const storedId = (adminAuth.loginId || 'rangpur').trim().toLowerCase();
+  if (!cleanedInputId || cleanedInputId !== storedId) {
+    return false;
+  }
+  return verifyAdminPassword(rawPassword, adminAuth);
 }
 
 export type MemberVerifyResult =

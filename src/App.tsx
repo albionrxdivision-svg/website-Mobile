@@ -8,8 +8,10 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AccountsTab } from './components/AccountsTab';
+import { AdminDeletePasswordModal } from './components/AdminDeletePasswordModal';
 import { AppLoginScreen } from './components/AppLoginScreen';
 import { AuthorizedDomainAlert } from './components/AuthorizedDomainAlert';
+import { DepotWiseDetailReport } from './components/DepotWiseDetailReport';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { LedgerTab } from './components/LedgerTab';
 import { MemberPortalApp } from './components/MemberPortalApp';
@@ -72,6 +74,7 @@ import {
   normalizeMemberCode,
   validateMemberCode,
   verifyAdminCredentials,
+  verifyAdminPassword,
   verifyMemberCredentials,
 } from './utils/passwordHasher';
 import {
@@ -324,6 +327,12 @@ export default function App() {
     initialSession?.role === 'member' ? initialSession.memberSnapshot || null : null
   );
   const [canDismissSwitchLogin, setCanDismissSwitchLogin] = useState<boolean>(false);
+  const [pendingDeleteAction, setPendingDeleteAction] = useState<{
+    title: string;
+    description: string;
+    execute: () => Promise<void>;
+    resolve: (confirmed: boolean) => void;
+  } | null>(null);
 
   const cloudUserRef = useRef<User | null>(null);
   cloudUserRef.current = cloudUser;
@@ -359,6 +368,18 @@ export default function App() {
           // Ignore quota errors
         }
         return next;
+      });
+    },
+    []
+  );
+
+  const requestAdminDeleteConfirm = useCallback(
+    (title: string, description: string, execute: () => Promise<void>): Promise<boolean> => {
+      return new Promise<boolean>((resolve) => {
+        setPendingDeleteAction((prev) => {
+          if (prev) prev.resolve(false);
+          return { title, description, execute, resolve };
+        });
       });
     },
     []
@@ -1112,17 +1133,27 @@ export default function App() {
   };
 
   const handleDeleteMember = async (id: string) => {
-    persistState((prev) => ({
-      ...prev,
-      members: prev.members.filter((m) => m.id !== id),
-    }));
-    if (cloudUser) {
-      try {
-        await deleteCloudMember(cloudUser.uid, id);
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Cloud delete member failed.'));
+    const target = appStateRef.current.members.find((m) => m.id === id);
+    const label = target
+      ? `${target.name || 'Member'}${target.code ? ` (Code: ${target.code})` : ''}`
+      : 'this member';
+    await requestAdminDeleteConfirm(
+      'Delete Member',
+      `Are you sure you want to delete ${label}?`,
+      async () => {
+        persistState((prev) => ({
+          ...prev,
+          members: prev.members.filter((m) => m.id !== id),
+        }));
+        if (cloudUser) {
+          try {
+            await deleteCloudMember(cloudUser.uid, id);
+          } catch (err) {
+            setCloudError(extractCloudErrorMessage(err, 'Cloud delete member failed.'));
+          }
+        }
       }
-    }
+    );
   };
 
   const handleAddTransaction = async (txInput: Omit<HisabTransaction, 'id'>) => {
@@ -1143,17 +1174,24 @@ export default function App() {
   };
 
   const handleDeleteTransaction = async (id: string) => {
-    persistState((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== id),
-    }));
-    if (cloudUser) {
-      try {
-        await deleteCloudTransaction(cloudUser.uid, id);
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Cloud transaction delete failed.'));
+    const target = appStateRef.current.transactions.find((t) => t.id === id);
+    const amountLabel = target ? `৳${(Number(target.amount) || 0).toLocaleString('en-IN')}` : '';
+    const desc = target
+      ? `Delete ledger entry: ${target.category || target.note || 'Transaction'}${amountLabel ? ` (${amountLabel})` : ''}?`
+      : 'Delete this ledger entry?';
+    await requestAdminDeleteConfirm('Delete Ledger Entry', desc, async () => {
+      persistState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.filter((t) => t.id !== id),
+      }));
+      if (cloudUser) {
+        try {
+          await deleteCloudTransaction(cloudUser.uid, id);
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Cloud transaction delete failed.'));
+        }
       }
-    }
+    });
   };
 
   const handleSubmitDeposit = async (depInput: Omit<MemberTakaJoma, 'id'>) => {
@@ -1233,23 +1271,30 @@ export default function App() {
   };
 
   const handleDeleteDeposit = async (id: string) => {
-    const linkedTxId = `taka_joma_${id}`;
-    const hadLinkedTx = appStateRef.current.transactions.some((t) => t.id === linkedTxId);
-    persistState((prev) => ({
-      ...prev,
-      memberTakaJoma: prev.memberTakaJoma.filter((d) => d.id !== id),
-      transactions: prev.transactions.filter((t) => t.id !== linkedTxId),
-    }));
-    if (cloudUser) {
-      try {
-        await deleteCloudTakaJoma(cloudUser.uid, id);
-        if (hadLinkedTx) {
-          await deleteCloudTransaction(cloudUser.uid, linkedTxId);
+    const target = appStateRef.current.memberTakaJoma.find((d) => d.id === id);
+    const amountLabel = target ? `৳${(Number(target.amount) || 0).toLocaleString('en-IN')}` : '';
+    const desc = target
+      ? `Delete deposit entry: ${target.name || 'Member'}${target.code ? ` (${target.code})` : ''}${amountLabel ? ` — ${amountLabel}` : ''}?`
+      : 'Delete this deposit entry?';
+    await requestAdminDeleteConfirm('Delete Deposit Entry', desc, async () => {
+      const linkedTxId = `taka_joma_${id}`;
+      const hadLinkedTx = appStateRef.current.transactions.some((t) => t.id === linkedTxId);
+      persistState((prev) => ({
+        ...prev,
+        memberTakaJoma: prev.memberTakaJoma.filter((d) => d.id !== id),
+        transactions: prev.transactions.filter((t) => t.id !== linkedTxId),
+      }));
+      if (cloudUser) {
+        try {
+          await deleteCloudTakaJoma(cloudUser.uid, id);
+          if (hadLinkedTx) {
+            await deleteCloudTransaction(cloudUser.uid, linkedTxId);
+          }
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Cloud deposit delete failed.'));
         }
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Cloud deposit delete failed.'));
       }
-    }
+    });
   };
 
   const handleSaveSalesRecord = async (record: MonthlySalesRecord) => {
@@ -1279,6 +1324,21 @@ export default function App() {
     replaceMonth = false
   ) => {
     const targetMonths = new Set(records.map((r) => r.yearMonth));
+    const existingToRemove = appStateRef.current.monthlySales.filter((s) =>
+      targetMonths.has(s.yearMonth)
+    );
+    if (replaceMonth && existingToRemove.length > 0) {
+      const monthLabels = Array.from(targetMonths).map(formatDisplayMonth).join(', ');
+      const confirmed = await requestAdminDeleteConfirm(
+        'Replace Existing Monthly Sales',
+        `This will delete ${existingToRemove.length} existing sales rows for ${monthLabels} before uploading the new sheet.`,
+        async () => {}
+      );
+      if (!confirmed) {
+        throw new Error('Cancelled — Admin password is required to replace existing sales.');
+      }
+    }
+
     const removedIds: string[] = [];
 
     persistState((prev) => {
@@ -1334,33 +1394,45 @@ export default function App() {
       .map((s) => s.id);
     if (targetIds.length === 0) return;
 
-    persistState((prev) => ({
-      ...prev,
-      monthlySales: prev.monthlySales.filter((s) => s.yearMonth !== yearMonth),
-    }));
-    if (cloudUser) {
-      for (const id of targetIds) {
+    await requestAdminDeleteConfirm(
+      'Clear Monthly Sales',
+      `Delete all ${targetIds.length} sales records for ${formatDisplayMonth(yearMonth)}?`,
+      async () => {
+        persistState((prev) => ({
+          ...prev,
+          monthlySales: prev.monthlySales.filter((s) => s.yearMonth !== yearMonth),
+        }));
+        if (cloudUser) {
+          for (const id of targetIds) {
+            try {
+              await deleteCloudMonthlySales(cloudUser.uid, id);
+            } catch (err) {
+              setCloudError(extractCloudErrorMessage(err, 'Cloud sales delete failed.'));
+            }
+          }
+        }
+      }
+    );
+  };
+
+  const handleDeleteSalesRecord = async (id: string) => {
+    const target = appStateRef.current.monthlySales.find((s) => s.id === id);
+    const desc = target
+      ? `Delete sales row: ${target.name || 'Employee'}${target.code ? ` (${target.code})` : ''} — ${formatDisplayMonth(target.yearMonth)}?`
+      : 'Delete this monthly sales record?';
+    await requestAdminDeleteConfirm('Delete Sales Row', desc, async () => {
+      persistState((prev) => ({
+        ...prev,
+        monthlySales: prev.monthlySales.filter((s) => s.id !== id),
+      }));
+      if (cloudUser) {
         try {
           await deleteCloudMonthlySales(cloudUser.uid, id);
         } catch (err) {
           setCloudError(extractCloudErrorMessage(err, 'Cloud sales delete failed.'));
         }
       }
-    }
-  };
-
-  const handleDeleteSalesRecord = async (id: string) => {
-    persistState((prev) => ({
-      ...prev,
-      monthlySales: prev.monthlySales.filter((s) => s.id !== id),
-    }));
-    if (cloudUser) {
-      try {
-        await deleteCloudMonthlySales(cloudUser.uid, id);
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Cloud sales delete failed.'));
-      }
-    }
+    });
   };
 
   const handleUpdatePreferredCloudEmail = useCallback((email: string) => {
@@ -1850,8 +1922,14 @@ export default function App() {
     }
   };
 
-  const handleResetLocalData = () => {
-    persistState(() => structuredClone(DEFAULT_APP_STATE));
+  const handleResetLocalData = async () => {
+    await requestAdminDeleteConfirm(
+      'Clear Local Data',
+      'This will delete all locally stored members, deposits, ledger entries, and monthly sales in this browser.',
+      async () => {
+        persistState(() => structuredClone(DEFAULT_APP_STATE));
+      }
+    );
   };
 
   const handleUpdateOnlinePayment = async (onlinePaymentConfig: OnlinePaymentConfig) => {
@@ -2205,7 +2283,12 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     if (matchedQueryMember) {
-                      saveAppSession({ role: 'member', memberId: matchedQueryMember.id });
+                      saveAppSession({
+                        role: 'member',
+                        memberId: matchedQueryMember.id,
+                        memberSnapshot: matchedQueryMember,
+                      });
+                      setSavedMemberSnapshot(matchedQueryMember);
                       setActiveMemberId(matchedQueryMember.id);
                       setAppViewMode('member');
                     } else {
@@ -2317,6 +2400,18 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'rangpur_report' && (
+            <DepotWiseDetailReport
+              members={appState.members}
+              monthlySales={appState.monthlySales}
+              submissions={appState.memberTakaJoma}
+              selectedMonth={selectedMonth}
+              scope={reportScope}
+              onNavigateToDeposits={() => handleNavigate('settings', 'member_taka_joma')}
+              onDeleteDeposit={handleDeleteDeposit}
+            />
+          )}
+
           {activeTab === 'ledger' && (
             <LedgerTab
               transactions={appState.transactions}
@@ -2351,6 +2446,8 @@ export default function App() {
               accountsBreakdown={accountsBreakdown}
               transactions={appState.transactions}
               submissions={appState.memberTakaJoma}
+              onDeleteTransaction={handleDeleteTransaction}
+              onDeleteDeposit={handleDeleteDeposit}
             />
           )}
 
@@ -2404,6 +2501,7 @@ export default function App() {
               onDeleteMember={handleDeleteMember}
               onSubmitDeposit={handleSubmitDeposit}
               onUpdateDepositStatus={handleUpdateDepositStatus}
+              onDeleteDeposit={handleDeleteDeposit}
               onSaveSalesRecord={handleSaveSalesRecord}
               onBulkSaveSales={handleBulkSaveSales}
               onDeleteSalesRecord={handleDeleteSalesRecord}
@@ -2415,6 +2513,7 @@ export default function App() {
               onLockSession={handleAppLogout}
               onLoadSampleData={handleLoadSampleData}
               onResetLocalData={handleResetLocalData}
+              onRequireAdminDelete={requestAdminDeleteConfirm}
             />
           )}
 
@@ -2450,6 +2549,28 @@ export default function App() {
         }
         onSelectCategory={(cat) => handleNavigate('reports', undefined, cat)}
         onClose={() => setIsReportsPopupOpen(false)}
+      />
+
+      <AdminDeletePasswordModal
+        isOpen={Boolean(pendingDeleteAction)}
+        title={pendingDeleteAction?.title || 'Admin Password Required'}
+        description={pendingDeleteAction?.description || ''}
+        adminLoginId={appState.adminAuth.loginId || 'rangpur'}
+        onVerifyPassword={(password) =>
+          verifyAdminPassword(password, appStateRef.current.adminAuth)
+        }
+        onConfirm={async () => {
+          const current = pendingDeleteAction;
+          if (!current) return;
+          await current.execute();
+          setPendingDeleteAction(null);
+          current.resolve(true);
+        }}
+        onCancel={() => {
+          const current = pendingDeleteAction;
+          setPendingDeleteAction(null);
+          current?.resolve(false);
+        }}
       />
 
       <OfflineIndicator />

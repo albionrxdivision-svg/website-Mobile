@@ -39,12 +39,16 @@ import {
 import {
   buildAllDaSummaries,
   buildApkDownloadUrl,
+  buildAsmNameWiseReport,
+  buildScopedMemberSummaries,
   calculateMemberSummary,
   currentYearMonth,
   formatDisplayDate,
   formatDisplayMonth,
   formatTaka,
+  isAsmDesignation,
   isDaDesignation,
+  normalizeDepotGroupKey,
   shiftYearMonth,
 } from '../utils/depotCalculators';
 import {
@@ -177,6 +181,53 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     );
     return allDa.find((d) => d.daMember.id === member.id) || null;
   }, [isDa, appState.members, appState.monthlySales, selectedMonth, daScope, member.id]);
+
+  const isAsm = useMemo(() => isAsmDesignation(member.designation), [member.designation]);
+  const asmDepotKey = useMemo(
+    () => normalizeDepotGroupKey(member.depot || member.zone) || 'rangpur',
+    [member.depot, member.zone]
+  );
+  const asmDepotLabel = useMemo(() => {
+    const raw = String(member.depot || member.zone || 'Rangpur')
+      .trim()
+      .replace(/(?:\s+(?:head\s*office|depot|zone|head|office))+$/i, '')
+      .trim();
+    return raw || 'Rangpur';
+  }, [member.depot, member.zone]);
+
+  const asmAllTimeSummary = useMemo(() => {
+    if (!isAsm) return null;
+    const scoped = buildScopedMemberSummaries(
+      appState.members,
+      appState.monthlySales,
+      appState.memberTakaJoma,
+      selectedMonth,
+      'all_time'
+    ).filter((s) => normalizeDepotGroupKey(s.depot) === asmDepotKey);
+    const report = buildAsmNameWiseReport(scoped, 'depot_team');
+    return (
+      report.rows.find((r) => r.key === `ASM_NAME:${member.id}`) ||
+      report.rows[0] ||
+      null
+    );
+  }, [isAsm, appState.members, appState.monthlySales, appState.memberTakaJoma, selectedMonth, asmDepotKey, member.id]);
+
+  const asmMonthSummary = useMemo(() => {
+    if (!isAsm) return null;
+    const scoped = buildScopedMemberSummaries(
+      appState.members,
+      appState.monthlySales,
+      appState.memberTakaJoma,
+      selectedMonth,
+      'selected_month'
+    ).filter((s) => normalizeDepotGroupKey(s.depot) === asmDepotKey);
+    const report = buildAsmNameWiseReport(scoped, 'depot_team');
+    return (
+      report.rows.find((r) => r.key === `ASM_NAME:${member.id}`) ||
+      report.rows[0] ||
+      null
+    );
+  }, [isAsm, appState.members, appState.monthlySales, appState.memberTakaJoma, selectedMonth, asmDepotKey, member.id]);
 
   // All sales records matched by this member's Code (with name fallback only when code is absent)
   const allMemberSales = useMemo(() => {
@@ -717,16 +768,76 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               )}
             </section>
 
+            {/* ASM Depot Summary (Depot-Only Sale Value & Sales TP) */}
+            {isAsm && (asmMonthSummary || asmAllTimeSummary) && (
+              <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                      {asmDepotLabel} Depot Only — ASM Summary
+                    </h3>
+                    <p className="text-xs text-[#9CB3D1]">
+                      {formatDisplayMonth(selectedMonth)} &amp; All-Time {asmDepotLabel} Depot Sale Value &amp; Sales TP
+                    </p>
+                  </div>
+                  <span className="rounded border border-violet-400/50 bg-[#331B5E] px-2 py-0.5 text-[11px] font-bold text-violet-200">
+                    {asmDepotLabel} Depot
+                  </span>
+                </div>
+
+                {asmMonthSummary && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                      <p className="text-[#9CB3D1]">Month Sale Value</p>
+                      <p className="mt-1 font-mono-num font-bold text-[#00D4FF]">
+                        {formatTaka(asmMonthSummary.totalTpPlusVat)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                      <p className="text-[#9CB3D1]">Month Sales TP</p>
+                      <p className="mt-1 font-mono-num font-bold text-[#F8FBFF]">
+                        {formatTaka(asmMonthSummary.totalTpSales)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                      <p className="text-[#9CB3D1]">Approved Deposit</p>
+                      <p className="mt-1 font-mono-num font-bold text-[#34F59B]">
+                        {formatTaka(asmMonthSummary.approvedJoma)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                      <p className="text-[#9CB3D1]">Dues</p>
+                      <p className="mt-1 font-mono-num font-bold text-[#FB7185]">
+                        {formatTaka(asmMonthSummary.dues)}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {asmAllTimeSummary && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#172842] bg-[#091322] px-3 py-2 text-xs">
+                    <span className="text-[#9CB3D1]">
+                      All-Time {asmDepotLabel} Depot ({asmAllTimeSummary.memberCount} members)
+                    </span>
+                    <span className="font-mono-num font-semibold text-[#D4E2F4]">
+                      Sale Value: <strong className="text-[#00D4FF]">{formatTaka(asmAllTimeSummary.totalTpPlusVat)}</strong> · Sales TP:{' '}
+                      <strong className="text-[#34F59B]">{formatTaka(asmAllTimeSummary.totalTpSales)}</strong>
+                    </span>
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* DA Area Commission Summary (if DA) */}
             {isDa && daAreaSummary && (
               <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-[#F8FBFF]">
-                      DA Area Commission (2%) — {daAreaSummary.area || member.area || 'Area'}
+                      DA Commission (2%) — Code: {daAreaSummary.area || member.area || '-'}
                     </h3>
                     <p className="text-xs text-[#9CB3D1]">
-                      Total MPO Sales: {formatTaka(daAreaSummary.totalMpoTpPlusVatSales)} · 2% Commission:{' '}
+                      Matched Sales: {formatTaka(daAreaSummary.totalMpoTpPlusVatSales)} · 2% Commission:{' '}
                       <strong className="text-[#34F59B]">
                         {formatTaka(daAreaSummary.totalTwoPercentCommission)}
                       </strong>

@@ -260,7 +260,7 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
         if (speakWithBrowserFemaleVoice(text, speakKey)) {
           return;
         }
-        throw new Error(payload.error || 'ফিমেল বাংলা ভয়েস চালু করা যায়নি।');
+        throw new Error('ফিমেল বাংলা ভয়েস চালু করা যায়নি।');
       }
 
       const objectUrl = base64ToBlobUrl(
