@@ -65,12 +65,36 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund --legacy-peer-deps
 
+      - name: TypeScript check
+        run: npm run lint
+
+      - name: Enable & Configure GitHub Pages
+        id: pages_setup
+        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'main' || github.ref_name == 'master' || github.ref_name == github.event.repository.default_branch
+        uses: actions/configure-pages@v5
+        continue-on-error: true
+        with:
+          enablement: true
+
       - name: Resolve GitHub Pages URL, Base Path & Branch Mode
         id: site_meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CFG_OUTCOME: ${{ steps.pages_setup.outcome }}
+          CFG_BASE_URL: ${{ steps.pages_setup.outputs.base_url }}
+          CFG_BASE_PATH: ${{ steps.pages_setup.outputs.base_path }}
         run: |
           OWNER="${{ github.repository_owner }}"
           REPO="${{ github.event.repository.name }}"
-          if [ "$REPO" = "${OWNER}.github.io" ]; then
+          if [ -n "$CFG_BASE_URL" ]; then
+            SITE_URL="${CFG_BASE_URL%/}/"
+            if [ -n "$CFG_BASE_PATH" ]; then
+              BASE_PATH="/${CFG_BASE_PATH#/}"
+              BASE_PATH="${BASE_PATH%/}/"
+            else
+              BASE_PATH="/"
+            fi
+          elif [ "$REPO" = "${OWNER}.github.io" ]; then
             BASE_PATH="/"
             SITE_URL="https://${OWNER}.github.io/"
           else
@@ -83,30 +107,27 @@ jobs:
           if [ "$REF_NAME" = "main" ] || [ "$REF_NAME" = "master" ] || { [ -n "$DEFAULT_BRANCH" ] && [ "$REF_NAME" = "$DEFAULT_BRANCH" ]; }; then
             IS_RELEASE="true"
           fi
+          PAGES_ENABLED="false"
+          if [ "$CFG_OUTCOME" = "success" ]; then
+            PAGES_ENABLED="true"
+          else
+            STATUS_CODE="$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "${{ github.api_url }}/repos/${{ github.repository }}/pages")"
+            if [ "$STATUS_CODE" = "200" ]; then
+              PAGES_ENABLED="true"
+            fi
+          fi
           echo "base_path=$BASE_PATH" >> "$GITHUB_OUTPUT"
           echo "site_url=$SITE_URL" >> "$GITHUB_OUTPUT"
           echo "is_release_branch=$IS_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "pages_enabled=$PAGES_ENABLED" >> "$GITHUB_OUTPUT"
 
       - name: Check GitHub Pages Status
         id: pages_status
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          STATUS_CODE="$(curl -s -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "${{ github.api_url }}/repos/${{ github.repository }}/pages")"
-          if [ "$STATUS_CODE" = "404" ]; then
-            CREATE_CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              -d '{"build_type":"workflow"}' \
-              "${{ github.api_url }}/repos/${{ github.repository }}/pages")"
-            if [ "$CREATE_CODE" = "201" ] || [ "$CREATE_CODE" = "200" ] || [ "$CREATE_CODE" = "409" ]; then
-              STATUS_CODE="200"
-            fi
-          fi
-          if [ "$STATUS_CODE" = "200" ]; then
+          if [ "${{ steps.site_meta.outputs.pages_enabled }}" = "true" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -118,10 +139,13 @@ jobs:
           GITHUB_ACTIONS: 'true'
           VITE_BASE_PATH: ${{ steps.site_meta.outputs.base_path }}
           VITE_PUBLIC_SITE_URL: ${{ steps.site_meta.outputs.site_url }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           npm run build
           rm -rf dist-pages
           cp -r dist dist-pages
+          cp dist-pages/index.html dist-pages/404.html
+          touch dist-pages/.nojekyll
 
       - name: Build Capacitor Web Bundle & Android APK
         env:
@@ -170,15 +194,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup GitHub Pages
-        if: steps.pages_status.outputs.enabled == 'true' && (steps.site_meta.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch')
-        uses: actions/configure-pages@v5
-
       - name: Upload GitHub Pages Artifact
         if: steps.pages_status.outputs.enabled == 'true' && (steps.site_meta.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist-pages
+
+      - name: Write Build Links Summary
+        run: |
+          {
+            echo "### RANGPUR DEPOT — Build Output"
+            echo "- **Live Website Link:** ${{ steps.site_meta.outputs.site_url }}"
+            echo "- **Mobile App APK (Direct Link):** ${{ steps.site_meta.outputs.site_url }}download/RangpurDepot.apk"
+            echo "- **GitHub Release APK:** ${{ github.server_url }}/${{ github.repository }}/releases/tag/latest"
+            echo "- **Pages Enabled:** ${{ steps.pages_status.outputs.enabled }}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-pages:
     needs: build-apk
@@ -191,3 +221,13 @@ jobs:
       - name: Deploy Website & APK Download to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Write Live Deployment Links
+        run: |
+          LIVE_URL="${{ steps.deployment.outputs.page_url }}"
+          LIVE_URL="${LIVE_URL%/}/"
+          {
+            echo "### Live Links Ready"
+            echo "- **Website Live Link:** ${LIVE_URL}"
+            echo "- **Mobile App APK Download Link:** ${LIVE_URL}download/RangpurDepot.apk"
+          } >> "$GITHUB_STEP_SUMMARY"

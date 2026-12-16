@@ -2851,16 +2851,27 @@ export function buildDepotDetailReport(options: {
       label: formatShortDayMonth(isoDate),
     }));
 
-  const allDateTotals = sumDailyMaps(regionSummaryRows);
-  const grandTotalCollection = regionSummaryRows.reduce((a, r) => a + r.bankCollection, 0);
-  const totalOpeningBalance = regionSummaryRows.reduce((a, r) => a + r.openingBalance, 0);
-  const totalSales = regionSummaryRows.reduce((a, r) => a + r.sales, 0);
-  const totalCombined = regionSummaryRows.reduce((a, r) => a + r.total, 0);
-  const totalReturn = regionSummaryRows.reduce((a, r) => a + r.returnAmt, 0);
-  const totalSalary = regionSummaryRows.reduce((a, r) => a + r.salaryAmt, 0);
-  const totalSettlement = regionSummaryRows.reduce((a, r) => a + r.settlementAmt, 0);
-  const totalOthers = regionSummaryRows.reduce((a, r) => a + r.othersAmt, 0);
-  const totalDuesBalance = regionSummaryRows.reduce((a, r) => a + r.duesBalance, 0);
+  // Grand Total = MPOs total only (excluding AM/ASM/RSM/RSC/DA/non-MPO rows)
+  const memberRowsOnly = finalRows.filter((r) => r.rowKind === 'member');
+  const hasExplicitMpoInReport = memberRowsOnly.some((r) => isMpoDesignation(r.designation));
+  const hasHierarchyInReport =
+    hasExplicitMpoInReport || finalRows.some((r) => r.rowKind !== 'member');
+  const mpoGrandRows = selectMpoOnlyTarget(
+    memberRowsOnly,
+    hasExplicitMpoInReport,
+    hasHierarchyInReport
+  );
+
+  const allDateTotals = sumDailyMaps(mpoGrandRows);
+  const grandTotalCollection = mpoGrandRows.reduce((a, r) => a + r.bankCollection, 0);
+  const totalOpeningBalance = mpoGrandRows.reduce((a, r) => a + r.openingBalance, 0);
+  const totalSales = mpoGrandRows.reduce((a, r) => a + r.sales, 0);
+  const totalCombined = mpoGrandRows.reduce((a, r) => a + r.total, 0);
+  const totalReturn = mpoGrandRows.reduce((a, r) => a + r.returnAmt, 0);
+  const totalSalary = mpoGrandRows.reduce((a, r) => a + r.salaryAmt, 0);
+  const totalSettlement = mpoGrandRows.reduce((a, r) => a + r.settlementAmt, 0);
+  const totalOthers = mpoGrandRows.reduce((a, r) => a + r.othersAmt, 0);
+  const totalDuesBalance = mpoGrandRows.reduce((a, r) => a + r.duesBalance, 0);
 
   return {
     depotKey: normalizedFilter,

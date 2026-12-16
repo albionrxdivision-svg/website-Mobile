@@ -37,12 +37,20 @@ async function clearRuntimeCaches(): Promise<void> {
   }
 }
 
+function resolveAppBasePath(): string {
+  const rawBase = String(import.meta.env.BASE_URL || '/').trim();
+  if (!rawBase || rawBase === './') return '/';
+  const withLeading = rawBase.startsWith('/') ? rawBase : `/${rawBase}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
 async function fetchLatestBuildId(): Promise<string | null> {
   if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return null;
   }
   try {
-    const url = new URL('./version.json', window.location.href);
+    const appBase = resolveAppBasePath();
+    const url = new URL(`${appBase}version.json`, window.location.origin);
     url.searchParams.set('t', String(Date.now()));
     const res = await fetch(url.toString(), {
       cache: 'no-store',
@@ -64,6 +72,8 @@ async function fetchLatestBuildId(): Promise<string | null> {
 if (canCheckLiveUpdates()) {
   let reloadingForUpdate = false;
   let lastCheckMs = 0;
+  const appBase = resolveAppBasePath();
+  const swUrl = `${appBase}sw.js`;
 
   const triggerCleanReload = (targetBuildId?: string) => {
     if (reloadingForUpdate) return;
@@ -97,8 +107,8 @@ if (canCheckLiveUpdates()) {
 
       if ('serviceWorker' in navigator) {
         const reg =
-          (await navigator.serviceWorker.getRegistration()) ||
-          (await navigator.serviceWorker.register('./sw.js').catch(() => undefined));
+          (await navigator.serviceWorker.getRegistration(appBase)) ||
+          (await navigator.serviceWorker.register(swUrl, { scope: appBase }).catch(() => undefined));
 
         if (reg) {
           await reg.update().catch(() => {});
@@ -154,7 +164,7 @@ if (canCheckLiveUpdates()) {
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker
-      .register('./sw.js')
+      .register(swUrl, { scope: appBase })
       .then((reg) => {
         lastCheckMs = Date.now();
         void reg.update().catch(() => {});

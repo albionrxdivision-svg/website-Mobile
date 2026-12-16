@@ -1300,6 +1300,7 @@ function buildDateWiseBankLogSheetSpec(
   }
 
   // Footer: Grand Total Bank Deposit
+  const dateLogTotal = data.dateLogRows.reduce((a, r) => a + r.amount, 0);
   sheet.setRowHeight(rowIdx, 22);
   sheet.mergeWithStyle(
     rowIdx,
@@ -1315,7 +1316,7 @@ function buildDateWiseBankLogSheetSpec(
     },
     { stringVal: 'Grand Total Bank Deposit' }
   );
-  sheet.setNumber(rowIdx, 3, data.grandTotalCollection, {
+  sheet.setNumber(rowIdx, 3, dateLogTotal, {
     fontId: FONT.BOLD,
     fillId: FILL.WHITE,
     borderId: BORDER.FOOTER_MED,
@@ -1557,8 +1558,9 @@ export function exportDateWiseBankLogCsv(data: DepotDetailReportData): string {
     );
   }
 
+  const dateLogTotal = data.dateLogRows.reduce((a, r) => a + r.amount, 0);
   lines.push(
-    ['Grand Total Bank Deposit', '', '', data.grandTotalCollection, '', '', '']
+    ['Grand Total Bank Deposit', '', '', dateLogTotal, '', '', '']
       .map(csvCell)
       .join(',')
   );
@@ -2008,10 +2010,11 @@ export function downloadDateWiseBankLogPng(data: DepotDetailReportData): void {
   ctx.fillStyle = '#0F172A';
   ctx.font = '700 12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
+  const dateLogTotal = data.dateLogRows.reduce((a, r) => a + r.amount, 0);
   ctx.fillText('Grand Total Bank Deposit', (widths[0] + widths[1] + widths[2]) / 2, fy + 21);
   ctx.textAlign = 'right';
   ctx.fillText(
-    fmtNum(data.grandTotalCollection),
+    fmtNum(dateLogTotal),
     widths[0] + widths[1] + widths[2] + widths[3] - 8,
     fy + 21
   );
