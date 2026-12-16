@@ -1,10 +1,7 @@
-name: Build & Deploy Website + Android APK
+name: Build Android APK & Deploy Website
 
 on:
   push:
-    branches:
-      - main
-      - master
   workflow_dispatch:
 
 permissions:
@@ -17,11 +14,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build-apk:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      pages_enabled: ${{ steps.pages_status.outputs.enabled }}
+      is_release_branch: ${{ steps.site_meta.outputs.is_release_branch }}
 
     steps:
       - name: Checkout repository
@@ -37,6 +34,16 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('package.json', 'capacitor.config.ts', 'scripts/configure-android.mjs') }}
+          restore-keys: |
+            gradle-android-
 
       - name: Setup Android SDK
         shell: bash
@@ -58,7 +65,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund --legacy-peer-deps
 
-      - name: Resolve GitHub Pages URL & Base Path
+      - name: Resolve GitHub Pages URL, Base Path & Branch Mode
         id: site_meta
         run: |
           OWNER="${{ github.repository_owner }}"
@@ -70,63 +77,15 @@ jobs:
             BASE_PATH="/${REPO}/"
             SITE_URL="https://${OWNER}.github.io/${REPO}/"
           fi
+          DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
+          REF_NAME="${{ github.ref_name }}"
+          IS_RELEASE="false"
+          if [ "$REF_NAME" = "main" ] || [ "$REF_NAME" = "master" ] || { [ -n "$DEFAULT_BRANCH" ] && [ "$REF_NAME" = "$DEFAULT_BRANCH" ]; }; then
+            IS_RELEASE="true"
+          fi
           echo "base_path=$BASE_PATH" >> "$GITHUB_OUTPUT"
           echo "site_url=$SITE_URL" >> "$GITHUB_OUTPUT"
-
-      - name: Build Website for GitHub Pages
-        env:
-          GITHUB_ACTIONS: 'true'
-          VITE_BASE_PATH: ${{ steps.site_meta.outputs.base_path }}
-          VITE_PUBLIC_SITE_URL: ${{ steps.site_meta.outputs.site_url }}
-        run: |
-          npm run build
-          rm -rf dist-pages
-          cp -r dist dist-pages
-
-      - name: Build Capacitor Web Bundle & Auto-Updating Android APK
-        env:
-          GITHUB_ACTIONS: 'true'
-          VITE_BASE_PATH: '/'
-          VITE_PUBLIC_SITE_URL: ${{ steps.site_meta.outputs.site_url }}
-          CAP_SERVER_URL: ${{ steps.site_meta.outputs.site_url }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-        run: |
-          npm run build
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
-          node scripts/configure-android.mjs
-          npx cap sync android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cd ..
-          mkdir -p apk-out dist-pages/download
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk-out/RangpurDepot.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-pages/download/RangpurDepot.apk
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: RangpurDepot-APK
-          path: apk-out/RangpurDepot.apk
-          retention-days: 90
-
-      - name: Publish APK to GitHub Release (latest)
-        uses: softprops/action-gh-release@v2
-        continue-on-error: true
-        with:
-          tag_name: latest
-          name: RANGPUR DEPOT — Latest Website & Android APK
-          body: |
-            Automated build from `${{ github.ref_name }}` (Run #${{ github.run_number }}).
-
-            - Live Website: ${{ steps.site_meta.outputs.site_url }}
-            - Direct APK Download: ${{ steps.site_meta.outputs.site_url }}download/RangpurDepot.apk
-            - Once installed, the APK automatically loads future website & Admin updates without needing to reinstall.
-          files: apk-out/RangpurDepot.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          echo "is_release_branch=$IS_RELEASE" >> "$GITHUB_OUTPUT"
 
       - name: Check GitHub Pages Status
         id: pages_status
@@ -151,20 +110,83 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::GitHub Pages is not enabled yet. Go to GitHub Repository Settings -> Pages -> Build and deployment -> Source -> select 'GitHub Actions', then re-run this workflow to publish the website."
+            echo "::warning::GitHub Pages is not enabled yet. Building standalone offline-capable Android APK artifact."
           fi
 
+      - name: Build Website for GitHub Pages
+        env:
+          GITHUB_ACTIONS: 'true'
+          VITE_BASE_PATH: ${{ steps.site_meta.outputs.base_path }}
+          VITE_PUBLIC_SITE_URL: ${{ steps.site_meta.outputs.site_url }}
+        run: |
+          npm run build
+          rm -rf dist-pages
+          cp -r dist dist-pages
+
+      - name: Build Capacitor Web Bundle & Android APK
+        env:
+          GITHUB_ACTIONS: 'true'
+          VITE_BASE_PATH: '/'
+          VITE_PUBLIC_SITE_URL: ${{ steps.site_meta.outputs.site_url }}
+          CAP_SERVER_URL: ${{ (steps.pages_status.outputs.enabled == 'true' && steps.site_meta.outputs.is_release_branch == 'true') && steps.site_meta.outputs.site_url || '' }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          npm run build
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          node scripts/configure-android.mjs
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cd ..
+          mkdir -p apk-out dist-pages/download
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk-out/RangpurDepot.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-pages/download/RangpurDepot.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RangpurDepot-APK
+          path: apk-out/RangpurDepot.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Release (latest)
+        if: steps.site_meta.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: latest
+          name: RANGPUR DEPOT — Latest Website & Android APK
+          body: |
+            Automated build from `${{ github.ref_name }}` (Run #${{ github.run_number }}).
+
+            - Live Website: ${{ steps.site_meta.outputs.site_url }}
+            - Direct APK Download: ${{ steps.site_meta.outputs.site_url }}download/RangpurDepot.apk
+            - Built automatically on GitHub push via Capacitor + Gradle.
+          files: apk-out/RangpurDepot.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Setup GitHub Pages
-        if: steps.pages_status.outputs.enabled == 'true'
+        if: steps.pages_status.outputs.enabled == 'true' && (steps.site_meta.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch')
         uses: actions/configure-pages@v5
 
       - name: Upload GitHub Pages Artifact
-        if: steps.pages_status.outputs.enabled == 'true'
+        if: steps.pages_status.outputs.enabled == 'true' && (steps.site_meta.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist-pages
 
+  deploy-pages:
+    needs: build-apk
+    if: needs.build-apk.outputs.pages_enabled == 'true' && (needs.build-apk.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy Website & APK Download to GitHub Pages
-        if: steps.pages_status.outputs.enabled == 'true'
         id: deployment
         uses: actions/deploy-pages@v4

@@ -312,6 +312,7 @@ export interface DepotDetailDateLogRow {
   code: string;
   profile: string;
   remarks: string;
+  approvalStatus?: TakaJomaStatus;
   bandIndex: number;
   showDateLabel: boolean;
 }

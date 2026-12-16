@@ -28,12 +28,16 @@ import {
   Settings,
   Smartphone,
   Store,
+  Upload,
   User as UserIcon,
+  X,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
+import { ALL_PAYMENT_METHODS } from '../data/bankDirectory';
 import {
   DepotAppState,
   Member,
+  MemberTakaJoma,
   PaymentChannel,
 } from '../types/depot';
 import {
@@ -42,6 +46,7 @@ import {
   buildAsmNameWiseReport,
   buildScopedMemberSummaries,
   calculateMemberSummary,
+  classifyPaymentMethodLabel,
   currentYearMonth,
   formatDisplayDate,
   formatDisplayMonth,
@@ -50,12 +55,19 @@ import {
   isDaDesignation,
   normalizeDepotGroupKey,
   shiftYearMonth,
+  todayIso,
 } from '../utils/depotCalculators';
 import {
   hashPasswordPbkdf2,
   normalizeMemberCode,
   verifyPasswordPbkdf2,
 } from '../utils/passwordHasher';
+import {
+  findDuplicateDepositSubmission,
+  prepareSlipImageFile,
+  saveSlipPhoto,
+} from '../utils/slipPhotoStore';
+import { buildSlipSubmissionNote, scanDepositSlipImage } from '../utils/slipScanner';
 import { AuthorizedDomainAlert } from './AuthorizedDomainAlert';
 import { SlipPhotoCell, SlipPhotoModal } from './SlipPhotoViewer';
 
@@ -82,6 +94,7 @@ interface MemberPortalAppProps {
   onSyncNow: () => void;
   onCheckAppUpdate: () => Promise<'updated' | 'up_to_date' | 'unavailable'>;
   onUpdateMemberCredentials: (payload: MemberCredentialsUpdatePayload) => Promise<void>;
+  onSubmitDeposit?: (entry: Omit<MemberTakaJoma, 'id'>) => Promise<void>;
   onOpenAdminLogin: () => void;
   onLogout: () => void;
 }
@@ -108,6 +121,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   onSyncNow,
   onCheckAppUpdate,
   onUpdateMemberCredentials,
+  onSubmitDeposit,
   onOpenAdminLogin,
   onLogout,
 }) => {
@@ -121,6 +135,19 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   const [updateNotice, setUpdateNotice] = useState('');
   const [viewerPhotoUrl, setViewerPhotoUrl] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Member Collection / Taka Joma submission state
+  const [depDate, setDepDate] = useState<string>(() => todayIso());
+  const [depBank, setDepBank] = useState<string>('Bkash');
+  const [depAmount, setDepAmount] = useState<string>('');
+  const [depNote, setDepNote] = useState<string>('');
+  const [depSlipHash, setDepSlipHash] = useState<string>('');
+  const [depSlipPreviewUrl, setDepSlipPreviewUrl] = useState<string>('');
+  const [depScannedTrxId, setDepScannedTrxId] = useState<string>('');
+  const [depSlipUploading, setDepSlipUploading] = useState<boolean>(false);
+  const [depSaving, setDepSaving] = useState<boolean>(false);
+  const [depError, setDepError] = useState<string>('');
+  const [depSuccess, setDepSuccess] = useState<string>('');
 
   // Change Login ID (Code) & Password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -321,6 +348,118 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
       // Ignore clipboard failure
+    }
+  };
+
+  const handleMemberSlipChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setDepError('');
+    setDepSuccess('');
+    setDepSlipUploading(true);
+    try {
+      const { slipHash: nextHash, dataUrl } = await prepareSlipImageFile(file);
+      const dupCheck = findDuplicateDepositSubmission(appState.memberTakaJoma, nextHash);
+      if (dupCheck.isDuplicate) {
+        setDepError(dupCheck.reason);
+        return;
+      }
+      const scan = await scanDepositSlipImage(dataUrl);
+      if (scan.isAiGeneratedOrTampered) {
+        setDepError(
+          `AI-generated or altered slip photo rejected.${scan.aiDetectionReason ? ` (${scan.aiDetectionReason})` : ''}`
+        );
+        return;
+      }
+      if (!scan.isValidDepositSlip) {
+        setDepError(
+          `Uploaded photo is not a valid bank/mobile deposit slip.${scan.aiDetectionReason ? ` (${scan.aiDetectionReason})` : ''}`
+        );
+        return;
+      }
+      const trxDup = findDuplicateDepositSubmission(
+        appState.memberTakaJoma,
+        nextHash,
+        scan.transactionId,
+        scan.amount
+      );
+      if (trxDup.isDuplicate) {
+        setDepError(trxDup.reason);
+        return;
+      }
+      await saveSlipPhoto(nextHash, dataUrl);
+      setDepSlipHash(nextHash);
+      setDepSlipPreviewUrl(dataUrl);
+      setDepScannedTrxId(scan.transactionId);
+      if (scan.detectedChannel) setDepBank(scan.detectedChannel);
+      if (scan.amount > 0) setDepAmount(String(scan.amount));
+      if (scan.depositDate) setDepDate(scan.depositDate);
+      if (scan.transactionId && !depNote.trim()) setDepNote(`TrxID: ${scan.transactionId}`);
+    } catch (err) {
+      setDepError(err instanceof Error ? err.message : 'Failed to verify slip photo.');
+    } finally {
+      setDepSlipUploading(false);
+    }
+  };
+
+  const handleMemberDepositSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSubmitDeposit || depSaving || depSlipUploading) return;
+    setDepError('');
+    setDepSuccess('');
+
+    const parsedAmt = Number.parseFloat(depAmount);
+    if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) {
+      setDepError('Enter a valid deposit amount.');
+      return;
+    }
+
+    if (depSlipHash || depScannedTrxId) {
+      const dupCheck = findDuplicateDepositSubmission(
+        appState.memberTakaJoma,
+        depSlipHash,
+        depScannedTrxId,
+        parsedAmt
+      );
+      if (dupCheck.isDuplicate) {
+        setDepError(dupCheck.reason);
+        return;
+      }
+    }
+
+    setDepSaving(true);
+    try {
+      const fallbackNote = buildSlipSubmissionNote(depScannedTrxId, Boolean(depSlipHash));
+      await onSubmitDeposit({
+        memberId: member.id,
+        name: member.name,
+        code: member.code || '',
+        depot: member.depot || member.zone || 'Rangpur Depot',
+        designation: member.designation || '',
+        area: member.area || '',
+        bankName: classifyPaymentMethodLabel(depBank || 'Cash').channelLabel,
+        amount: parsedAmt,
+        date: depDate || todayIso(),
+        note: depNote.trim() || (fallbackNote === 'Admin Entry' ? '' : fallbackNote),
+        slipHash: depSlipHash || undefined,
+        submittedByRole: 'MEMBER',
+        createdAtMs: Date.now(),
+        approvalStatus: 'PENDING',
+        reviewedAtMs: 0,
+      });
+      setDepAmount('');
+      setDepNote('');
+      setDepSlipHash('');
+      setDepSlipPreviewUrl('');
+      setDepScannedTrxId('');
+      setDepSuccess(
+        `৳${parsedAmt.toLocaleString('en-IN')} submitted for Code ${member.code || '-'} (${depDate}). Reflected in Bank Collection & Date Wise Bank Statement.`
+      );
+    } catch (err) {
+      setDepError(err instanceof Error ? err.message : 'Could not submit deposit.');
+    } finally {
+      setDepSaving(false);
     }
   };
 
@@ -559,14 +698,26 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                       .join(' · ') || 'RANGPUR DEPOT Member'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('profile')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-xs font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 cursor-pointer"
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  <span>My Profile &amp; Code/Pass</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {onSubmitDeposit && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('hisab')}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#34F59B] px-3 py-1.5 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] cursor-pointer"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Submit Collection</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('profile')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-xs font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 cursor-pointer"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>My Profile &amp; Code/Pass</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5">
@@ -1001,13 +1152,150 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               )}
             </section>
 
-            {/* Taka Joma / Deposit History (View Only) */}
+            {/* Member Collection Submit Form */}
+            {onSubmitDeposit && (
+              <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-[#F8FBFF]">
+                      Submit Collection (Taka Joma)
+                    </h2>
+                    <p className="text-xs text-[#9CB3D1] mt-0.5">
+                      Submits directly under Code <strong className="font-mono-num text-[#00D4FF]">{member.code || '-'}</strong> and updates Depot Bank Statement by date.
+                    </p>
+                  </div>
+                </div>
+                <form
+                  onSubmit={(e) => void handleMemberDepositSubmit(e)}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                >
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                      Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={depDate}
+                      onChange={(e) => setDepDate(e.target.value)}
+                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                      Bank / Payment Method
+                    </label>
+                    <select
+                      value={depBank}
+                      onChange={(e) => setDepBank(e.target.value)}
+                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                    >
+                      {ALL_PAYMENT_METHODS.map((item) => (
+                        <option key={`mem-${item.category}-${item.shortCode}`} value={item.enName}>
+                          {item.enName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                      Amount (BDT)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      required
+                      value={depAmount}
+                      onChange={(e) => setDepAmount(e.target.value)}
+                      placeholder="0"
+                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                      Slip Photo (Optional)
+                    </label>
+                    {depSlipPreviewUrl ? (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#00D4FF]/60 bg-[#091322] px-2.5 py-1.5 min-h-[42px]">
+                        <button
+                          type="button"
+                          onClick={() => setViewerPhotoUrl(depSlipPreviewUrl)}
+                          className="flex items-center gap-2 min-w-0 cursor-pointer"
+                        >
+                          <img
+                            src={depSlipPreviewUrl}
+                            alt="Slip preview"
+                            className="h-7 w-7 rounded object-cover border border-[#243B5E] shrink-0"
+                          />
+                          <span className="truncate text-xs font-medium text-[#00D4FF]">
+                            Slip Attached
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDepSlipHash('');
+                            setDepSlipPreviewUrl('');
+                            setDepScannedTrxId('');
+                          }}
+                          aria-label="Remove slip photo"
+                          className="rounded p-1 text-[#FB7185] hover:bg-[#FB7185]/15 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#2A4369] bg-[#091322] px-3 py-2 text-xs font-medium text-[#D4E2F4] hover:border-[#00D4FF] hover:text-[#00D4FF] min-h-[42px] cursor-pointer">
+                        <Upload className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                        <span>{depSlipUploading ? 'Scanning slip...' : 'Upload Slip Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={depSlipUploading}
+                          onChange={(e) => void handleMemberSlipChange(e)}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <div className="sm:col-span-2 flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      value={depNote}
+                      onChange={(e) => setDepNote(e.target.value)}
+                      placeholder="Note / TrxID (Optional)"
+                      className="flex-1 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={depSaving || depSlipUploading}
+                      className="rounded-lg bg-[#34F59B] px-5 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] disabled:opacity-60 min-h-[42px] cursor-pointer shrink-0"
+                    >
+                      {depSaving ? 'Submitting...' : depSlipUploading ? 'Scanning...' : 'Submit Collection'}
+                    </button>
+                  </div>
+                </form>
+                {depError && (
+                  <p className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+                    {depError}
+                  </p>
+                )}
+                {depSuccess && (
+                  <p className="rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-2 text-xs text-[#34F59B]">
+                    {depSuccess}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {/* Taka Joma / Deposit History */}
             <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold text-[#F8FBFF]">
                   My Deposit History ({scopedMemberDeposits.length})
                 </h2>
-                <span className="text-[11px] text-[#9CB3D1]">Read-Only</span>
+                <span className="text-[11px] text-[#9CB3D1]">Code {member.code || '-'}</span>
               </div>
               {scopedMemberDeposits.length === 0 ? (
                 <p className="text-xs text-[#9CB3D1] py-4">

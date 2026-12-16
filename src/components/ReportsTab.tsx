@@ -265,10 +265,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     [allScopedItems, asmNameScope]
   );
 
-  const areaRoleReport = useMemo(
-    () => buildAreaRoleWiseReport(allScopedItems, areaRoleFilter),
-    [allScopedItems, areaRoleFilter]
-  );
+  const areaRoleReport = useMemo(() => {
+    const res = buildAreaRoleWiseReport(allScopedItems, areaRoleFilter);
+    if (selectedCategory !== 'rsc_wise') return res;
+    return {
+      ...res,
+      rows: res.rows.filter((row) => row.totalTpPlusVat > 0),
+    };
+  }, [allScopedItems, areaRoleFilter, selectedCategory]);
 
   const regionRows = useMemo(() => buildRegionWiseReport(allScopedItems), [allScopedItems]);
 

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   Download,
   ImageDown,
   Pencil,
@@ -18,6 +19,7 @@ import {
   MemberTakaJoma,
   MonthlySalesRecord,
   ReportScope,
+  TakaJomaStatus,
 } from '../types/depot';
 import {
   buildDepotDetailReport,
@@ -26,10 +28,8 @@ import {
 import {
   downloadDateWiseBankLogPng,
   downloadDayWiseCollectionMatrixPng,
+  downloadDepotDetailExcelWorkbook,
   downloadEmployeeDuesCollectionPng,
-  exportDateWiseBankLogCsv,
-  exportDayWiseCollectionMatrixCsv,
-  exportEmployeeDuesCollectionCsv,
 } from '../utils/depotDetailExporter';
 
 const ADJ_STORAGE_PREFIX = 'rangpur_depot_sheet_adj_v1';
@@ -104,6 +104,18 @@ interface DepotWiseDetailReportProps {
   onNavigateToDeposits?: () => void;
   controlledDepotKey?: string;
   onControlledDepotChange?: (nextKey: string) => void;
+  onUpdateDeposit?: (
+    id: string,
+    patch: {
+      date?: string;
+      code?: string;
+      name?: string;
+      bankName?: string;
+      amount?: number;
+      note?: string;
+    }
+  ) => Promise<void>;
+  onUpdateDepositStatus?: (id: string, nextStatus: TakaJomaStatus) => Promise<void>;
   onDeleteDeposit?: (id: string) => Promise<void>;
 }
 
@@ -116,6 +128,8 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   onNavigateToDeposits,
   controlledDepotKey,
   onControlledDepotChange,
+  onUpdateDeposit,
+  onUpdateDepositStatus,
   onDeleteDeposit,
 }) => {
   const [activeSheet, setActiveSheet] = useState<DepotSheetSubTab>('employee_dues');
@@ -130,6 +144,17 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [editAdjustments, setEditAdjustments] = useState<boolean>(false);
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+  const [logDraft, setLogDraft] = useState<{
+    date: string;
+    bankName: string;
+    amount: string;
+    code: string;
+    name: string;
+    note: string;
+  } | null>(null);
+  const [savingLogRow, setSavingLogRow] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   const storageMonthKey = scope === 'selected_month' && selectedMonth ? selectedMonth : 'ALL';
   const [adjustmentsMap, setAdjustmentsMap] = useState<
@@ -235,25 +260,67 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
     [filteredLogRows]
   );
 
-  const handleExportCsv = () => {
-    let csv = '';
-    let filename = '';
-    if (activeSheet === 'employee_dues') {
-      csv = exportEmployeeDuesCollectionCsv(reportData);
-      filename = `${reportData.depotDisplayName.toLowerCase().replace(/\s+/g, '-')}-employee-dues-${selectedMonth || 'all'}.csv`;
-    } else if (activeSheet === 'day_wise_collection') {
-      csv = exportDayWiseCollectionMatrixCsv(reportData);
-      filename = `${reportData.depotDisplayName.toLowerCase().replace(/\s+/g, '-')}-day-wise-collection-${selectedMonth || 'all'}.csv`;
-    } else {
-      csv = exportDateWiseBankLogCsv(reportData);
-      filename = `${reportData.depotDisplayName.toLowerCase().replace(/\s+/g, '-')}-date-wise-bank-collection-${selectedMonth || 'all'}.csv`;
+  const startEditLogRow = (entry: (typeof filteredLogRows)[number]) => {
+    const rawSub = submissions.find((s) => s.id === entry.id);
+    setEditingLogId(entry.id);
+    setLogDraft({
+      date: rawSub?.date || entry.isoDate,
+      bankName: rawSub?.bankName || entry.bankAndBranch,
+      amount: String(rawSub?.amount ?? entry.amount),
+      code: rawSub?.code || entry.code || '',
+      name: rawSub?.name || entry.profile || '',
+      note: rawSub?.note || entry.remarks || '',
+    });
+  };
+
+  const handleLogDraftCodeChange = (nextCode: string) => {
+    const ck = normalizeCodeKey(nextCode);
+    const matchedMember = ck
+      ? members.find((m) => normalizeCodeKey(m.code) === ck)
+      : undefined;
+    const matchedSale =
+      !matchedMember && ck
+        ? monthlySales.find((s) => normalizeCodeKey(s.code) === ck)
+        : undefined;
+    const autoName = matchedMember?.name || matchedSale?.name;
+    setLogDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            code: nextCode,
+            ...(autoName ? { name: autoName } : {}),
+          }
+        : prev
+    );
+  };
+
+  const saveEditLogRow = async () => {
+    if (!editingLogId || !logDraft || !onUpdateDeposit || savingLogRow) return;
+    setSavingLogRow(true);
+    try {
+      await onUpdateDeposit(editingLogId, {
+        date: logDraft.date,
+        bankName: logDraft.bankName,
+        amount: Math.max(0, Number.parseFloat(logDraft.amount) || 0),
+        code: logDraft.code,
+        name: logDraft.name,
+        note: logDraft.note,
+      });
+      setEditingLogId(null);
+      setLogDraft(null);
+    } finally {
+      setSavingLogRow(false);
     }
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  };
+
+  const handleExportAllExcel = async () => {
+    if (exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      await downloadDepotDetailExcelWorkbook(reportData);
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const handleExportPng = () => {
@@ -308,7 +375,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
               onClick={onNavigateToDeposits}
               className="rounded border border-amber-400/50 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
             >
-              {reportData.pendingCount} pending (৳{fmtNum(reportData.pendingAmount)}) — Approve to reflect
+              {reportData.pendingCount} pending verification (৳{fmtNum(reportData.pendingAmount)}) — Review
             </button>
           )}
         </div>
@@ -363,12 +430,13 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
           <button
             type="button"
-            onClick={handleExportCsv}
-            disabled={!hasAnyRows}
+            onClick={() => void handleExportAllExcel()}
+            disabled={!hasAnyRows || exportingExcel}
+            title="Download 1 Excel (.xlsx) file with 3 formatted sheets for selected depot"
             className="inline-flex items-center gap-1 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-2.5 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Excel CSV</span>
+            <span>{exportingExcel ? 'Downloading...' : 'Excel (3 Sheets)'}</span>
           </button>
         </div>
       </div>
@@ -686,14 +754,20 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         className="sticky top-0 z-20 h-[30px] bg-white border-b border-r border-slate-400 px-2 py-1"
                       />
                       {reportData.dateColumns.length === 0 ? (
-                        <th className="sticky top-0 z-20 h-[30px] bg-white border-b border-r border-slate-400 px-2 py-1 text-right font-mono-num">
+                        <th className="sticky top-0 z-20 h-[30px] bg-white border-b border-l-2 border-l-slate-600 border-r-2 border-r-slate-600 px-2 py-1 text-right font-mono-num">
                           0
                         </th>
                       ) : (
-                        reportData.dateColumns.map((col) => (
+                        reportData.dateColumns.map((col, colIdx) => (
                           <th
                             key={`top_${col.isoDate}`}
-                            className="sticky top-0 z-20 h-[30px] bg-white border-b border-r border-slate-400 px-2 py-1 text-right font-mono-num whitespace-nowrap"
+                            className={`sticky top-0 z-20 h-[30px] bg-white border-b border-slate-500 px-2 py-1 text-right font-mono-num whitespace-nowrap ${
+                              colIdx === 0 ? 'border-l-2 border-l-slate-600' : ''
+                            } ${
+                              colIdx === reportData.dateColumns.length - 1
+                                ? 'border-r-2 border-r-slate-600'
+                                : 'border-r border-r-slate-400'
+                            }`}
                           >
                             {fmtNum(reportData.allDateTotals[col.isoDate] || 0)}
                           </th>
@@ -732,7 +806,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                       </th>
                       <th
                         colSpan={Math.max(1, reportData.dateColumns.length)}
-                        className="sticky top-[30px] z-20 h-[26px] bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap"
+                        className="sticky top-[30px] z-20 h-[26px] bg-slate-100 border-b border-l-2 border-l-slate-600 border-r-2 border-r-slate-600 border-slate-500 px-2 py-1 text-center whitespace-nowrap"
                       >
                         Date Wise Bank Statement
                       </th>
@@ -745,14 +819,20 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     </tr>
                     <tr className="bg-slate-50 font-bold text-slate-950">
                       {reportData.dateColumns.length === 0 ? (
-                        <th className="sticky top-[56px] z-20 h-[26px] bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap">
+                        <th className="sticky top-[56px] z-20 h-[26px] bg-slate-50 border-b border-l-2 border-l-slate-600 border-r-2 border-r-slate-600 border-slate-500 px-2 py-1 text-center whitespace-nowrap">
                           No Deposits
                         </th>
                       ) : (
-                        reportData.dateColumns.map((col) => (
+                        reportData.dateColumns.map((col, colIdx) => (
                           <th
                             key={col.isoDate}
-                            className="sticky top-[56px] z-20 h-[26px] bg-slate-50 border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap"
+                            className={`sticky top-[56px] z-20 h-[26px] bg-slate-50 border-b border-slate-500 px-2 py-1 text-center whitespace-nowrap ${
+                              colIdx === 0 ? 'border-l-2 border-l-slate-600' : ''
+                            } ${
+                              colIdx === reportData.dateColumns.length - 1
+                                ? 'border-r-2 border-r-slate-600'
+                                : 'border-r border-r-slate-400'
+                            }`}
                           >
                             {col.label}
                           </th>
@@ -780,34 +860,40 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         <tr key={`mat_${row.rowKey}`} className={`group ${rowBg}`}>
                           <td
                             title={row.code || '-'}
-                            className={`sticky left-0 z-10 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] truncate border-b border-r border-slate-300 px-1 sm:px-2 py-1 text-center font-mono-num whitespace-nowrap ${stickyCellBg}`}
+                            className={`sticky left-0 z-10 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] truncate border-b border-r border-slate-400 px-1 sm:px-2 py-1 text-center font-mono-num whitespace-nowrap ${stickyCellBg}`}
                           >
                             {row.code || '-'}
                           </td>
                           <td
                             title={row.name}
-                            className={`sticky left-[44px] sm:left-[62px] z-10 w-[104px] min-w-[104px] max-w-[104px] sm:w-[172px] sm:min-w-[172px] sm:max-w-[172px] truncate border-b border-r border-slate-300 px-1.5 sm:px-2 py-1 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
+                            className={`sticky left-[44px] sm:left-[62px] z-10 w-[104px] min-w-[104px] max-w-[104px] sm:w-[172px] sm:min-w-[172px] sm:max-w-[172px] truncate border-b border-r border-slate-400 px-1.5 sm:px-2 py-1 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
                           >
                             {row.name}
                           </td>
-                          <td className="border-b border-r border-slate-300 px-2 py-1 text-center whitespace-nowrap">
+                          <td className="border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap">
                             {row.designation}
                           </td>
-                          <td className="border-b border-r border-slate-300 px-2 py-1 text-center whitespace-nowrap">
+                          <td className="border-b border-r border-slate-400 px-2 py-1 text-center whitespace-nowrap">
                             {row.area || '-'}
                           </td>
 
                           {reportData.dateColumns.length === 0 ? (
-                            <td className="border-b border-r border-slate-300 px-2 py-1 text-right font-mono-num">
+                            <td className="border-b border-l-2 border-l-slate-600 border-r-2 border-r-slate-600 border-slate-400 px-2 py-1 text-right font-mono-num">
                               0
                             </td>
                           ) : (
-                            reportData.dateColumns.map((col) => {
+                            reportData.dateColumns.map((col, colIdx) => {
                               const val = row.dailyAmounts[col.isoDate] || 0;
                               return (
                                 <td
                                   key={`${row.rowKey}_${col.isoDate}`}
-                                  className="border-b border-r border-slate-300 px-2 py-1 text-right font-mono-num whitespace-nowrap"
+                                  className={`border-b border-slate-400 px-2 py-1 text-right font-mono-num whitespace-nowrap ${
+                                    colIdx === 0 ? 'border-l-2 border-l-slate-600' : ''
+                                  } ${
+                                    colIdx === reportData.dateColumns.length - 1
+                                      ? 'border-r-2 border-r-slate-600'
+                                      : 'border-r border-r-slate-400'
+                                  }`}
                                 >
                                   {isAreaSub || isRegionSub ? fmtNum(val) : fmtNum(val, true)}
                                 </td>
@@ -816,7 +902,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                           )}
 
                           <td
-                            className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] border-b border-l border-slate-300 px-1.5 sm:px-2 py-1 text-right font-mono-num font-bold whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
+                            className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] border-b border-l border-slate-400 px-1.5 sm:px-2 py-1 text-right font-mono-num font-bold whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
                           >
                             {fmtNum(row.bankCollection)}
                           </td>
@@ -873,14 +959,20 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                               {reg.area || reg.regionName}
                             </td>
                             {reportData.dateColumns.length === 0 ? (
-                              <td className="border-b border-r border-slate-500 px-2 py-1 text-right font-mono-num">
+                              <td className="border-b border-l-2 border-l-slate-300 border-r-2 border-r-slate-300 border-slate-500 px-2 py-1 text-right font-mono-num">
                                 0
                               </td>
                             ) : (
-                              reportData.dateColumns.map((col) => (
+                              reportData.dateColumns.map((col, colIdx) => (
                                 <td
                                   key={`regsum_${reg.rowKey}_${col.isoDate}`}
-                                  className="border-b border-r border-slate-500 px-2 py-1 text-right font-mono-num whitespace-nowrap"
+                                  className={`border-b border-slate-500 px-2 py-1 text-right font-mono-num whitespace-nowrap ${
+                                    colIdx === 0 ? 'border-l-2 border-l-slate-300' : ''
+                                  } ${
+                                    colIdx === reportData.dateColumns.length - 1
+                                      ? 'border-r-2 border-r-slate-300'
+                                      : 'border-r border-r-slate-500'
+                                  }`}
                                 >
                                   {fmtNum(reg.dailyAmounts[col.isoDate] || 0)}
                                 </td>
@@ -919,7 +1011,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                       <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Code</th>
                       <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Profile</th>
                       <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Remarks</th>
-                      {onDeleteDeposit && (
+                      {(onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit) && (
                         <th className="no-print border border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">
                           Action
                         </th>
@@ -930,51 +1022,225 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     {filteredLogRows.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={onDeleteDeposit ? 8 : 7}
+                          colSpan={onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit ? 8 : 7}
                           className="border border-slate-300 px-4 py-6 text-center text-slate-600"
                         >
-                          No approved bank collections recorded in this period.
+                          No bank collections recorded in this period.
                         </td>
                       </tr>
                     ) : (
-                      filteredLogRows.map((entry) => {
+                      filteredLogRows.map((entry, idx) => {
                         const bandClass = logBandColors[entry.bandIndex % logBandColors.length];
+                        const isEditingRow = editingLogId === entry.id && logDraft !== null;
+                        const isNewDateGroup = entry.showDateLabel && idx > 0;
+                        const rowTopBorder = isNewDateGroup ? 'border-t-2 border-t-slate-700' : '';
+                        const dateCellTopBorder = isNewDateGroup
+                          ? 'border-t-2 border-t-slate-700'
+                          : idx > 0
+                            ? 'border-t-slate-200'
+                            : '';
+                        const isPendingEntry = entry.approvalStatus === 'PENDING';
+                        const handleLogKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void saveEditLogRow();
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            setEditingLogId(null);
+                            setLogDraft(null);
+                          }
+                        };
                         return (
                           <tr key={entry.id} className="bg-white text-slate-950 hover:bg-slate-50">
-                            <td className="border border-slate-400 px-2.5 py-1 text-center font-mono-num whitespace-nowrap">
-                              {entry.showDateLabel ? entry.displayDate : ''}
+                            <td
+                              className={`border border-slate-400 ${dateCellTopBorder} px-2.5 py-1 text-center font-mono-num font-semibold whitespace-nowrap`}
+                            >
+                              {isEditingRow ? (
+                                <input
+                                  type="date"
+                                  aria-label="Edit collection date"
+                                  value={logDraft.date}
+                                  onChange={(e) =>
+                                    setLogDraft((prev) =>
+                                      prev ? { ...prev, date: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleLogKeyDown}
+                                  className="rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                                />
+                              ) : entry.showDateLabel ? (
+                                entry.displayDate
+                              ) : (
+                                ''
+                              )}
                             </td>
-                            <td className="border border-slate-400 px-2.5 py-1 text-left whitespace-nowrap">
-                              {entry.bankAndBranch}
+                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
+                              {isEditingRow ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit bank and branch"
+                                  value={logDraft.bankName}
+                                  onChange={(e) =>
+                                    setLogDraft((prev) =>
+                                      prev ? { ...prev, bankName: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleLogKeyDown}
+                                  className="w-36 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-slate-950 focus:border-blue-600 focus:outline-none"
+                                />
+                              ) : (
+                                entry.bankAndBranch
+                              )}
                             </td>
-                            <td className="border border-slate-400 px-2.5 py-1 text-left whitespace-nowrap">
+                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
                               {entry.regionName}
                             </td>
                             <td
-                              className={`border border-slate-400 px-2.5 py-1 text-right font-mono-num font-semibold whitespace-nowrap ${bandClass}`}
+                              className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-right font-mono-num font-semibold whitespace-nowrap ${bandClass}`}
                             >
-                              {fmtNum(entry.amount)}
+                              {isEditingRow ? (
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0"
+                                  aria-label="Edit collection amount"
+                                  value={logDraft.amount}
+                                  onChange={(e) =>
+                                    setLogDraft((prev) =>
+                                      prev ? { ...prev, amount: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleLogKeyDown}
+                                  className="w-24 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-right text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                                />
+                              ) : (
+                                fmtNum(entry.amount)
+                              )}
                             </td>
-                            <td className="border border-slate-400 px-2.5 py-1 text-center font-mono-num whitespace-nowrap">
-                              {entry.code || ''}
+                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-center font-mono-num whitespace-nowrap`}>
+                              {isEditingRow ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit employee code"
+                                  value={logDraft.code}
+                                  onChange={(e) => handleLogDraftCodeChange(e.target.value)}
+                                  onKeyDown={handleLogKeyDown}
+                                  placeholder="Code"
+                                  className="w-20 rounded border border-blue-600 bg-yellow-50 px-1.5 py-0.5 text-center text-[11px] font-mono-num font-semibold text-slate-950 focus:outline-none"
+                                />
+                              ) : (
+                                entry.code || ''
+                              )}
                             </td>
-                            <td className="border border-slate-400 px-2.5 py-1 text-center whitespace-nowrap">
-                              {entry.profile}
+                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-center whitespace-nowrap`}>
+                              {isEditingRow ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit employee profile name"
+                                  value={logDraft.name}
+                                  onChange={(e) =>
+                                    setLogDraft((prev) =>
+                                      prev ? { ...prev, name: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleLogKeyDown}
+                                  className="w-36 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-slate-950 focus:border-blue-600 focus:outline-none"
+                                />
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span>{entry.profile}</span>
+                                  {isPendingEntry && (
+                                    <span className="rounded bg-amber-100 border border-amber-400 px-1 py-0 text-[9px] font-bold text-amber-800">
+                                      Pending
+                                    </span>
+                                  )}
+                                </span>
+                              )}
                             </td>
-                            <td className="border border-slate-400 px-2.5 py-1 text-left whitespace-nowrap">
-                              {entry.remarks}
+                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
+                              {isEditingRow ? (
+                                <input
+                                  type="text"
+                                  aria-label="Edit remarks"
+                                  value={logDraft.note}
+                                  onChange={(e) =>
+                                    setLogDraft((prev) =>
+                                      prev ? { ...prev, note: e.target.value } : prev
+                                    )
+                                  }
+                                  onKeyDown={handleLogKeyDown}
+                                  placeholder="Remarks"
+                                  className="w-28 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-slate-950 focus:border-blue-600 focus:outline-none"
+                                />
+                              ) : (
+                                entry.remarks
+                              )}
                             </td>
-                            {onDeleteDeposit && (
-                              <td className="no-print border border-slate-400 px-2 py-1 text-center whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={() => void onDeleteDeposit(entry.id)}
-                                  aria-label={`Delete bank collection ${entry.profile}`}
-                                  title="Delete bank collection"
-                                  className="inline-flex items-center justify-center rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
+                            {(onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit) && (
+                              <td className={`no-print border border-slate-400 ${rowTopBorder} px-2 py-1 text-center whitespace-nowrap`}>
+                                {isEditingRow ? (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={savingLogRow}
+                                      onClick={() => void saveEditLogRow()}
+                                      aria-label="Save collection row"
+                                      title="Save changes"
+                                      className="inline-flex items-center justify-center rounded bg-emerald-600 p-1 text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                                    >
+                                      <Check className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={savingLogRow}
+                                      onClick={() => {
+                                        setEditingLogId(null);
+                                        setLogDraft(null);
+                                      }}
+                                      aria-label="Cancel edit"
+                                      title="Cancel"
+                                      className="inline-flex items-center justify-center rounded border border-slate-400 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="inline-flex items-center gap-1">
+                                    {isPendingEntry && onUpdateDepositStatus && (
+                                      <button
+                                        type="button"
+                                        onClick={() => void onUpdateDepositStatus(entry.id, 'APPROVED')}
+                                        aria-label={`Approve bank collection ${entry.profile}`}
+                                        title="Approve collection"
+                                        className="inline-flex items-center justify-center rounded p-1 text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                                      >
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                    {onUpdateDeposit && (
+                                      <button
+                                        type="button"
+                                        onClick={() => startEditLogRow(entry)}
+                                        aria-label={`Edit bank collection ${entry.profile}`}
+                                        title="Edit by code"
+                                        className="inline-flex items-center justify-center rounded p-1 text-slate-500 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
+                                      >
+                                        <Pencil className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                    {onDeleteDeposit && (
+                                      <button
+                                        type="button"
+                                        onClick={() => void onDeleteDeposit(entry.id)}
+                                        aria-label={`Delete bank collection ${entry.profile}`}
+                                        title="Delete bank collection"
+                                        className="inline-flex items-center justify-center rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </td>
                             )}
                           </tr>
@@ -993,7 +1259,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                       <td className="border-t-2 border border-slate-500 px-2.5 py-1.5 text-right font-mono-num">
                         {fmtNum(filteredLogTotal)}
                       </td>
-                      <td colSpan={onDeleteDeposit ? 4 : 3} className="border-t-2 border border-slate-500 px-2.5 py-1.5" />
+                      <td colSpan={onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit ? 4 : 3} className="border-t-2 border border-slate-500 px-2.5 py-1.5" />
                     </tr>
                   </tfoot>
                 </table>

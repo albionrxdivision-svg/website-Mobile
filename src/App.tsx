@@ -99,6 +99,7 @@ import {
   currentYearMonth,
   formatDisplayMonth,
   getLiveWebsiteBaseUrl,
+  normalizeCodeKey,
   shiftYearMonth,
   todayIso,
 } from './utils/depotCalculators';
@@ -1270,6 +1271,98 @@ export default function App() {
     }
   };
 
+  const handleUpdateDeposit = async (
+    id: string,
+    patch: {
+      date?: string;
+      code?: string;
+      name?: string;
+      bankName?: string;
+      amount?: number;
+      note?: string;
+    }
+  ) => {
+    const existing = appStateRef.current.memberTakaJoma.find((d) => d.id === id);
+    if (!existing) return;
+
+    const nextCode = patch.code !== undefined ? patch.code.trim() : existing.code || '';
+    const nextCodeKey = normalizeCodeKey(nextCode);
+    const matchedMember = nextCodeKey
+      ? appStateRef.current.members.find((m) => normalizeCodeKey(m.code) === nextCodeKey)
+      : undefined;
+    const matchedSale =
+      !matchedMember && nextCodeKey
+        ? appStateRef.current.monthlySales.find((s) => normalizeCodeKey(s.code) === nextCodeKey)
+        : undefined;
+
+    const nextName =
+      matchedMember?.name ||
+      matchedSale?.name ||
+      (patch.name !== undefined ? patch.name.trim() : existing.name) ||
+      existing.name;
+    const nextDepot =
+      matchedMember?.depot ||
+      matchedMember?.zone ||
+      matchedSale?.zone ||
+      existing.depot ||
+      'Rangpur Depot';
+    const nextDesignation =
+      matchedMember?.designation || matchedSale?.designation || existing.designation || '';
+    const nextArea = matchedMember?.area || matchedSale?.area || existing.area || '';
+    const nextMemberId = matchedMember?.id || (nextCodeKey ? 'admin_manual' : existing.memberId);
+
+    const updatedDep: MemberTakaJoma = {
+      ...existing,
+      memberId: nextMemberId,
+      code: matchedMember?.code || matchedSale?.code || nextCode,
+      name: nextName,
+      depot: nextDepot,
+      designation: nextDesignation,
+      area: nextArea,
+      date: patch.date !== undefined ? patch.date.trim() || existing.date : existing.date,
+      bankName:
+        patch.bankName !== undefined
+          ? patch.bankName.trim() || existing.bankName
+          : existing.bankName,
+      amount:
+        patch.amount !== undefined && Number.isFinite(patch.amount)
+          ? Math.max(0, patch.amount)
+          : existing.amount,
+      note: patch.note !== undefined ? patch.note.trim() : existing.note,
+      reviewedAtMs: Date.now(),
+    };
+
+    const isApproved = (updatedDep.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED';
+    const linkedTxId = `taka_joma_${id}`;
+    const linkedTx = isApproved ? buildTransactionFromDeposit(updatedDep) : null;
+    const validLinkedTx = linkedTx && linkedTx.amount > 0 ? linkedTx : null;
+
+    persistState((prev) => ({
+      ...prev,
+      memberTakaJoma: prev.memberTakaJoma.map((d) => (d.id === id ? updatedDep : d)),
+      transactions: validLinkedTx
+        ? prev.transactions.some((t) => t.id === linkedTxId)
+          ? prev.transactions.map((t) => (t.id === linkedTxId ? validLinkedTx : t))
+          : [validLinkedTx, ...prev.transactions]
+        : prev.transactions.filter((t) => t.id !== linkedTxId),
+    }));
+
+    if (cloudUser) {
+      try {
+        await writeCloudTakaJoma(cloudUser.uid, updatedDep);
+        if (validLinkedTx) {
+          await writeCloudTransaction(cloudUser.uid, validLinkedTx);
+        } else {
+          await deleteCloudTransaction(cloudUser.uid, linkedTxId).catch(() => {});
+        }
+      } catch (err) {
+        setCloudError(
+          extractCloudErrorMessage(err, 'Saved locally; cloud deposit update failed.')
+        );
+      }
+    }
+  };
+
   const handleDeleteDeposit = async (id: string) => {
     const target = appStateRef.current.memberTakaJoma.find((d) => d.id === id);
     const amountLabel = target ? `৳${(Number(target.amount) || 0).toLocaleString('en-IN')}` : '';
@@ -2251,6 +2344,7 @@ export default function App() {
         onUpdateMemberCredentials={(payload) =>
           handleUpdateMemberCredentials(activeMember.id, payload)
         }
+        onSubmitDeposit={handleSubmitDeposit}
         onOpenAdminLogin={handleOpenSwitchLogin}
         onLogout={handleAppLogout}
       />
@@ -2408,6 +2502,8 @@ export default function App() {
               selectedMonth={selectedMonth}
               scope={reportScope}
               onNavigateToDeposits={() => handleNavigate('settings', 'member_taka_joma')}
+              onUpdateDeposit={handleUpdateDeposit}
+              onUpdateDepositStatus={handleUpdateDepositStatus}
               onDeleteDeposit={handleDeleteDeposit}
             />
           )}
@@ -2501,6 +2597,7 @@ export default function App() {
               onDeleteMember={handleDeleteMember}
               onSubmitDeposit={handleSubmitDeposit}
               onUpdateDepositStatus={handleUpdateDepositStatus}
+              onUpdateDeposit={handleUpdateDeposit}
               onDeleteDeposit={handleDeleteDeposit}
               onSaveSalesRecord={handleSaveSalesRecord}
               onBulkSaveSales={handleBulkSaveSales}

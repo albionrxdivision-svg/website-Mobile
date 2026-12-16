@@ -1785,8 +1785,24 @@ export function buildTransactionFromDeposit(dep: MemberTakaJoma): HisabTransacti
 export function normalizeCodeKey(raw: string | undefined | null): string {
   return String(raw || '')
     .replace(/,/g, '')
+    .replace(/^code[:\s-]+/i, '')
+    .replace(/\s+/g, '')
     .trim()
     .toLowerCase();
+}
+
+export function normalizeIsoDate(raw: string | undefined | null): string {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  const isoMatch = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(clean);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+  }
+  const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(clean);
+  if (dmyMatch) {
+    return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
+  }
+  return clean;
 }
 
 function formatShortDayMonth(isoDate: string): string {
@@ -1939,7 +1955,10 @@ export function buildDepotDetailReport(options: {
       : monthlySales;
   const scopedSubs =
     scope === 'selected_month' && selectedMonth
-      ? submissions.filter((s) => !s.date || s.date.startsWith(selectedMonth))
+      ? submissions.filter((s) => {
+          const normDate = normalizeIsoDate(s.date);
+          return !normDate || normDate.startsWith(selectedMonth);
+        })
       : submissions;
 
   const knownMemberIds = new Set(members.map((m) => m.id).filter(Boolean));
@@ -1972,7 +1991,7 @@ export function buildDepotDetailReport(options: {
       }
     }
     for (const sub of submissions) {
-      const subYm = String(sub.date || '').trim().slice(0, 7);
+      const subYm = normalizeIsoDate(sub.date).slice(0, 7);
       if (YEAR_MONTH_RE.test(subYm) && subYm < selectedMonth) {
         priorMonthsSet.add(subYm);
       }
@@ -1988,7 +2007,7 @@ export function buildDepotDetailReport(options: {
 
     for (const ym of priorMonths) {
       const monthSales = monthlySales.filter((s) => s.yearMonth === ym);
-      const monthSubs = submissions.filter((s) => String(s.date || '').trim().startsWith(ym));
+      const monthSubs = submissions.filter((s) => normalizeIsoDate(s.date).startsWith(ym));
       const monthAdjMap = adjustmentsByMonth?.[ym] || {};
 
       const mMatchedSaleIds = new Set<string>();
@@ -2007,8 +2026,8 @@ export function buildDepotDetailReport(options: {
           : monthSales.filter((s) => {
               if (mMatchedSaleIds.has(s.id)) return false;
               const sCodeKey = normalizeCodeKey(s.code);
-              if (mCodeKey && sCodeKey) {
-                return sCodeKey === mCodeKey;
+              if (sCodeKey) {
+                return Boolean(mCodeKey) && sCodeKey === mCodeKey;
               }
               const sNameLower = normalizeText(s.name).toLowerCase();
               return Boolean(mNameLower) && sNameLower === mNameLower;
@@ -2018,8 +2037,8 @@ export function buildDepotDetailReport(options: {
         const mSubs = monthSubs.filter((sub) => {
           if (mMatchedSubIds.has(sub.id)) return false;
           const sCodeKey = normalizeCodeKey(sub.code);
-          if (mCodeKey && sCodeKey) {
-            return sCodeKey === mCodeKey;
+          if (sCodeKey) {
+            return Boolean(mCodeKey) && sCodeKey === mCodeKey;
           }
           if (member.id && sub.memberId === member.id) return true;
           if (
@@ -2036,7 +2055,7 @@ export function buildDepotDetailReport(options: {
 
         const salesAmt = mSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0);
         const collectionAmt = mSubs
-          .filter((s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED')
+          .filter((s) => (s.approvalStatus || 'APPROVED').toUpperCase() !== 'REJECTED')
           .reduce((acc, s) => acc + Math.max(0, Number(s.amount) || 0), 0);
 
         const adj =
@@ -2100,7 +2119,7 @@ export function buildDepotDetailReport(options: {
           0
         );
         const collectionAmt = pair.subs
-          .filter((s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED')
+          .filter((s) => (s.approvalStatus || 'APPROVED').toUpperCase() !== 'REJECTED')
           .reduce((acc, s) => acc + Math.max(0, Number(s.amount) || 0), 0);
         const ret = Number(adj.returnAmt) || 0;
         const sal = Number(adj.salaryAmt) || 0;
@@ -2154,8 +2173,8 @@ export function buildDepotDetailReport(options: {
       : scopedSales.filter((s) => {
           if (matchedSaleIds.has(s.id)) return false;
           const sCodeKey = normalizeCodeKey(s.code);
-          if (mCodeKey && sCodeKey) {
-            return sCodeKey === mCodeKey;
+          if (sCodeKey) {
+            return Boolean(mCodeKey) && sCodeKey === mCodeKey;
           }
           const sNameLower = normalizeText(s.name).toLowerCase();
           return Boolean(mNameLower) && sNameLower === mNameLower;
@@ -2165,8 +2184,8 @@ export function buildDepotDetailReport(options: {
     const mSubs = scopedSubs.filter((sub) => {
       if (matchedSubIds.has(sub.id)) return false;
       const sCodeKey = normalizeCodeKey(sub.code);
-      if (mCodeKey && sCodeKey) {
-        return sCodeKey === mCodeKey;
+      if (sCodeKey) {
+        return Boolean(mCodeKey) && sCodeKey === mCodeKey;
       }
       if (member.id && sub.memberId === member.id) return true;
       if (
@@ -2186,15 +2205,15 @@ export function buildDepotDetailReport(options: {
     const totalSales =
       mSales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0) + manualSales;
 
-    const approvedSubs = mSubs.filter(
-      (s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED'
+    const activeSubs = mSubs.filter(
+      (s) => (s.approvalStatus || 'APPROVED').toUpperCase() !== 'REJECTED'
     );
     const dailyAmounts: Record<string, number> = {};
     let bankCollection = 0;
-    for (const sub of approvedSubs) {
+    for (const sub of activeSubs) {
       const amt = Math.max(0, Number(sub.amount) || 0);
       bankCollection += amt;
-      const iso = String(sub.date || '').trim() || todayIso();
+      const iso = normalizeIsoDate(sub.date) || todayIso();
       dailyAmounts[iso] = (dailyAmounts[iso] || 0) + amt;
     }
 
@@ -2296,8 +2315,12 @@ export function buildDepotDetailReport(options: {
         ''
     );
     const codeKey = normalizeCodeKey(code);
+    const anyMonthSale = codeKey
+      ? monthlySales.find((s) => normalizeCodeKey(s.code) === codeKey)
+      : undefined;
     const name = normalizeText(
       pair.sales.find((s) => s.name)?.name ||
+        anyMonthSale?.name ||
         pair.subs.find((s) => s.name)?.name ||
         priorInfo?.sampleSale?.name ||
         priorInfo?.sampleSub?.name ||
@@ -2305,6 +2328,7 @@ export function buildDepotDetailReport(options: {
     );
     const designation = normalizeText(
       pair.sales.find((s) => s.designation)?.designation ||
+        anyMonthSale?.designation ||
         pair.subs.find((s) => s.designation)?.designation ||
         priorInfo?.sampleSale?.designation ||
         priorInfo?.sampleSub?.designation ||
@@ -2312,13 +2336,17 @@ export function buildDepotDetailReport(options: {
     );
     const area = normalizeText(
       pair.sales.find((s) => s.area)?.area ||
+        anyMonthSale?.area ||
         pair.subs.find((s) => s.area)?.area ||
         priorInfo?.sampleSale?.area ||
         priorInfo?.sampleSub?.area ||
         ''
     );
     const zone = normalizeText(
-      pair.sales.find((s) => s.zone)?.zone || priorInfo?.sampleSale?.zone || ''
+      pair.sales.find((s) => s.zone)?.zone ||
+        anyMonthSale?.zone ||
+        priorInfo?.sampleSale?.zone ||
+        ''
     );
     const depot = normalizeText(
       zone ||
@@ -2329,15 +2357,15 @@ export function buildDepotDetailReport(options: {
     );
 
     const sales = pair.sales.reduce((acc, s) => acc + Math.max(0, Number(s.tpPlusVat) || 0), 0);
-    const approvedSubs = pair.subs.filter(
-      (s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED'
+    const activeSubs = pair.subs.filter(
+      (s) => (s.approvalStatus || 'APPROVED').toUpperCase() !== 'REJECTED'
     );
     const dailyAmounts: Record<string, number> = {};
     let bankCollection = 0;
-    for (const sub of approvedSubs) {
+    for (const sub of activeSubs) {
       const amt = Math.max(0, Number(sub.amount) || 0);
       bankCollection += amt;
-      const iso = String(sub.date || '').trim() || todayIso();
+      const iso = normalizeIsoDate(sub.date) || todayIso();
       dailyAmounts[iso] = (dailyAmounts[iso] || 0) + amt;
     }
 
@@ -2745,30 +2773,34 @@ export function buildDepotDetailReport(options: {
     }
   }
 
-  // Build Sheet 3 Date-wise Bank Collection rows strictly from approved subs in scopedEntries
-  const approvedSubsAll: Array<{ sub: MemberTakaJoma; entry: BaseEntry }> = [];
+  // Build Sheet 3 Date-wise Bank Collection rows from all non-rejected subs in scopedEntries
+  const activeSubsAll: Array<{ sub: MemberTakaJoma; entry: BaseEntry }> = [];
   const seenSubKeys = new Set<string>();
   for (const entry of scopedEntries) {
     for (const sub of entry.matchedSubs) {
       if (seenSubKeys.has(sub.id)) continue;
-      if ((sub.approvalStatus || 'APPROVED').toUpperCase() !== 'APPROVED') continue;
+      if ((sub.approvalStatus || 'APPROVED').toUpperCase() === 'REJECTED') continue;
       seenSubKeys.add(sub.id);
-      approvedSubsAll.push({ sub, entry });
+      activeSubsAll.push({ sub, entry });
     }
   }
 
-  approvedSubsAll.sort((a, b) => {
-    const da = String(a.sub.date || '').trim();
-    const db = String(b.sub.date || '').trim();
+  activeSubsAll.sort((a, b) => {
+    const da = normalizeIsoDate(a.sub.date) || todayIso();
+    const db = normalizeIsoDate(b.sub.date) || todayIso();
     if (da !== db) return da.localeCompare(db);
+    const ca = normalizeText(a.sub.code || a.entry.code);
+    const cb = normalizeText(b.sub.code || b.entry.code);
+    const codeDiff = compareTextBlanksLast(ca, cb);
+    if (codeDiff !== 0) return codeDiff;
     return (a.sub.createdAtMs || 0) - (b.sub.createdAtMs || 0);
   });
 
   const uniqueIsoDates = new Set<string>();
   let bandIndex = -1;
   let lastDate = '';
-  const dateLogRows: DepotDetailDateLogRow[] = approvedSubsAll.map(({ sub, entry }) => {
-    const iso = String(sub.date || '').trim() || todayIso();
+  const dateLogRows: DepotDetailDateLogRow[] = activeSubsAll.map(({ sub, entry }) => {
+    const iso = normalizeIsoDate(sub.date) || todayIso();
     uniqueIsoDates.add(iso);
     const showDateLabel = iso !== lastDate;
     if (showDateLabel) {
@@ -2777,8 +2809,8 @@ export function buildDepotDetailReport(options: {
     }
     const ck = normalizeCodeKey(sub.code || entry.code);
     const info =
-      entryLookupByMemberId.get(entry.memberId) ||
-      (ck ? entryLookupByCode.get(ck) : undefined);
+      (ck ? entryLookupByCode.get(ck) : undefined) ||
+      entryLookupByMemberId.get(entry.memberId);
 
     const bankLabel = makeBankBranchLabel(sub);
     const noteRaw = normalizeText(sub.note);
@@ -2790,6 +2822,11 @@ export function buildDepotDetailReport(options: {
         ? noteRaw
         : '';
 
+    const normalizedStatus = (sub.approvalStatus || 'APPROVED').toUpperCase() as
+      | 'PENDING'
+      | 'APPROVED'
+      | 'REJECTED';
+
     return {
       id: sub.id,
       isoDate: iso,
@@ -2800,6 +2837,7 @@ export function buildDepotDetailReport(options: {
       code: info?.code || sub.code || entry.code || '',
       profile: info?.name || sub.name || entry.name || '-',
       remarks,
+      approvalStatus: normalizedStatus,
       bandIndex,
       showDateLabel,
     };

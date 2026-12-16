@@ -161,6 +161,17 @@ interface SettingsTabProps {
   onDeleteMember: (id: string) => Promise<void>;
   onSubmitDeposit: (entry: Omit<MemberTakaJoma, 'id'>) => Promise<void>;
   onUpdateDepositStatus: (id: string, nextStatus: TakaJomaStatus) => Promise<void>;
+  onUpdateDeposit?: (
+    id: string,
+    patch: {
+      date?: string;
+      code?: string;
+      name?: string;
+      bankName?: string;
+      amount?: number;
+      note?: string;
+    }
+  ) => Promise<void>;
   onDeleteDeposit?: (id: string) => Promise<void>;
   onSaveSalesRecord: (record: MonthlySalesRecord) => Promise<void>;
   onBulkSaveSales: (records: MonthlySalesRecord[], replaceMonth?: boolean) => Promise<void>;
@@ -233,6 +244,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onDeleteMember,
   onSubmitDeposit,
   onUpdateDepositStatus,
+  onUpdateDeposit,
   onDeleteDeposit,
   onSaveSalesRecord,
   onBulkSaveSales,
@@ -1820,10 +1832,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         return (
           <DepositsTab
             members={appState.members}
+            monthlySales={appState.monthlySales}
             submissions={appState.memberTakaJoma}
             onlinePaymentConfig={appState.onlinePaymentConfig}
             onSubmitDeposit={onSubmitDeposit}
             onUpdateStatus={onUpdateDepositStatus}
+            onUpdateDeposit={onUpdateDeposit}
             onDeleteDeposit={onDeleteDeposit}
           />
         );

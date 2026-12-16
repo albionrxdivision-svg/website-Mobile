@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Check, CheckCircle2, Clock3, Copy, Trash2, Upload, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock3, Copy, Pencil, Trash2, Upload, X, XCircle } from 'lucide-react';
 import { ALL_PAYMENT_METHODS } from '../data/bankDirectory';
 import {
   Member,
   MemberTakaJoma,
+  MonthlySalesRecord,
   OnlinePaymentConfig,
   TakaJomaStatus,
 } from '../types/depot';
@@ -13,6 +14,7 @@ import {
   compareMembersByHierarchy,
   formatDisplayDate,
   formatTaka,
+  normalizeCodeKey,
   todayIso,
 } from '../utils/depotCalculators';
 import {
@@ -25,19 +27,33 @@ import { SlipPhotoCell, SlipPhotoModal } from './SlipPhotoViewer';
 
 interface DepositsTabProps {
   members: Member[];
+  monthlySales?: MonthlySalesRecord[];
   submissions: MemberTakaJoma[];
   onlinePaymentConfig: OnlinePaymentConfig;
   onSubmitDeposit: (entry: Omit<MemberTakaJoma, 'id'>) => Promise<void>;
   onUpdateStatus: (id: string, nextStatus: TakaJomaStatus) => Promise<void>;
+  onUpdateDeposit?: (
+    id: string,
+    patch: {
+      date?: string;
+      code?: string;
+      name?: string;
+      bankName?: string;
+      amount?: number;
+      note?: string;
+    }
+  ) => Promise<void>;
   onDeleteDeposit?: (id: string) => Promise<void>;
 }
 
 export const DepositsTab: React.FC<DepositsTabProps> = ({
   members,
+  monthlySales = [],
   submissions,
   onlinePaymentConfig,
   onSubmitDeposit,
   onUpdateStatus,
+  onUpdateDeposit,
   onDeleteDeposit,
 }) => {
   const [date, setDate] = useState(todayIso());
@@ -57,11 +73,42 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
   const [viewMode, setViewMode] = useState<'submissions' | 'daywise'>('submissions');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editingDepositId, setEditingDepositId] = useState<string | null>(null);
+  const [editDepositDraft, setEditDepositDraft] = useState<{
+    date: string;
+    code: string;
+    name: string;
+    bankName: string;
+    amount: string;
+    note: string;
+  } | null>(null);
+  const [savingDepositEdit, setSavingDepositEdit] = useState(false);
+  const [editDepositError, setEditDepositError] = useState('');
 
   const orderedMembers = useMemo(
     () => [...members].sort(compareMembersByHierarchy),
     [members]
   );
+
+  const codeOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ key: string; code: string; name: string; designation: string }> = [];
+    for (const m of orderedMembers) {
+      const c = String(m.code || '').trim();
+      const k = normalizeCodeKey(c);
+      if (!c || !k || seen.has(k)) continue;
+      seen.add(k);
+      list.push({ key: m.id, code: c, name: m.name, designation: m.designation || '' });
+    }
+    for (const s of monthlySales) {
+      const c = String(s.code || '').trim();
+      const k = normalizeCodeKey(c);
+      if (!c || !k || seen.has(k)) continue;
+      seen.add(k);
+      list.push({ key: `sale_${k}`, code: c, name: s.name, designation: s.designation || '' });
+    }
+    return list;
+  }, [orderedMembers, monthlySales]);
 
   const dayWiseList = useMemo(
     () => buildDayWiseDepositSummaries(submissions),
@@ -90,18 +137,23 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
 
   const handleCodeChange = (rawCode: string) => {
     setCode(rawCode);
-    const trimmed = rawCode.trim().toLowerCase();
-    if (!trimmed) {
+    const key = normalizeCodeKey(rawCode);
+    if (!key) {
       setMemberId('');
       return;
     }
-    const match = orderedMembers.find(
-      (m) => (m.code || '').trim().toLowerCase() === trimmed
-    );
+    const match = orderedMembers.find((m) => normalizeCodeKey(m.code) === key);
     if (match) {
       setMemberId(match.id);
       setName(match.name);
       setIsCustomName(false);
+      return;
+    }
+    const saleMatch = monthlySales.find((s) => normalizeCodeKey(s.code) === key);
+    if (saleMatch) {
+      setMemberId('');
+      setName(saleMatch.name || '');
+      setIsCustomName(true);
     } else {
       setMemberId('');
     }
@@ -123,6 +175,77 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
     } else {
       setMemberId('');
       setName('');
+    }
+  };
+
+  const startEditDeposit = (dep: MemberTakaJoma) => {
+    setEditingDepositId(dep.id);
+    setEditDepositDraft({
+      date: dep.date || todayIso(),
+      code: dep.code || '',
+      name: dep.name || '',
+      bankName: classifyPaymentMethodLabel(dep.bankName || 'Cash').channelLabel,
+      amount: String(dep.amount || 0),
+      note: dep.note || '',
+    });
+    setEditDepositError('');
+  };
+
+  const handleEditDraftCodeChange = (nextCode: string) => {
+    const key = normalizeCodeKey(nextCode);
+    const matched = key
+      ? orderedMembers.find((m) => normalizeCodeKey(m.code) === key)
+      : undefined;
+    const matchedSale =
+      !matched && key
+        ? monthlySales.find((s) => normalizeCodeKey(s.code) === key)
+        : undefined;
+    const resolvedName = matched?.name || matchedSale?.name;
+    setEditDepositDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            code: nextCode,
+            name: resolvedName ? resolvedName : prev.name,
+          }
+        : prev
+    );
+  };
+
+  const cancelEditDeposit = () => {
+    if (savingDepositEdit) return;
+    setEditingDepositId(null);
+    setEditDepositDraft(null);
+    setEditDepositError('');
+  };
+
+  const saveEditDeposit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateDeposit || !editingDepositId || !editDepositDraft) return;
+    const parsedAmount = Number.parseFloat(editDepositDraft.amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setEditDepositError('Please enter a valid positive amount.');
+      return;
+    }
+    setSavingDepositEdit(true);
+    setEditDepositError('');
+    try {
+      await onUpdateDeposit(editingDepositId, {
+        date: editDepositDraft.date.trim() || todayIso(),
+        code: editDepositDraft.code.trim(),
+        name: editDepositDraft.name.trim(),
+        bankName: classifyPaymentMethodLabel(editDepositDraft.bankName || 'Cash').channelLabel,
+        amount: parsedAmount,
+        note: editDepositDraft.note.trim(),
+      });
+      setEditingDepositId(null);
+      setEditDepositDraft(null);
+    } catch (err) {
+      setEditDepositError(
+        err instanceof Error ? err.message : 'Could not update deposit record.'
+      );
+    } finally {
+      setSavingDepositEdit(false);
     }
   };
 
@@ -255,13 +378,12 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
     }
 
     const trimmedCode = code.trim();
+    const codeKey = normalizeCodeKey(trimmedCode);
     const trimmedName = name.trim();
     const chosenMember =
       orderedMembers.find((m) => m.id === memberId) ||
-      (trimmedCode
-        ? orderedMembers.find(
-            (m) => (m.code || '').trim().toLowerCase() === trimmedCode.toLowerCase()
-          )
+      (codeKey
+        ? orderedMembers.find((m) => normalizeCodeKey(m.code) === codeKey)
         : undefined) ||
       (trimmedName
         ? orderedMembers.find(
@@ -269,9 +391,13 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
           )
         : undefined) ||
       null;
+    const chosenSale =
+      !chosenMember && codeKey
+        ? monthlySales.find((s) => normalizeCodeKey(s.code) === codeKey)
+        : undefined;
 
-    const finalName = trimmedName || chosenMember?.name || 'Admin Entry';
-    const finalCode = trimmedCode || chosenMember?.code || '';
+    const finalName = trimmedName || chosenMember?.name || chosenSale?.name || 'Admin Entry';
+    const finalCode = trimmedCode || chosenMember?.code || chosenSale?.code || '';
 
     setSaving(true);
     try {
@@ -279,9 +405,9 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
         memberId: chosenMember?.id || 'admin_manual',
         name: finalName,
         code: finalCode,
-        depot: chosenMember?.depot || chosenMember?.zone || 'Rangpur Depot',
-        designation: chosenMember?.designation || '',
-        area: chosenMember?.area || '',
+        depot: chosenMember?.depot || chosenMember?.zone || chosenSale?.zone || 'Rangpur Depot',
+        designation: chosenMember?.designation || chosenSale?.designation || '',
+        area: chosenMember?.area || chosenSale?.area || '',
         bankName: classifyPaymentMethodLabel(selectedBank || 'Cash').channelLabel,
         amount: num,
         date: date || todayIso(),
@@ -383,13 +509,11 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
               className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
             />
             <datalist id="deposit-member-codes">
-              {orderedMembers
-                .filter((m) => (m.code || '').trim())
-                .map((m) => (
-                  <option key={m.id} value={m.code}>
-                    {m.name} {m.designation ? `(${m.designation})` : ''}
-                  </option>
-                ))}
+              {codeOptions.map((item) => (
+                <option key={item.key} value={item.code}>
+                  {item.name} {item.designation ? `(${item.designation})` : ''}
+                </option>
+              ))}
             </datalist>
           </div>
 
@@ -710,6 +834,17 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                             ) : (
                               <span className="text-xs text-[#738BA8]">Done</span>
                             )}
+                            {onUpdateDeposit && (
+                              <button
+                                type="button"
+                                onClick={() => startEditDeposit(dep)}
+                                aria-label="Edit deposit slip"
+                                title="Edit deposit slip by Code"
+                                className="rounded-md p-1.5 text-[#738BA8] hover:text-[#00D4FF] cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             {onDeleteDeposit && (
                               <button
                                 type="button"
@@ -778,7 +913,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                         </p>
                       </div>
                     </div>
-                    {(status === 'PENDING' || onDeleteDeposit) && (
+                    {(status === 'PENDING' || onUpdateDeposit || onDeleteDeposit) && (
                       <div className="flex items-center gap-2 pt-1">
                         {status === 'PENDING' && (
                           <>
@@ -797,6 +932,17 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                               Reject
                             </button>
                           </>
+                        )}
+                        {onUpdateDeposit && (
+                          <button
+                            type="button"
+                            onClick={() => startEditDeposit(dep)}
+                            aria-label="Edit deposit slip"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#00D4FF]/40 px-3 py-2 text-xs font-medium text-[#00D4FF] hover:bg-[#00D4FF]/10 min-h-[40px] cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>Edit</span>
+                          </button>
                         )}
                         {onDeleteDeposit && (
                           <button
@@ -818,6 +964,168 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
           </>
         )}
       </section>
+
+      {editingDepositId && editDepositDraft && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit Deposit Record"
+        >
+          <div className="w-full max-w-lg rounded-xl border border-[#243B5E] bg-[#0B1729] p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#1E3352]">
+              <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                Edit Deposit Record (Code Based)
+              </h3>
+              <button
+                type="button"
+                onClick={cancelEditDeposit}
+                disabled={savingDepositEdit}
+                aria-label="Close edit dialog"
+                className="rounded-md p-1 text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={(e) => void saveEditDeposit(e)} className="mt-4 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={editDepositDraft.date}
+                    onChange={(e) =>
+                      setEditDepositDraft((prev) =>
+                        prev ? { ...prev, date: e.target.value } : prev
+                      )
+                    }
+                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                    Code
+                  </label>
+                  <input
+                    type="text"
+                    list="deposit-member-codes"
+                    value={editDepositDraft.code}
+                    onChange={(e) => handleEditDraftCodeChange(e.target.value)}
+                    placeholder="Employee Code"
+                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#00D4FF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                    Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editDepositDraft.name}
+                    onChange={(e) =>
+                      setEditDepositDraft((prev) =>
+                        prev ? { ...prev, name: e.target.value } : prev
+                      )
+                    }
+                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                    Payment Method / Bank
+                  </label>
+                  <select
+                    value={editDepositDraft.bankName}
+                    onChange={(e) =>
+                      setEditDepositDraft((prev) =>
+                        prev ? { ...prev, bankName: e.target.value } : prev
+                      )
+                    }
+                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                  >
+                    {!ALL_PAYMENT_METHODS.some(
+                      (item) => item.enName === editDepositDraft.bankName
+                    ) && (
+                      <option value={editDepositDraft.bankName}>
+                        {editDepositDraft.bankName}
+                      </option>
+                    )}
+                    {ALL_PAYMENT_METHODS.map((item) => (
+                      <option key={`edit-${item.category}-${item.shortCode}`} value={item.enName}>
+                        {item.enName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                    Amount
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    required
+                    value={editDepositDraft.amount}
+                    onChange={(e) =>
+                      setEditDepositDraft((prev) =>
+                        prev ? { ...prev, amount: e.target.value } : prev
+                      )
+                    }
+                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                    Note / Slip Ref
+                  </label>
+                  <input
+                    type="text"
+                    value={editDepositDraft.note}
+                    onChange={(e) =>
+                      setEditDepositDraft((prev) =>
+                        prev ? { ...prev, note: e.target.value } : prev
+                      )
+                    }
+                    placeholder="Optional note or TrxID"
+                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                  />
+                </div>
+              </div>
+              {editDepositError && (
+                <p className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+                  {editDepositError}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={cancelEditDeposit}
+                  disabled={savingDepositEdit}
+                  className="rounded-lg border border-[#243B5E] px-4 py-2 text-xs font-medium text-[#9CB3D1] hover:text-[#F8FBFF] min-h-[38px] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingDepositEdit}
+                  className="rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#04182B] hover:bg-[#4EE3FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+                >
+                  {savingDepositEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <SlipPhotoModal
         dataUrl={viewerPhotoUrl}
