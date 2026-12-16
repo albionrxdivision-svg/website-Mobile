@@ -13,6 +13,8 @@ import { User } from 'firebase/auth';
 import { AuthorizedDomainAlert } from './AuthorizedDomainAlert';
 
 interface AppLoginScreenProps {
+  isMobileApk: boolean;
+  preferAdminPrompt?: boolean;
   initialLoginId?: string;
   cloudUser: User | null;
   cloudError?: string;
@@ -25,27 +27,28 @@ interface AppLoginScreenProps {
 }
 
 export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
+  isMobileApk,
+  preferAdminPrompt = false,
   initialLoginId = '',
   cloudUser,
   cloudError = '',
   cloudBusy,
-  preferredCloudEmail = '',
   canDismiss = false,
   onDismiss,
   onGoogleSignIn,
   onLoginAttempt,
 }) => {
-  const [loginId, setLoginId] = useState(initialLoginId);
+  const [loginId, setLoginId] = useState(preferAdminPrompt ? '' : initialLoginId);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (initialLoginId && !loginId) {
+    if (!preferAdminPrompt && initialLoginId && !loginId) {
       setLoginId(initialLoginId);
     }
-  }, [initialLoginId, loginId]);
+  }, [initialLoginId, loginId, preferAdminPrompt]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,7 +79,7 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
             className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:text-[#F8FBFF] hover:bg-[#13243C] cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Portal</span>
+            <span>Back to Member Portal</span>
           </button>
         )}
 
@@ -90,14 +93,20 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
               RANGPUR DEPOT
             </h1>
             <p className="text-xs font-medium tracking-wider uppercase text-[#00D4FF]">
-              Admin &amp; Member Login
+              {!isMobileApk
+                ? 'Admin Web Portal'
+                : preferAdminPrompt
+                  ? 'Admin Login · Mobile App'
+                  : 'Mobile App · Member & Admin'}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-[#9CB3D1] mb-1.5">
-                Login ID (Admin ID or Member Code)
+                {!isMobileApk || preferAdminPrompt
+                  ? 'Admin Login ID'
+                  : 'Login ID (Member Code or Admin ID)'}
               </label>
               <div className="relative">
                 <UserIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#738BA8]" />
@@ -106,7 +115,11 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
                   autoComplete="username"
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value)}
-                  placeholder="Enter Login ID or Member Code"
+                  placeholder={
+                    !isMobileApk || preferAdminPrompt
+                      ? 'Enter Admin Login ID'
+                      : 'Enter Member Code or Admin ID'
+                  }
                   className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-9 pr-3 py-2.5 text-sm text-[#F8FBFF] placeholder:text-[#5B7290] focus:border-[#00D4FF] focus:outline-none min-h-[44px]"
                 />
               </div>
@@ -149,8 +162,20 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#00D4FF] px-4 py-2.5 text-sm font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[46px] cursor-pointer"
             >
               <LogIn className="h-4 w-4" />
-              <span>{submitting ? 'Signing In...' : 'Sign In'}</span>
+              <span>
+                {submitting
+                  ? 'Signing In...'
+                  : !isMobileApk || preferAdminPrompt
+                    ? 'Sign In as Admin'
+                    : 'Sign In'}
+              </span>
             </button>
+
+            <p className="text-center text-[11px] text-[#738BA8]">
+              {isMobileApk
+                ? 'Auto-login stays active on this Mobile App until you tap Logout.'
+                : 'Website is exclusively for Admin. Members sign in via the Mobile APK.'}
+            </p>
           </form>
 
           {(!cloudUser || cloudError) && (
@@ -163,7 +188,7 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
                   className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-xs font-medium text-[#00D4FF] hover:bg-[#13243C] min-h-[40px] cursor-pointer"
                 >
                   <Cloud className="h-3.5 w-3.5" />
-                  <span>{cloudBusy ? 'Connecting...' : 'Google Sign-In'}</span>
+                  <span>{cloudBusy ? 'Connecting...' : 'Google Sign-In & Auto-Sync'}</span>
                 </button>
               )}
               {cloudError && <AuthorizedDomainAlert error={cloudError} className="text-[11px]" />}

@@ -2683,10 +2683,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
             <section className="p-4 sm:p-5">
               <h3 className="text-base font-semibold text-[#F8FBFF]">
-                Web Software &amp; Member Portal Links
+                Member Mobile APK &amp; Portal Links
               </h3>
               <p className="mt-1 text-sm text-[#9CB3D1]">
-                Generate a direct web portal link for any MPO, AM, or DA to open their view in any browser.
+                Members sign in via the Android Mobile APK (this Website is for Admin only; Admin can also sign in inside the Mobile App when needed).
               </p>
               <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>

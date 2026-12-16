@@ -12,9 +12,15 @@ export default defineConfig(({ command }) => {
       : '/';
   const basePath =
     rawBase === '/' ? '/' : `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
+  const appBuildId = process.env.GITHUB_RUN_NUMBER
+    ? `b${process.env.GITHUB_RUN_NUMBER}-${Date.now()}`
+    : `b-${Date.now()}`;
 
   return {
     base: basePath,
+    define: {
+      'import.meta.env.VITE_APP_BUILD_ID': JSON.stringify(appBuildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -48,10 +54,18 @@ export default defineConfig(({ command }) => {
           ],
         },
         workbox: {
-          navigateFallbackDenylist: [/^\/api\//],
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
+          navigateFallbackDenylist: [/^\/api\//, /\/version\.json$/],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/version.json'],
           runtimeCaching: [
+            {
+              urlPattern: /\/version\.json(?:\?.*)?$/i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^\/api\/.*/i,
               handler: 'NetworkOnly',
@@ -90,6 +104,27 @@ export default defineConfig(({ command }) => {
           enabled: false,
         },
       }),
+      // Writes version.json into dist/ so the Android APK and PWA detect live updates immediately.
+      {
+        name: 'write-app-version-manifest',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          if (!fs.existsSync(distDir)) return;
+          fs.writeFileSync(
+            path.join(distDir, 'version.json'),
+            JSON.stringify(
+              {
+                buildId: appBuildId,
+                builtAtMs: Date.now(),
+              },
+              null,
+              2
+            )
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

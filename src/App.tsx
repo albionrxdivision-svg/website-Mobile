@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cloud,
+  LogOut,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AccountsTab } from './components/AccountsTab';
@@ -103,6 +104,9 @@ import {
   shiftYearMonth,
   todayIso,
 } from './utils/depotCalculators';
+import {
+  isMobileApkRuntime,
+} from './utils/platformMode';
 
 interface AndroidHydrationPayload {
   preferMobileLayout?: boolean;
@@ -190,19 +194,22 @@ interface SavedAppSession {
   memberSnapshot?: Member;
 }
 
-function loadSavedSession(): SavedAppSession | null {
+function loadSavedSession(isMobileApk: boolean): SavedAppSession | null {
   try {
     const raw = localStorage.getItem(STORAGE_SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedAppSession>;
-    if (parsed.role === 'admin') return { role: 'admin' };
-    if (parsed.role === 'member' && parsed.memberId) {
+    if (parsed.role === 'admin') {
+      return { role: 'admin' };
+    }
+    if (parsed.role === 'member' && isMobileApk && parsed.memberId) {
       return {
         role: 'member',
         memberId: String(parsed.memberId),
         memberSnapshot: parsed.memberSnapshot,
       };
     }
+    localStorage.removeItem(STORAGE_SESSION_KEY);
     return null;
   } catch {
     return null;
@@ -316,18 +323,23 @@ export default function App() {
     return new URLSearchParams(window.location.search).get('apk_auth') === '1';
   }, []);
 
-  // Persistent login session (stays logged in until explicit logout)
-  const initialSession = useMemo(() => loadSavedSession(), []);
+  const isMobileApk = useMemo(() => isMobileApkRuntime(), []);
+
+  // Persistent auto-login session (Website => Admin only, Mobile APK => Member & Admin)
+  const initialSession = useMemo(
+    () => loadSavedSession(isMobileApk),
+    [isMobileApk]
+  );
   const [appViewMode, setAppViewMode] = useState<'admin' | 'member' | 'login'>(() =>
     initialSession ? initialSession.role : 'login'
   );
+  const [showApkAdminSwitch, setShowApkAdminSwitch] = useState<boolean>(false);
   const [activeMemberId, setActiveMemberId] = useState<string | null>(() =>
     initialSession?.role === 'member' ? initialSession.memberId || null : null
   );
   const [savedMemberSnapshot, setSavedMemberSnapshot] = useState<Member | null>(() =>
     initialSession?.role === 'member' ? initialSession.memberSnapshot || null : null
   );
-  const [canDismissSwitchLogin, setCanDismissSwitchLogin] = useState<boolean>(false);
   const [pendingDeleteAction, setPendingDeleteAction] = useState<{
     title: string;
     description: string;
@@ -422,12 +434,13 @@ export default function App() {
     return 'unavailable';
   }, []);
 
-  // Read ?member=CODE URL query param
+  // Read ?member=CODE URL query param (only used in Mobile APK)
   useEffect(() => {
+    if (!isMobileApk) return;
     const params = new URLSearchParams(window.location.search);
     const code = (params.get('member') || '').trim();
     if (code) setMemberQueryCode(code);
-  }, []);
+  }, [isMobileApk]);
 
   // Register Android WebView hydration & layout bridges
   useEffect(() => {
@@ -441,7 +454,7 @@ export default function App() {
         applyViewportLayoutMode(payload.preferMobileLayout ? 'mobile' : 'website');
       }
       const queryCode = String(payload.session?.memberCode || '').trim();
-      if (queryCode) {
+      if (queryCode && isMobileApk) {
         setMemberQueryCode(queryCode);
       }
 
@@ -450,9 +463,9 @@ export default function App() {
         if (sessionRole === 'ADMIN') {
           saveAppSession({ role: 'admin' });
           setActiveMemberId(null);
-          setCanDismissSwitchLogin(false);
+          setShowApkAdminSwitch(false);
           setAppViewMode('admin');
-        } else if (sessionRole === 'MEMBER') {
+        } else if (sessionRole === 'MEMBER' && isMobileApk) {
           const memberList = Array.isArray(payload.members) ? payload.members : [];
           const targetId =
             payload.session.memberId ||
@@ -465,7 +478,7 @@ export default function App() {
           if (targetId) {
             saveAppSession({ role: 'member', memberId: targetId });
             setActiveMemberId(targetId);
-            setCanDismissSwitchLogin(false);
+            setShowApkAdminSwitch(false);
             setAppViewMode('member');
           }
         }
@@ -541,7 +554,22 @@ export default function App() {
         setCloudUser(user);
         const token = getDriveAccessToken();
         if (token) {
+          driveInitialCheckedRef.current = false;
           setDriveAccessToken(token);
+          setDrivePrefs((prev) => {
+            const next: DriveBackupPrefs = {
+              ...prev,
+              driveConnected: true,
+              autoBackupEnabled: prev.autoBackupEnabled !== false,
+              driveEmail: user.email || prev.driveEmail,
+            };
+            try {
+              localStorage.setItem(DRIVE_PREFS_KEY, JSON.stringify(next));
+            } catch {
+              // Ignore storage errors
+            }
+            return next;
+          });
         }
         setCloudError('');
         setDriveError('');
@@ -566,6 +594,7 @@ export default function App() {
       if (user) {
         setCloudUser(user);
         if (accessToken) {
+          driveInitialCheckedRef.current = false;
           setDriveAccessToken(accessToken);
           setDrivePrefs((prev) => {
             const next: DriveBackupPrefs = {
@@ -846,6 +875,9 @@ export default function App() {
       if (autoAppUpdateEnabled) {
         void handleCheckAppUpdate();
       }
+      if (isMobileApk && autoSyncEnabled && cloudUserRef.current) {
+        setCloudRefreshNonce((n) => n + 1);
+      }
       if (autoSyncEnabled && cloudUserRef.current && loadBooleanPref(DIRTY_CLOUD_SYNC_KEY, false)) {
         void pushAllLocalStateToCloud(cloudUserRef.current.uid, appStateRef.current)
           .then(() => {
@@ -898,7 +930,7 @@ export default function App() {
         void appStateHandle.remove().catch(() => {});
       }
     };
-  }, [autoSyncEnabled, autoAppUpdateEnabled, handleCheckAppUpdate]);
+  }, [autoSyncEnabled, autoAppUpdateEnabled, handleCheckAppUpdate, isMobileApk]);
 
   // Calculations
   const netSummary = useMemo(
@@ -1553,7 +1585,25 @@ export default function App() {
       const user = await signInWithGoogleCloud(appState.memberAppDownloadUrl, hint);
       if (user) {
         setCloudUser(user);
-        setDriveAccessToken(getDriveAccessToken());
+        const token = getDriveAccessToken();
+        setDriveAccessToken(token);
+        if (token) {
+          driveInitialCheckedRef.current = false;
+          setDrivePrefs((prev) => {
+            const next: DriveBackupPrefs = {
+              ...prev,
+              driveConnected: true,
+              autoBackupEnabled: prev.autoBackupEnabled !== false,
+              driveEmail: user.email || prev.driveEmail,
+            };
+            try {
+              localStorage.setItem(DRIVE_PREFS_KEY, JSON.stringify(next));
+            } catch {
+              // Ignore storage errors
+            }
+            return next;
+          });
+        }
       }
     } catch (err: unknown) {
       const firebaseErr = err as { code?: string; message?: string };
@@ -2154,14 +2204,9 @@ export default function App() {
 
   const handleAppLogout = () => {
     saveAppSession(null);
-    setCanDismissSwitchLogin(false);
     setActiveMemberId(null);
     setSavedMemberSnapshot(null);
-    setAppViewMode('login');
-  };
-
-  const handleOpenSwitchLogin = () => {
-    setCanDismissSwitchLogin(true);
+    setShowApkAdminSwitch(false);
     setAppViewMode('login');
   };
 
@@ -2169,41 +2214,66 @@ export default function App() {
     loginId: string,
     password: string
   ): Promise<string | null> => {
+    if (isMobileApk) {
+      const isAdminAttempt = await verifyAdminCredentials(loginId, password, appState.adminAuth);
+      if (isAdminAttempt) {
+        saveAppSession({ role: 'admin' });
+        setActiveMemberId(null);
+        setSavedMemberSnapshot(null);
+        setShowApkAdminSwitch(false);
+        setAppViewMode('admin');
+        return null;
+      }
+
+      const memberRes = await verifyMemberCredentials(loginId, password, appState.members);
+      if (memberRes.status === 'success') {
+        saveAppSession({
+          role: 'member',
+          memberId: memberRes.member.id,
+          memberSnapshot: memberRes.member,
+        });
+        setActiveMemberId(memberRes.member.id);
+        setSavedMemberSnapshot(memberRes.member);
+        setShowApkAdminSwitch(false);
+        setAppViewMode('member');
+        return null;
+      }
+      if (memberRes.status === 'inactive') {
+        return 'Your member account is inactive. Please contact the admin.';
+      }
+      if (memberRes.status === 'not_found' && appState.members.length === 0) {
+        return 'No member accounts loaded yet. Connect Google Sync above first, or sign in with your Admin ID.';
+      }
+      return 'Invalid Login ID or password.';
+    }
+
+    // Website: Admin ONLY
     const isAdmin = await verifyAdminCredentials(loginId, password, appState.adminAuth);
     if (isAdmin) {
       saveAppSession({ role: 'admin' });
-      setCanDismissSwitchLogin(false);
       setActiveMemberId(null);
       setSavedMemberSnapshot(null);
+      setShowApkAdminSwitch(false);
       setAppViewMode('admin');
       return null;
     }
 
-    const memberRes = await verifyMemberCredentials(loginId, password, appState.members);
-    if (memberRes.status === 'success') {
-      saveAppSession({
-        role: 'member',
-        memberId: memberRes.member.id,
-        memberSnapshot: memberRes.member,
-      });
-      setCanDismissSwitchLogin(false);
-      setActiveMemberId(memberRes.member.id);
-      setSavedMemberSnapshot(memberRes.member);
-      setAppViewMode('member');
-      return null;
+    const memberAttempt = await verifyMemberCredentials(loginId, password, appState.members);
+    if (memberAttempt.status === 'success' || memberAttempt.status === 'inactive') {
+      return 'Member accounts can only sign in from the Mobile APK. This Website is for Admin only.';
     }
-    if (memberRes.status === 'inactive') {
-      return 'Your member account is inactive. Please contact the admin.';
-    }
-    if (memberRes.status === 'not_found' && appState.members.length === 0) {
-      return 'No member accounts loaded yet. Connect Google Sync above or sign in as Admin first.';
-    }
-    return 'Invalid Login ID or password.';
+    return 'Invalid Admin Login ID or password.';
   };
 
   const activeMember = useMemo(() => {
-    if (!activeMemberId) return null;
-    const found = appState.members.find((m) => m.id === activeMemberId) || null;
+    if (!activeMemberId || !isMobileApk) return null;
+    const savedCodeKey = normalizeCodeKey(savedMemberSnapshot?.code);
+    const found =
+      appState.members.find((m) => m.id === activeMemberId) ||
+      (savedCodeKey
+        ? appState.members.find((m) => normalizeCodeKey(m.code) === savedCodeKey)
+        : undefined) ||
+      null;
     if (found) {
       const isActive = found.active ?? found.isActive ?? true;
       return isActive ? found : null;
@@ -2213,24 +2283,16 @@ export default function App() {
       return savedMemberSnapshot;
     }
     return null;
-  }, [activeMemberId, appState.members, savedMemberSnapshot]);
+  }, [activeMemberId, appState.members, savedMemberSnapshot, isMobileApk]);
 
   useEffect(() => {
-    if (appViewMode !== 'member' || !activeMember) return;
+    if (!isMobileApk || appViewMode !== 'member' || !activeMember) return;
     saveAppSession({
       role: 'member',
       memberId: activeMember.id,
       memberSnapshot: activeMember,
     });
-  }, [appViewMode, activeMember]);
-
-  const matchedQueryMember = useMemo(() => {
-    const clean = memberQueryCode.trim().toLowerCase();
-    if (!clean) return null;
-    return (
-      appState.members.find((m) => (m.code || '').trim().toLowerCase() === clean) || null
-    );
-  }, [memberQueryCode, appState.members]);
+  }, [isMobileApk, appViewMode, activeMember]);
 
   if (isApkAuthBridge) {
     return (
@@ -2294,26 +2356,30 @@ export default function App() {
     );
   }
 
-  if (appViewMode === 'login') {
+  if (appViewMode === 'login' || (!isMobileApk && appViewMode === 'member') || (isMobileApk && showApkAdminSwitch)) {
+    const canReturnToMember = Boolean(isMobileApk && showApkAdminSwitch && activeMember);
     return (
       <AppLoginScreen
-        initialLoginId={canDismissSwitchLogin ? '' : memberQueryCode || ''}
+        isMobileApk={isMobileApk}
+        preferAdminPrompt={Boolean(isMobileApk && showApkAdminSwitch)}
+        initialLoginId={isMobileApk && !showApkAdminSwitch ? memberQueryCode || '' : ''}
         cloudUser={cloudUser}
         cloudError={cloudError}
         cloudBusy={cloudBusy}
         preferredCloudEmail={preferredCloudEmail}
-        canDismiss={canDismissSwitchLogin}
-        onDismiss={() => setAppViewMode(activeMember ? 'member' : 'admin')}
+        canDismiss={canReturnToMember}
+        onDismiss={canReturnToMember ? () => setShowApkAdminSwitch(false) : undefined}
         onGoogleSignIn={handleGoogleSignIn}
         onLoginAttempt={handleAppLoginAttempt}
       />
     );
   }
 
-  if (appViewMode === 'member') {
+  if (isMobileApk && appViewMode === 'member') {
     if (!activeMember) {
       return (
         <AppLoginScreen
+          isMobileApk={true}
           initialLoginId={memberQueryCode || ''}
           cloudUser={cloudUser}
           cloudError={cloudError}
@@ -2345,7 +2411,7 @@ export default function App() {
           handleUpdateMemberCredentials(activeMember.id, payload)
         }
         onSubmitDeposit={handleSubmitDeposit}
-        onOpenAdminLogin={handleOpenSwitchLogin}
+        onOpenAdminLogin={() => setShowApkAdminSwitch(true)}
         onLogout={handleAppLogout}
       />
     );
@@ -2359,50 +2425,12 @@ export default function App() {
         pendingDepositCount={pendingDepositCount}
         cloudSynced={Boolean(cloudUser)}
         onOpenCloudSync={() => handleNavigate('settings', 'cloud_sync')}
-        onOpenMobileLogin={handleOpenSwitchLogin}
         onExportBackup={handleExportBackupJson}
         onLogout={handleAppLogout}
       />
 
       <div className="md:pl-60 print:pl-0 min-h-dvh flex flex-col">
         <main className="w-full flex-1 px-2 sm:px-3 pt-2.5 pb-20 md:pb-6">
-          {/* Member Portal Link Banner (when ?member=CODE is present) */}
-          {memberQueryCode && (
-            <div className="no-print mb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-[#00D4FF]/40 bg-[#0D213D] px-3 py-2 text-xs sm:text-sm">
-              <p className="text-[#E0ECFA]">
-                Member portal active for <strong className="text-[#00D4FF]">{memberQueryCode}</strong>.
-              </p>
-              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (matchedQueryMember) {
-                      saveAppSession({
-                        role: 'member',
-                        memberId: matchedQueryMember.id,
-                        memberSnapshot: matchedQueryMember,
-                      });
-                      setSavedMemberSnapshot(matchedQueryMember);
-                      setActiveMemberId(matchedQueryMember.id);
-                      setAppViewMode('member');
-                    } else {
-                      handleOpenSwitchLogin();
-                    }
-                  }}
-                  className="rounded-lg bg-[#00D4FF] px-3 py-1.5 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] cursor-pointer"
-                >
-                  {matchedQueryMember ? 'Open Member App' : 'Member Login'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMemberQueryCode('')}
-                  className="rounded-lg border border-[#243B5E] px-3 py-1.5 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] cursor-pointer"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Slim Workspace Controls Strip */}
           <section
@@ -2472,6 +2500,15 @@ export default function App() {
               >
                 <Cloud className={`h-3.5 w-3.5 ${cloudUser ? 'text-[#34F59B]' : 'text-[#738BA8]'}`} />
                 <span>{cloudUser ? 'Cloud Synced' : 'Local Mode'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAppLogout}
+                title="Logout"
+                className="md:hidden inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 px-2.5 py-1 text-[11px] font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 cursor-pointer"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>Logout</span>
               </button>
             </div>
           </section>

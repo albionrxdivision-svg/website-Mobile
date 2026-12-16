@@ -9,7 +9,6 @@ import {
   LogOut,
   ReceiptText,
   Settings,
-  Smartphone,
 } from 'lucide-react';
 import { PortalTab } from '../types/depot';
 
@@ -19,7 +18,6 @@ interface DesktopSidebarProps {
   pendingDepositCount: number;
   cloudSynced: boolean;
   onOpenCloudSync: () => void;
-  onOpenMobileLogin: () => void;
   onExportBackup: () => void;
   onLogout: () => void;
 }
@@ -43,7 +41,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   pendingDepositCount,
   cloudSynced,
   onOpenCloudSync,
-  onOpenMobileLogin,
   onExportBackup,
   onLogout,
 }) => {
@@ -63,7 +60,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             RANGPUR DEPOT
           </span>
           <span className="block text-[11px] font-medium text-[#738BA8] whitespace-nowrap">
-            Depot Web Portal
+            Admin Web Portal
           </span>
         </button>
       </div>
@@ -99,14 +96,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
       {/* Footer Actions */}
       <div className="shrink-0 border-t border-[#1D3252] p-3 space-y-1">
-        <button
-          type="button"
-          onClick={onOpenMobileLogin}
-          className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:bg-[#0F1D33] hover:text-[#00D4FF] transition-colors cursor-pointer"
-        >
-          <Smartphone className="h-4 w-4 shrink-0 text-[#00D4FF]" />
-          <span className="truncate">Switch Login</span>
-        </button>
         <button
           type="button"
           onClick={onExportBackup}

@@ -26,6 +26,7 @@ import {
   ReceiptText,
   RefreshCw,
   Settings,
+  ShieldCheck,
   Smartphone,
   Store,
   Upload,
@@ -62,6 +63,7 @@ import {
   normalizeMemberCode,
   verifyPasswordPbkdf2,
 } from '../utils/passwordHasher';
+import { isMobileApkRuntime } from '../utils/platformMode';
 import {
   findDuplicateDepositSubmission,
   prepareSlipImageFile,
@@ -95,7 +97,7 @@ interface MemberPortalAppProps {
   onCheckAppUpdate: () => Promise<'updated' | 'up_to_date' | 'unavailable'>;
   onUpdateMemberCredentials: (payload: MemberCredentialsUpdatePayload) => Promise<void>;
   onSubmitDeposit?: (entry: Omit<MemberTakaJoma, 'id'>) => Promise<void>;
-  onOpenAdminLogin: () => void;
+  onOpenAdminLogin?: () => void;
   onLogout: () => void;
 }
 
@@ -129,6 +131,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
   const [hisabScope, setHisabScope] = useState<'selected_month' | 'all_time'>('all_time');
   const [daScope, setDaScope] = useState<'selected_month' | 'all_time'>('selected_month');
+  const isInstalledApk = useMemo(() => isMobileApkRuntime(), []);
   const appSettingsRef = useRef<HTMLElement | null>(null);
   const [syncNotice, setSyncNotice] = useState('');
   const [updateChecking, setUpdateChecking] = useState(false);
@@ -658,13 +661,17 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             >
               <Settings className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={onOpenAdminLogin}
-              className="rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] cursor-pointer"
-            >
-              Admin
-            </button>
+            {onOpenAdminLogin && (
+              <button
+                type="button"
+                onClick={onOpenAdminLogin}
+                title="Admin Login"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 hover:bg-[#13243C] cursor-pointer"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Admin</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onLogout}
@@ -1770,21 +1777,28 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   <span>{updateChecking ? 'Checking...' : 'Check App Update'}</span>
                 </button>
 
-                <a
-                  href={apkDownloadUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3.5 py-2 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 min-h-[38px]"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Install Android APK</span>
-                </a>
+                {!isInstalledApk ? (
+                  <a
+                    href={apkDownloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3.5 py-2 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 min-h-[38px]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Install Android APK</span>
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-2 text-xs font-semibold text-[#34F59B] min-h-[38px]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Auto-Update Active (No Reinstall Needed)</span>
+                  </span>
+                )}
               </div>
 
               <p className="text-[11px] text-[#9CB3D1] flex items-center gap-1.5">
                 <Smartphone className="h-3.5 w-3.5 text-[#00D4FF] shrink-0" />
                 <span>
-                  Admin updates sync automatically into your view-only member portal.
+                  Any Admin data change or app update automatically updates this APK — no repeat download required.
                 </span>
               </p>
 

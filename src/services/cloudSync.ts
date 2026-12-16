@@ -99,6 +99,9 @@ export interface FirestoreErrorInfo {
   };
 }
 
+const DRIVE_ACCESS_TOKEN_KEY = 'rangpur_drive_access_token_v1';
+const DRIVE_TOKEN_EXP_KEY = 'rangpur_drive_token_exp_v1';
+
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
@@ -121,20 +124,52 @@ export function setDriveAccessToken(token: string | null, expiresInSec = 3500): 
   if (!token) {
     cachedDriveAccessToken = null;
     cachedDriveTokenExpiresAtMs = 0;
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(DRIVE_ACCESS_TOKEN_KEY);
+        localStorage.removeItem(DRIVE_TOKEN_EXP_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
     return;
   }
   const safeExpiresInSec = Number.isFinite(expiresInSec) && expiresInSec > 60 ? expiresInSec : 3500;
+  const expiresAtMs = Date.now() + safeExpiresInSec * 1000;
   cachedDriveAccessToken = token;
-  cachedDriveTokenExpiresAtMs = Date.now() + safeExpiresInSec * 1000;
+  cachedDriveTokenExpiresAtMs = expiresAtMs;
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(DRIVE_ACCESS_TOKEN_KEY, token);
+      localStorage.setItem(DRIVE_TOKEN_EXP_KEY, String(expiresAtMs));
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function getDriveAccessToken(): string | null {
+  if (!cachedDriveAccessToken && typeof window !== 'undefined') {
+    try {
+      const savedToken = localStorage.getItem(DRIVE_ACCESS_TOKEN_KEY);
+      const savedExp = Number(localStorage.getItem(DRIVE_TOKEN_EXP_KEY) || '0');
+      if (savedToken && (!savedExp || savedExp > Date.now() + 15_000)) {
+        cachedDriveAccessToken = savedToken;
+        cachedDriveTokenExpiresAtMs = savedExp;
+      } else if (savedToken) {
+        localStorage.removeItem(DRIVE_ACCESS_TOKEN_KEY);
+        localStorage.removeItem(DRIVE_TOKEN_EXP_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   if (cachedDriveAccessToken) {
     if (!cachedDriveTokenExpiresAtMs || cachedDriveTokenExpiresAtMs > Date.now() + 15_000) {
       return cachedDriveAccessToken;
     }
-    cachedDriveAccessToken = null;
-    cachedDriveTokenExpiresAtMs = 0;
+    setDriveAccessToken(null);
   }
   return null;
 }
@@ -276,9 +311,6 @@ export function subscribeAuthUser(
 ): () => void {
   const { auth } = ensureFirebase();
   return onAuthStateChanged(auth, (user) => {
-    if (!user) {
-      clearDriveAccessToken();
-    }
     callback(user, user ? getDriveAccessToken() : null);
   });
 }
@@ -411,7 +443,8 @@ function isInsideIframe(): boolean {
 export async function signInWithGoogleCloud(
   overrideWebsiteUrl?: string,
   loginHintEmail?: string,
-  extraScopes: readonly string[] = []
+  extraScopes: readonly string[] = WORKSPACE_SCOPES,
+  allowScopeFallback = true
 ): Promise<User | null> {
   if (isNativeCapacitor()) {
     const cleanOverride = (overrideWebsiteUrl || '').trim();
@@ -434,16 +467,21 @@ export async function signInWithGoogleCloud(
     );
   }
   const { auth } = ensureFirebase();
-  const provider = new GoogleAuthProvider();
-  for (const scope of extraScopes) {
-    provider.addScope(scope);
-  }
-  const customParams: Record<string, string> = { prompt: 'select_account' };
-  const cleanHint = (loginHintEmail || '').trim();
-  if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
-    customParams.login_hint = cleanHint;
-  }
-  provider.setCustomParameters(customParams);
+  const buildProvider = (scopes: readonly string[]) => {
+    const provider = new GoogleAuthProvider();
+    for (const scope of scopes) {
+      provider.addScope(scope);
+    }
+    const customParams: Record<string, string> = { prompt: 'select_account' };
+    const cleanHint = (loginHintEmail || '').trim();
+    if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
+      customParams.login_hint = cleanHint;
+    }
+    provider.setCustomParameters(customParams);
+    return provider;
+  };
+
+  const provider = buildProvider(extraScopes);
   try {
     const res = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(res);
@@ -456,6 +494,15 @@ export async function signInWithGoogleCloud(
       typeof err === 'object' && err && 'code' in err
         ? String((err as { code?: unknown }).code || '')
         : '';
+
+    if (
+      allowScopeFallback &&
+      extraScopes.length > 0 &&
+      (code === 'auth/access-denied' || code === 'auth/unauthorized-client')
+    ) {
+      const basicRes = await signInWithPopup(auth, buildProvider([]));
+      return basicRes.user;
+    }
 
     if (
       code === 'auth/popup-blocked' ||
@@ -644,7 +691,8 @@ export async function connectGoogleDriveOAuth(
   const user = await signInWithGoogleCloud(
     overrideWebsiteUrl,
     loginHintEmail,
-    WORKSPACE_SCOPES
+    WORKSPACE_SCOPES,
+    false
   );
   if (!user) return null;
   const activeToken = getDriveAccessToken();

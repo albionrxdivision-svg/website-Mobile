@@ -127,8 +127,9 @@ jobs:
         env:
           GITHUB_ACTIONS: 'true'
           VITE_BASE_PATH: '/'
+          VITE_APP_PLATFORM: 'android_apk'
           VITE_PUBLIC_SITE_URL: ${{ steps.site_meta.outputs.site_url }}
-          CAP_SERVER_URL: ${{ (steps.pages_status.outputs.enabled == 'true' && steps.site_meta.outputs.is_release_branch == 'true') && steps.site_meta.outputs.site_url || '' }}
+          CAP_SERVER_URL: ${{ steps.pages_status.outputs.enabled == 'true' && steps.site_meta.outputs.site_url || '' }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           npm run build
