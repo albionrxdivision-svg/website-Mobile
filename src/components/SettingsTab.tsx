@@ -1025,9 +1025,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <h3 className="text-base font-semibold text-[#F8FBFF]">
                     {editingMemberId ? `Edit Member: ${newName || newCode}` : 'Member List Upload & Entry'}
                   </h3>
-                  <p className="text-[11px] text-[#9CB3D1] truncate">
-                    SN · Code · Name · Designation · Area · Market · Role · Mobile · Joining Date · Zone · Active
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1851,9 +1848,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <h3 className="text-base font-semibold text-[#F8FBFF]">
                     Monthly Sales Upload
                   </h3>
-                  <p className="text-xs text-[#9CB3D1] mt-0.5">
-                    Upload Excel (.xlsx / .xls), CSV, Photo Screenshot, or Paste rows directly from Excel.
-                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -2579,10 +2573,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 </span>
               </div>
 
-              <p className="text-sm text-[#9CB3D1]">
-                Any changes made on the website update the mobile app immediately, and any mobile update syncs right back here. Save this live website URL below so the mobile app opens this exact portal.
-              </p>
-
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="url"
@@ -2685,9 +2675,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <h3 className="text-base font-semibold text-[#F8FBFF]">
                 Member Mobile APK &amp; Portal Links
               </h3>
-              <p className="mt-1 text-sm text-[#9CB3D1]">
-                Members sign in via the Android Mobile APK (this Website is for Admin only; Admin can also sign in inside the Mobile App when needed).
-              </p>
               <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-[#9CB3D1] mb-1.5">
@@ -2738,9 +2725,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold text-[#F8FBFF]">Google Cloud Sync</h3>
-                <p className="mt-1 text-sm text-[#9CB3D1]">
-                  Sign in with any Gmail / Google account to automatically sync members, ledger, Taka Joma slips, and monthly sales across devices. Your account stays logged in until you click Disconnect Cloud.
-                </p>
               </div>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium shrink-0 ${
@@ -2763,15 +2747,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <span className="block text-xs font-semibold text-[#F8FBFF]">
                   Auto-Sync Google Account Data (Real-time)
                 </span>
-                <span className="block text-[11px] text-[#9CB3D1]">
-                  Automatically uploads local changes and receives live updates whenever Google Cloud is signed in.
-                  {lastCloudSyncAtMs > 0
-                    ? ` Last synced: ${new Date(lastCloudSyncAtMs).toLocaleTimeString('en-GB', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}`
-                    : ''}
-                </span>
+                {lastCloudSyncAtMs > 0 && (
+                  <span className="block text-[11px] text-[#9CB3D1]">
+                    Last synced:{' '}
+                    {new Date(lastCloudSyncAtMs).toLocaleTimeString('en-GB', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                )}
               </div>
               <input
                 type="checkbox"
@@ -2898,9 +2882,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <h3 className="text-base font-semibold text-[#F8FBFF]">
               JSON Backup, Picture Report &amp; Local Storage
             </h3>
-            <p className="mt-2 text-sm text-[#9CB3D1]">
-              Import or export <code className="font-mono-num text-xs text-[#00D4FF]">rangpur-depot-full-backup.json</code> or download a crisp PNG picture summary.
-            </p>
             <div className="mt-4 flex flex-wrap gap-2.5">
               <label className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[42px] cursor-pointer">
                 <Upload className="h-4 w-4 text-[#00D4FF]" />
@@ -2964,9 +2945,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <h3 className="text-base font-semibold text-[#F8FBFF]">
                   Admin Login ID, Password &amp; Session
                 </h3>
-                <p className="text-xs text-[#9CB3D1] mt-0.5">
-                  Admin Login ID: <code className="font-mono-num text-[#00D4FF]">{appState.adminAuth.loginId || 'rangpur'}</code> (default password: <code className="font-mono-num text-[#D4E2F4]">rangpur</code>) · Full control over all members &amp; depot data.
-                </p>
               </div>
               <button
                 type="button"

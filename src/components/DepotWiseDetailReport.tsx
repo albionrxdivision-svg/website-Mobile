@@ -366,9 +366,6 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
           <h3 className="text-sm sm:text-base font-bold text-[#F8FBFF]">
             {reportData.depotDisplayName} Depot Report
           </h3>
-          <span className="rounded border border-[#243B5E] bg-[#091322] px-2 py-0.5 text-[11px] font-medium text-[#00D4FF]">
-            Code-Linked Live View · {reportData.periodTitle}
-          </span>
           {reportData.pendingCount > 0 && (
             <button
               type="button"

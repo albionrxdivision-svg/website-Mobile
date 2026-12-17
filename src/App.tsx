@@ -2300,12 +2300,6 @@ export default function App() {
         <div className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-6 space-y-5 shadow-2xl">
           <div className="space-y-1 text-center">
             <h1 className="text-lg font-bold text-[#F8FBFF]">RANGPUR DEPOT</h1>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#00D4FF]">
-              Mobile APK Google Sync
-            </p>
-            <p className="pt-2 text-xs text-[#9CB3D1]">
-              Sign in with Google below and you will be returned straight to the mobile app with live Cloud Sync connected.
-            </p>
           </div>
 
           <button

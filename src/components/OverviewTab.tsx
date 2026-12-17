@@ -177,9 +177,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <p className="mt-1 truncate font-mono-num tabular-nums text-sm sm:text-lg md:text-xl font-bold text-[#00D4FF] tracking-tight">
               {formatTaka(topSummary.monthlySales)}
             </p>
-            <p className="mt-0.5 truncate text-[10px] font-medium text-[#738BA8]">
-              MPO · Sr. MPO Value
-            </p>
           </article>
 
           <article
@@ -213,14 +210,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       {/* Depot / Zone Wise: 3 Cards Each (Monthly Sales, Deposit, Dues) */}
       <section aria-label="Depot and Zone wise summary" className="space-y-3 border-t border-[#1E3352] pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-semibold text-[#F8FBFF]">
-              Depot / Zone Wise
-            </h2>
-            <p className="text-xs text-[#738BA8]">
-              {depotWiseRows.length} {depotWiseRows.length === 1 ? 'depot' : 'depots'} · Monthly Sales, Deposit &amp; Dues
-            </p>
-          </div>
+          <h2 className="text-sm sm:text-base font-semibold text-[#F8FBFF]">
+            Depot / Zone Wise
+          </h2>
           <button
             type="button"
             onClick={() => onNavigate('reports')}

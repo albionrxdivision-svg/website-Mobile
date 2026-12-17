@@ -168,7 +168,6 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
         <div className="flex h-[48px] items-center justify-between gap-3 border-b border-[#1D3252] bg-[#070E1A] px-3.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="text-sm font-bold text-[#F8FBFF]">Settings</h2>
-            <span className="truncate text-[11px] text-[#738BA8]">· Depot Configuration</span>
           </div>
           <button
             type="button"

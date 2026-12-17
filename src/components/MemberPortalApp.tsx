@@ -622,11 +622,6 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 View Only
               </span>
             </div>
-            <p className="text-[11px] text-[#9CB3D1] truncate">
-              {[member.code ? `Code ${member.code}` : '', member.designation, member.area]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
@@ -692,18 +687,11 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             {/* Hero Summary Card */}
             <section className="w-full rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-bold text-[#F8FBFF]">{member.name}</h2>
-                    <span className="rounded border border-[#00D4FF]/40 bg-[#091322] px-2 py-0.5 font-mono-num text-xs font-semibold text-[#00D4FF]">
-                      Code: {member.code || '-'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#9CB3D1]">
-                    {[member.designation, member.area, member.market, member.depot || member.zone]
-                      .filter(Boolean)
-                      .join(' · ') || 'RANGPUR DEPOT Member'}
-                  </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-[#F8FBFF]">{member.name}</h2>
+                  <span className="rounded border border-[#00D4FF]/40 bg-[#091322] px-2 py-0.5 font-mono-num text-xs font-semibold text-[#00D4FF]">
+                    Code: {member.code || '-'}
+                  </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {onSubmitDeposit && (
@@ -930,14 +918,9 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             {isAsm && (asmMonthSummary || asmAllTimeSummary) && (
               <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#F8FBFF]">
-                      {asmDepotLabel} Depot Only — ASM Summary
-                    </h3>
-                    <p className="text-xs text-[#9CB3D1]">
-                      {formatDisplayMonth(selectedMonth)} &amp; All-Time {asmDepotLabel} Depot Sale Value &amp; Sales TP
-                    </p>
-                  </div>
+                  <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                    {asmDepotLabel} Depot Only — ASM Summary
+                  </h3>
                   <span className="rounded border border-violet-400/50 bg-[#331B5E] px-2 py-0.5 text-[11px] font-bold text-violet-200">
                     {asmDepotLabel} Depot
                   </span>
@@ -1163,14 +1146,9 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             {onSubmitDeposit && (
               <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-semibold text-[#F8FBFF]">
-                      Submit Collection (Taka Joma)
-                    </h2>
-                    <p className="text-xs text-[#9CB3D1] mt-0.5">
-                      Submits directly under Code <strong className="font-mono-num text-[#00D4FF]">{member.code || '-'}</strong> and updates Depot Bank Statement by date.
-                    </p>
-                  </div>
+                  <h2 className="text-base font-semibold text-[#F8FBFF]">
+                    Submit Collection (Taka Joma)
+                  </h2>
                 </div>
                 <form
                   onSubmit={(e) => void handleMemberDepositSubmit(e)}
@@ -1392,14 +1370,9 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
           <div className="space-y-4">
             <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-semibold text-[#F8FBFF]">
-                    Depot Payment Numbers
-                  </h2>
-                  <p className="text-xs text-[#9CB3D1] mt-0.5">
-                    Copy an active depot account number below. Admin records and approves all Taka Joma entries.
-                  </p>
-                </div>
+                <h2 className="text-base font-semibold text-[#F8FBFF]">
+                  Depot Payment Numbers
+                </h2>
                 <span
                   className={`text-xs font-semibold ${
                     appState.onlinePaymentConfig.isOnlinePaymentEnabled
@@ -1464,14 +1437,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             {/* Member Profile Card */}
             <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold text-[#F8FBFF]">{member.name}</h2>
-                  <p className="text-xs text-[#9CB3D1]">
-                    {[member.designation, member.role, member.depot || member.zone]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
+                <h2 className="text-lg font-bold text-[#F8FBFF]">{member.name}</h2>
                 <div className="flex items-center gap-2">
                   <span className="rounded border border-[#00D4FF]/35 bg-[#091322] px-2.5 py-1 text-[11px] font-semibold text-[#00D4FF]">
                     View Only
@@ -1562,16 +1528,11 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
 
             {/* Change Login ID (Code) & Password */}
             <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-[#00D4FF]" />
-                  <h3 className="text-sm font-semibold text-[#F8FBFF]">
-                    Change Login ID (Code) &amp; Password
-                  </h3>
-                </div>
-                <p className="mt-1 text-xs text-[#9CB3D1]">
-                  Update your Login ID (Code) or set a new password. Your existing sales and deposit history stays linked to your new Code automatically.
-                </p>
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[#00D4FF]" />
+                <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                  Change Login ID (Code) &amp; Password
+                </h3>
               </div>
 
               <form onSubmit={handleUpdateCredentials} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1794,13 +1755,6 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   </span>
                 )}
               </div>
-
-              <p className="text-[11px] text-[#9CB3D1] flex items-center gap-1.5">
-                <Smartphone className="h-3.5 w-3.5 text-[#00D4FF] shrink-0" />
-                <span>
-                  Any Admin data change or app update automatically updates this APK — no repeat download required.
-                </span>
-              </p>
 
               {syncNotice && <p className="text-xs font-medium text-[#34F59B]">{syncNotice}</p>}
               {updateNotice && <p className="text-xs font-medium text-[#00D4FF]">{updateNotice}</p>}

@@ -398,24 +398,34 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       return <p className="py-8 text-center text-sm text-[#9CB3D1]">{emptyLabel}</p>;
     }
     return (
-      <div className="overflow-x-auto rounded-lg border border-[#1E3352]">
-        <table className="w-full border-collapse text-left text-xs sm:text-sm">
+      <div className="max-h-[72dvh] overflow-auto rounded-lg border border-[#1E3352]">
+        <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
           <thead>
             <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Group / Area</th>
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Leader · Team</th>
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">%</th>
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">
+              <th className="sticky top-0 left-0 z-30 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
+                Group / Area
+              </th>
+              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">
+                Leader · Team
+              </th>
+              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+                %
+              </th>
+              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
                 {showSalesTpCol ? 'Sale Value' : 'Sales'}
               </th>
               {showSalesTpCol && (
-                <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">
+                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
                   Sales TP
                 </th>
               )}
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Approved Deposit</th>
-              <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Dues</th>
-              <th className="no-print border-b border-[#1E3352] px-2.5 py-2.5 text-center whitespace-nowrap">
+              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+                Approved Deposit
+              </th>
+              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+                Dues
+              </th>
+              <th className="no-print sticky top-0 right-0 z-30 bg-[#091322] border-b border-l border-[#1E3352] px-2.5 py-2.5 text-center whitespace-nowrap shadow-[-3px_0_6px_rgba(7,14,26,0.45)]">
                 PNG
               </th>
             </tr>
@@ -428,6 +438,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 depotIndexMap.get(grp.title.trim().toLowerCase()) ??
                 idx;
               const depotTheme = colorByDepot ? getDepotVisualTheme(grp.key, depotIdx) : null;
+              const stickyCellBg = depotTheme
+                ? depotTheme.stickyCellClass
+                : 'bg-[#0E1B2E] group-hover:bg-[#13243C]';
               const areaMap = new Map<string, typeof grp.members>();
               for (const m of grp.members) {
                 const areaLabel = m.area.trim();
@@ -449,11 +462,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <React.Fragment key={grp.key}>
                   <tr
                     onClick={() => toggleGroup(grp.key)}
-                    className={`${
-                      depotTheme ? depotTheme.tableRowClass : 'hover:bg-[#13243C]/65'
+                    className={`group ${
+                      depotTheme ? depotTheme.tableRowClass : 'bg-[#0E1B2E] hover:bg-[#13243C]'
                     } transition-colors cursor-pointer`}
                   >
-                    <td className="border-b border-r border-[#172842] px-3 py-2.5 font-semibold text-[#F8FBFF] whitespace-nowrap">
+                    <td
+                      className={`sticky left-0 z-10 border-b border-r border-[#172842] px-3 py-2.5 font-semibold text-[#F8FBFF] whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)] ${stickyCellBg}`}
+                    >
                       <span className="inline-flex items-center gap-2">
                         {isOpen ? (
                           <ChevronDown className="h-4 w-4 text-[#00D4FF] shrink-0" />
@@ -504,7 +519,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     >
                       {grp.advance > 0 ? `Adv: ${formatTaka(grp.advance)}` : formatTaka(grp.dues)}
                     </td>
-                    <td className="no-print border-b border-[#172842] px-2.5 py-2 text-center whitespace-nowrap">
+                    <td
+                      className={`no-print sticky right-0 z-10 border-b border-l border-[#172842] px-2.5 py-2 text-center whitespace-nowrap shadow-[-3px_0_6px_rgba(7,14,26,0.45)] ${stickyCellBg}`}
+                    >
                       <button
                         type="button"
                         onClick={(e) => {
@@ -576,31 +593,43 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                             )}
                           </div>
                         </div>
-                        <div className="overflow-x-auto rounded-lg border border-[#1E3352]">
-                          <table className="w-full border-collapse text-left text-xs">
+                        <div className="max-h-[46dvh] overflow-auto rounded-lg border border-[#1E3352]">
+                          <table className="w-full border-separate border-spacing-0 text-left text-xs">
                             <thead>
                               <tr className="bg-[#091322] text-[#9CB3D1] font-semibold">
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Member</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Role</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Area</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Code</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Sales (TP+VAT)</th>
-                                <th className="border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Approved Deposit</th>
-                                <th className="border-b border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Dues</th>
+                                <th className="sticky top-0 left-0 z-30 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">Member</th>
+                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Role</th>
+                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Area</th>
+                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Code</th>
+                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Sales (TP+VAT)</th>
+                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Approved Deposit</th>
+                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Dues</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {grp.members.map((m) => {
+                              {grp.members.map((m, mIdx) => {
                                 const roleStyle = getRoleRowStyle(m.designation);
                                 const isLeaderTier =
                                   roleStyle.tier === 'AM' ||
                                   roleStyle.tier === 'ASM' ||
                                   roleStyle.tier === 'RSC' ||
                                   roleStyle.tier === 'RSM';
+                                const stickyMemberBg =
+                                  roleStyle.tier === 'AM'
+                                    ? 'bg-[#4A2F08]'
+                                    : roleStyle.tier === 'ASM'
+                                      ? 'bg-[#331B5E]'
+                                      : roleStyle.tier === 'RSC'
+                                        ? 'bg-[#0B4354]'
+                                        : roleStyle.tier === 'RSM'
+                                          ? 'bg-[#54162C]'
+                                          : mIdx % 2 === 0
+                                            ? 'bg-[#091322]'
+                                            : 'bg-[#0D1A2E]';
                                 return (
                                   <tr key={m.memberId} className={`${roleStyle.trClass} transition-colors`}>
                                     <td
-                                      className={`border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                                      className={`sticky left-0 z-10 border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)] ${stickyMemberBg} ${roleStyle.firstCellBorderClass}`}
                                     >
                                       {m.name}
                                     </td>
@@ -654,30 +683,30 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {showMpoFooter && (
             <tfoot>
               <tr className="bg-[#091322] font-bold text-xs sm:text-sm">
-                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF]">
+                <td className="sticky bottom-0 left-0 z-30 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF] whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
                   Total MPO ({mpoTotals.memberCount})
                 </td>
-                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
                   MPO Sales Total Only
                 </td>
-                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF]">
+                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
                   {mpoTotals.collectionPercent}%
                 </td>
-                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF]">
+                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
                   {formatTaka(mpoTotals.totalTpPlusVat)}
                 </td>
                 {showSalesTpCol && (
-                  <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B]">
+                  <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
                     {formatTaka(mpoTotals.totalTpSales)}
                   </td>
                 )}
-                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B]">
+                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
                   {formatTaka(mpoTotals.approvedJoma)}
                 </td>
-                <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#FB7185]">
+                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#FB7185] whitespace-nowrap">
                   {formatTaka(mpoTotals.dues)}
                 </td>
-                <td className="no-print border-t-2 border-[#243B5E] px-2.5 py-2.5 text-center" />
+                <td className="no-print sticky bottom-0 right-0 z-30 bg-[#091322] border-t-2 border-l border-[#243B5E] px-2.5 py-2.5 text-center shadow-[-3px_0_6px_rgba(7,14,26,0.45)]" />
               </tr>
             </tfoot>
           )}
@@ -990,42 +1019,37 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* 2b. Depot Wise Report */}
           {selectedCategory === 'depot_wise' && (
             <div className="p-4 sm:p-5 space-y-3">
-              <div className="no-print flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-[#9CB3D1]">
-                  Expand any Depot row to view its team hierarchy and download Depot or Area PNGs:
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadGroupedSummaryPng({
-                        selectedMonth,
-                        reportTitle: 'Depot Wise Report',
-                        rows: depotWiseRows,
-                        allScopedItems,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
-                  >
-                    <ImageDown className="h-3.5 w-3.5" />
-                    <span>Depot Wise PNG</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadGroupedSummaryPng({
-                        selectedMonth,
-                        reportTitle: 'Depot Wise — Area Summary',
-                        rows: areaRoleReport.rows,
-                        allScopedItems,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
-                  >
-                    <ImageDown className="h-3.5 w-3.5" />
-                    <span>Area-Wise PNG</span>
-                  </button>
-                </div>
+              <div className="no-print flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadGroupedSummaryPng({
+                      selectedMonth,
+                      reportTitle: 'Depot Wise Report',
+                      rows: depotWiseRows,
+                      allScopedItems,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                >
+                  <ImageDown className="h-3.5 w-3.5" />
+                  <span>Depot Wise PNG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadGroupedSummaryPng({
+                      selectedMonth,
+                      reportTitle: 'Depot Wise — Area Summary',
+                      rows: areaRoleReport.rows,
+                      allScopedItems,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                >
+                  <ImageDown className="h-3.5 w-3.5" />
+                  <span>Area-Wise PNG</span>
+                </button>
               </div>
               {renderGroupedRows(depotWiseRows, 'No depot records found.', true, true)}
             </div>
@@ -1034,42 +1058,37 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* 3. ASM Depot Wise Report */}
           {selectedCategory === 'asm_depot_wise' && (
             <div className="p-4 sm:p-5 space-y-3">
-              <div className="no-print flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-[#9CB3D1]">
-                  Expand a Depot row for Area-wise PNG downloads, or export full Depot / Area summaries:
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadGroupedSummaryPng({
-                        selectedMonth,
-                        reportTitle: 'ASM Depot Wise Report',
-                        rows: asmDepotRows,
-                        allScopedItems,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
-                  >
-                    <ImageDown className="h-3.5 w-3.5" />
-                    <span>Group / Depot PNG</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadGroupedSummaryPng({
-                        selectedMonth,
-                        reportTitle: 'ASM Depot Wise — Area Summary',
-                        rows: areaRoleReport.rows,
-                        allScopedItems,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
-                  >
-                    <ImageDown className="h-3.5 w-3.5" />
-                    <span>Area-Wise PNG</span>
-                  </button>
-                </div>
+              <div className="no-print flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadGroupedSummaryPng({
+                      selectedMonth,
+                      reportTitle: 'ASM Depot Wise Report',
+                      rows: asmDepotRows,
+                      allScopedItems,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                >
+                  <ImageDown className="h-3.5 w-3.5" />
+                  <span>Group / Depot PNG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadGroupedSummaryPng({
+                      selectedMonth,
+                      reportTitle: 'ASM Depot Wise — Area Summary',
+                      rows: areaRoleReport.rows,
+                      allScopedItems,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                >
+                  <ImageDown className="h-3.5 w-3.5" />
+                  <span>Area-Wise PNG</span>
+                </button>
               </div>
               {renderGroupedRows(asmDepotRows, 'No depot records found.', true, true)}
             </div>

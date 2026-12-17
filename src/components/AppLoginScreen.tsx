@@ -92,13 +92,6 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
             <h1 className="text-xl font-bold tracking-tight text-[#F8FBFF]">
               RANGPUR DEPOT
             </h1>
-            <p className="text-xs font-medium tracking-wider uppercase text-[#00D4FF]">
-              {!isMobileApk
-                ? 'Admin Web Portal'
-                : preferAdminPrompt
-                  ? 'Admin Login · Mobile App'
-                  : 'Mobile App · Member & Admin'}
-            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -170,12 +163,6 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
                     : 'Sign In'}
               </span>
             </button>
-
-            <p className="text-center text-[11px] text-[#738BA8]">
-              {isMobileApk
-                ? 'Auto-login stays active on this Mobile App until you tap Logout.'
-                : 'Website is exclusively for Admin. Members sign in via the Mobile APK.'}
-            </p>
           </form>
 
           {(!cloudUser || cloudError) && (

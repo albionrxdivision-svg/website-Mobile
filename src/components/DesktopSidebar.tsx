@@ -59,9 +59,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           <span className="block text-base font-bold tracking-tight text-[#F8FBFF] whitespace-nowrap">
             RANGPUR DEPOT
           </span>
-          <span className="block text-[11px] font-medium text-[#738BA8] whitespace-nowrap">
-            Admin Web Portal
-          </span>
         </button>
       </div>
 

@@ -390,10 +390,6 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
               <h3 className="text-base font-semibold text-[#F8FBFF]">
                 Google Drive Data Storage
               </h3>
-              <p className="text-xs text-[#9CB3D1]">
-                Store and restore depot records inside your Google Drive folder{' '}
-                <span className="text-[#D4E2F4] font-medium">&ldquo;{DRIVE_FOLDER_NAME}&rdquo;</span>
-              </p>
             </div>
           </div>
 
