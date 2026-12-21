@@ -11,6 +11,7 @@ interface AuthorizedDomainAlertProps {
 const FIREBASE_AUTH_SETTINGS_URL = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/settings`;
 const GCP_AUTH_AUDIENCE_URL = `https://console.cloud.google.com/auth/audience?project=${FIREBASE_PROJECT_ID}`;
 const GCP_OAUTH_CONSENT_URL = `https://console.cloud.google.com/apis/credentials/consent?project=${FIREBASE_PROJECT_ID}`;
+const GCP_CREDENTIALS_URL = `https://console.cloud.google.com/apis/credentials?project=${FIREBASE_PROJECT_ID}`;
 const GCP_DRIVE_API_URL = `https://console.cloud.google.com/apis/library/drive.googleapis.com?project=${FIREBASE_PROJECT_ID}`;
 
 export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
@@ -195,6 +196,15 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Open Firebase Authorized Domains</span>
             </a>
+            <a
+              href={GCP_CREDENTIALS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Open OAuth JS Origins (Drive)</span>
+            </a>
             {publicBrowserUrl && !currentAppUrl.startsWith(publicBrowserUrl) && (
               <a
                 href={publicBrowserUrl}
@@ -207,6 +217,13 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               </a>
             )}
           </div>
+          {currentHost && currentHost !== 'localhost' && currentHost !== 'appassets.local' && (
+            <p className="text-[10px] text-[#94A3B8] leading-relaxed">
+              For Google Drive on GitHub Pages, also add{' '}
+              <code className="font-mono-num text-[#D4E2F4]">https://{currentHost}</code> under{' '}
+              <strong>OAuth 2.0 Client ID → Authorized JavaScript origins</strong> in Google Cloud Console.
+            </p>
+          )}
         </div>
       )}
 

@@ -779,16 +779,16 @@ export async function signInWithGoogleCloud(
       } catch {
         // Fall through to Layer 2 Authorized Web Auth Bridge
       }
-      // Layer 2: Use authorized Web Auth Bridge popup (requires bridge origin to be live & authorized)
+      // Layer 2: Use authorized Web Auth Bridge popup (requires bridge origin to be published & live)
       try {
         return await signInWithGoogleViaWebBridge(loginHintEmail, isDriveFlow);
       } catch (bridgeErr: unknown) {
         const bridgeMsg =
           bridgeErr instanceof Error ? bridgeErr.message : String(bridgeErr || '');
         const enriched = new Error(
-          bridgeMsg
-            ? `${bridgeMsg} (To enable direct login on "${window.location.hostname}", add it under Firebase Authorized domains.)`
-            : `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
+          `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.${
+            bridgeMsg ? ` (${bridgeMsg})` : ''
+          }`
         ) as Error & { code?: string };
         enriched.code = 'auth/unauthorized-domain';
         throw enriched;
