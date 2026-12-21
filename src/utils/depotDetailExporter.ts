@@ -14,6 +14,14 @@ function fmtNum(val: number): string {
   });
 }
 
+function getDisplayOpening(row: { openingBalance: number; duesBalance: number }): number {
+  return Math.abs(Number(row.duesBalance) || 0) < 0.005 ? 0 : row.openingBalance;
+}
+
+function getDisplayTotal(row: { total: number; duesBalance: number }): number {
+  return Math.abs(Number(row.duesBalance) || 0) < 0.005 ? 0 : row.total;
+}
+
 function getSheet2RowTotal(row: {
   dailyAmounts: Record<string, number>;
   rawBankCollection?: number;
@@ -731,7 +739,7 @@ function buildEmployeeDuesSheetSpec(
       hAlign: 'center',
     });
 
-    sheet.setNumber(rowIdx, 4, r.openingBalance, {
+    sheet.setNumber(rowIdx, 4, getDisplayOpening(r), {
       fontId: baseFont,
       fillId,
       borderId,
@@ -744,7 +752,7 @@ function buildEmployeeDuesSheetSpec(
       { fontId: baseFont, fillId, borderId, hAlign: 'right' },
       !isSub
     );
-    sheet.setNumber(rowIdx, 6, r.total, {
+    sheet.setNumber(rowIdx, 6, getDisplayTotal(r), {
       fontId: FONT.BOLD,
       fillId,
       borderId,
@@ -1530,9 +1538,9 @@ export function exportEmployeeDuesCollectionCsv(
         r.name,
         r.designation,
         r.area,
-        r.openingBalance,
+        getDisplayOpening(r),
         r.sales,
-        r.total,
+        getDisplayTotal(r),
         r.returnAmt,
         r.salaryAmt,
         r.settlementAmt,
@@ -1770,9 +1778,9 @@ export function downloadEmployeeDuesCollectionPng(
       r.name,
       r.designation,
       r.area || '-',
-      fmtNum(r.openingBalance),
+      fmtNum(getDisplayOpening(r)),
       isReg || isArea ? fmtNum(r.sales) : r.sales ? fmtNum(r.sales) : '',
-      fmtNum(r.total),
+      fmtNum(getDisplayTotal(r)),
       isReg || isArea ? fmtNum(r.returnAmt) : r.returnAmt ? fmtNum(r.returnAmt) : '',
       isReg || isArea ? fmtNum(r.salaryAmt) : r.salaryAmt ? fmtNum(r.salaryAmt) : '',
       isReg || isArea ? fmtNum(r.settlementAmt) : r.settlementAmt ? fmtNum(r.settlementAmt) : '',

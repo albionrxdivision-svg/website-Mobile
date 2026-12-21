@@ -129,6 +129,14 @@ function fmtNum(val: number, blankIfZero = false): string {
   });
 }
 
+function getDisplayOpeningBalance(row: DepotDetailEmployeeRow): number {
+  return Math.abs(Number(row.duesBalance) || 0) < 0.005 ? 0 : row.openingBalance;
+}
+
+function getDisplayTotal(row: DepotDetailEmployeeRow): number {
+  return Math.abs(Number(row.duesBalance) || 0) < 0.005 ? 0 : row.total;
+}
+
 function getActualRowCollection(row: DepotDetailEmployeeRow): number {
   const dailySum = Object.values(row.dailyAmounts || {}).reduce(
     (acc, val) => acc + (Number(val) || 0),
@@ -357,9 +365,12 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
       regionSummaryRows,
       allDateTotals,
       grandTotalCollection: mpoGrandRows.reduce((a, r) => a + r.bankCollection, 0),
-      totalOpeningBalance: mpoGrandRows.reduce((a, r) => a + r.openingBalance, 0),
+      totalOpeningBalance: mpoGrandRows.reduce(
+        (a, r) => a + getDisplayOpeningBalance(r),
+        0
+      ),
       totalSales: mpoGrandRows.reduce((a, r) => a + r.sales, 0),
-      totalCombined: mpoGrandRows.reduce((a, r) => a + r.total, 0),
+      totalCombined: mpoGrandRows.reduce((a, r) => a + getDisplayTotal(r), 0),
       totalReturn: mpoGrandRows.reduce((a, r) => a + r.returnAmt, 0),
       totalSalary: mpoGrandRows.reduce((a, r) => a + r.salaryAmt, 0),
       totalSettlement: mpoGrandRows.reduce((a, r) => a + r.settlementAmt, 0),
@@ -976,7 +987,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 className="w-20 rounded border border-slate-400 bg-yellow-50 px-1 py-0.5 text-right text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
                               />
                             ) : (
-                              fmtNum(row.openingBalance)
+                              fmtNum(getDisplayOpeningBalance(row))
                             )}
                           </td>
 
@@ -987,7 +998,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
                           {/* Total */}
                           <td className="border-b border-r border-slate-300 px-2 py-1 text-right font-mono-num font-bold whitespace-nowrap">
-                            {fmtNum(row.total)}
+                            {fmtNum(getDisplayTotal(row))}
                           </td>
 
                           {/* Return, Salary, Settlement, Others */}
