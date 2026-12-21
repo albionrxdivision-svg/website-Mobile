@@ -686,16 +686,14 @@ export async function signInWithGoogleCloud(
     for (const scope of scopes) {
       provider.addScope(scope);
     }
-    const customParams: Record<string, string> = {};
+    const customParams: Record<string, string> = {
+      prompt: 'select_account',
+    };
     const cleanHint = (loginHintEmail || '').trim();
-    if (loginHintEmail === '') {
-      customParams.prompt = 'select_account';
-    } else if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
+    if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
       customParams.login_hint = cleanHint;
     }
-    if (Object.keys(customParams).length > 0) {
-      provider.setCustomParameters(customParams);
-    }
+    provider.setCustomParameters(customParams);
     return provider;
   };
 

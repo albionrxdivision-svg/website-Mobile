@@ -352,7 +352,7 @@ export const AppLoginScreen: React.FC<AppLoginScreenProps> = ({
                 <button
                   type="button"
                   disabled={cloudBusy}
-                  onClick={() => void onGoogleSignIn(preferredCloudEmail || undefined)}
+                  onClick={() => void onGoogleSignIn('')}
                   className="gsi-material-button w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-[#747775] bg-white px-3 py-2 text-xs font-semibold text-[#1F1F1F] hover:bg-[#F5F7FA] disabled:opacity-60 min-h-[42px] cursor-pointer"
                 >
                   <svg

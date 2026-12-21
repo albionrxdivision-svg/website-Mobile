@@ -589,7 +589,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 onClick={() => {
                   onClearDriveError();
                   setPanelError('');
-                  void onConnectDrive(cloudUser?.email || preferredCloudEmail || undefined);
+                  void onConnectDrive(cloudUser?.email || '');
                 }}
                 className="gsi-material-button inline-flex items-center gap-3 rounded-lg border border-[#747775] bg-white px-4 py-2 text-sm font-medium text-[#1F1F1F] shadow-sm hover:bg-[#F5F7FA] disabled:opacity-60 min-h-[42px] cursor-pointer"
               >
