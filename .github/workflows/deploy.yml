@@ -75,11 +75,12 @@ jobs:
         continue-on-error: true
         with:
           enablement: true
+          token: ${{ secrets.PAGES_TOKEN || github.token }}
 
       - name: Resolve GitHub Pages URL, Base Path & Branch Mode
         id: site_meta
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PAGES_TOKEN || github.token }}
           CFG_OUTCOME: ${{ steps.pages_setup.outcome }}
           CFG_BASE_URL: ${{ steps.pages_setup.outputs.base_url }}
           CFG_BASE_PATH: ${{ steps.pages_setup.outputs.base_path }}
@@ -230,7 +231,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload GitHub Pages Artifact
-        if: steps.site_meta.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch'
+        if: steps.pages_status.outputs.enabled == 'true' && (steps.site_meta.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist-pages
@@ -245,14 +246,14 @@ jobs:
             echo "- **GitHub Release APK:** ${{ github.server_url }}/${{ github.repository }}/releases/tag/latest"
             echo "- **Pages Enabled:** ${{ steps.pages_status.outputs.enabled }} (\`${{ steps.site_meta.outputs.pages_reason }}\`)"
             if [ "${{ steps.pages_status.outputs.enabled }}" != "true" ]; then
-              echo "- **Action Needed:** Open [${{ github.server_url }}/${{ github.repository }}/settings/pages](${{ github.server_url }}/${{ github.repository }}/settings/pages) → **Build and deployment → Source** → select **GitHub Actions**."
-              echo "- **Private Repo?** On GitHub Free plan, GitHub Pages requires the repo to be **Public** (Settings → General → Change visibility → Public)."
+              echo "- **Action Needed (1-time setup):** Open [${{ github.server_url }}/${{ github.repository }}/settings/pages](${{ github.server_url }}/${{ github.repository }}/settings/pages) → **Build and deployment → Source** → select **GitHub Actions**."
+              echo "- Then click **Re-run all jobs** (or push again) and the live website will go online automatically."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-pages:
     needs: build-apk
-    if: needs.build-apk.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.build-apk.outputs.pages_enabled == 'true' && (needs.build-apk.outputs.is_release_branch == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -262,12 +263,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Verify GitHub Pages Enabled
-        if: needs.build-apk.outputs.pages_enabled != 'true'
-        run: |
-          echo "::error::GitHub Pages is NOT enabled for ${{ github.repository }}. Enable it at ${{ github.server_url }}/${{ github.repository }}/settings/pages (Source: GitHub Actions). On GitHub Free, the repo must be Public."
-          exit 1
-
       - name: Deploy Website & APK Download to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
