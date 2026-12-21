@@ -31,6 +31,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   initializeFirestore,
   limit,
   memoryLocalCache,
@@ -65,6 +66,42 @@ export const FIRESTORE_DATABASE_ID = RAW_FIRESTORE_DATABASE_ID || '';
 export const DEFAULT_CLOUD_SYNC_EMAIL = '';
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const WORKSPACE_SCOPES = [GOOGLE_DRIVE_SCOPE] as const;
+
+export const DEFAULT_WEB_AUTH_BRIDGE_ORIGIN =
+  'https://ais-pre-btgdmdznddcfkdqv5ri5nb-694116387771.asia-northeast1.run.app';
+export const WEB_AUTH_MSG_TYPE = 'rangpur_depot_web_auth';
+const ALLOWED_WEB_AUTH_RETURN_HOSTS = new Set<string>([
+  'albionrxdivision-svg.github.io',
+]);
+
+export function getWebAuthBridgeOrigin(): string {
+  const configured = String(import.meta.env.VITE_AUTH_BRIDGE_URL || '').trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:') return parsed.origin;
+    } catch {
+      // Fall through to default
+    }
+  }
+  return DEFAULT_WEB_AUTH_BRIDGE_ORIGIN;
+}
+
+export function isAllowedWebAuthReturnOrigin(rawOrigin: string): boolean {
+  if (!rawOrigin || typeof rawOrigin !== 'string') return false;
+  try {
+    const parsed = new URL(rawOrigin);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (ALLOWED_WEB_AUTH_RETURN_HOSTS.has(host)) return true;
+    if (typeof window !== 'undefined' && host === window.location.hostname.toLowerCase()) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 const COL_TRANSACTIONS = 'transactions';
 const COL_MEMBERS = 'members';
@@ -388,6 +425,165 @@ export async function signInWithGoogleForApkBridge(loginHintEmail?: string): Pro
   }
 }
 
+export async function signInWithGoogleForWebBridge(
+  includeDriveScope = false,
+  loginHintEmail?: string
+): Promise<{ idToken?: string; accessToken?: string; email?: string }> {
+  const { auth } = ensureFirebase();
+  const provider = new GoogleAuthProvider();
+  if (includeDriveScope) {
+    for (const scope of WORKSPACE_SCOPES) {
+      provider.addScope(scope);
+    }
+  }
+  const customParams: Record<string, string> = {};
+  const cleanHint = (loginHintEmail || '').trim();
+  if (loginHintEmail === '') {
+    customParams.prompt = 'select_account';
+  } else if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
+    customParams.login_hint = cleanHint;
+  }
+  if (Object.keys(customParams).length > 0) {
+    provider.setCustomParameters(customParams);
+  }
+  const res = await signInWithPopup(auth, provider);
+  const cred = GoogleAuthProvider.credentialFromResult(res);
+  if (!cred?.idToken && !cred?.accessToken) {
+    throw new Error('Could not obtain Google sign-in token.');
+  }
+  return {
+    idToken: cred.idToken || undefined,
+    accessToken: cred.accessToken || undefined,
+    email: res.user.email || undefined,
+  };
+}
+
+export async function signInWithGoogleViaWebBridge(
+  loginHintEmail?: string,
+  includeDriveScope = false
+): Promise<User> {
+  if (typeof window === 'undefined') {
+    throw new Error('Web Auth Bridge requires a browser window.');
+  }
+  const bridgeOrigin = getWebAuthBridgeOrigin();
+  if (bridgeOrigin === window.location.origin) {
+    throw new Error(
+      `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
+    );
+  }
+
+  const params = new URLSearchParams({
+    web_auth_bridge: '1',
+    origin: window.location.origin,
+    scope: includeDriveScope ? 'drive' : 'basic',
+  });
+  if (loginHintEmail === '') {
+    params.set('select_account', '1');
+  } else if (loginHintEmail && loginHintEmail.trim()) {
+    params.set('hint', loginHintEmail.trim());
+  }
+  const bridgeUrl = `${bridgeOrigin}/?${params.toString()}`;
+
+  const width = 500;
+  const height = 640;
+  const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
+  const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
+  const popup = window.open(
+    bridgeUrl,
+    'rangpur_depot_google_auth_bridge',
+    `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+  );
+  if (!popup) {
+    throw new Error(
+      'Popup was blocked by your browser. Please allow popups for this site and click Sign in with Google again.'
+    );
+  }
+
+  const tokenPayload = await new Promise<{
+    idToken?: string;
+    accessToken?: string;
+    email?: string;
+  }>((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      window.removeEventListener('message', onMessage);
+      window.clearInterval(closedPoll);
+      window.clearTimeout(timeoutId);
+    };
+    const finishOk = (data: { idToken?: string; accessToken?: string; email?: string }) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(data);
+    };
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== bridgeOrigin) return;
+      if (event.source !== popup) return;
+      const data = event.data as {
+        type?: string;
+        idToken?: string;
+        accessToken?: string;
+        email?: string;
+        error?: string;
+      } | null;
+      if (!data || data.type !== WEB_AUTH_MSG_TYPE) return;
+      if (data.error) {
+        finishErr(new Error(data.error));
+        return;
+      }
+      if (!data.idToken && !data.accessToken) {
+        finishErr(new Error('Google Sign-In bridge did not return credentials.'));
+        return;
+      }
+      finishOk({
+        idToken: data.idToken,
+        accessToken: data.accessToken,
+        email: data.email,
+      });
+    };
+
+    window.addEventListener('message', onMessage);
+    const closedPoll = window.setInterval(() => {
+      if (popup.closed) {
+        finishErr(
+          new Error('Google Sign-In window was closed before finishing. Please try again.')
+        );
+      }
+    }, 450);
+    const timeoutId = window.setTimeout(() => {
+      finishErr(new Error('Google Sign-In timed out. Please try again.'));
+    }, 180_000);
+  });
+
+  const { auth } = ensureFirebase();
+  let res;
+  try {
+    const credential = GoogleAuthProvider.credential(
+      tokenPayload.idToken || null,
+      tokenPayload.accessToken || undefined
+    );
+    res = await signInWithCredential(auth, credential);
+  } catch (credErr) {
+    if (tokenPayload.accessToken && tokenPayload.idToken) {
+      const accessOnlyCred = GoogleAuthProvider.credential(null, tokenPayload.accessToken);
+      res = await signInWithCredential(auth, accessOnlyCred);
+    } else {
+      throw credErr;
+    }
+  }
+  if (tokenPayload.accessToken && includeDriveScope) {
+    setDriveAccessToken(tokenPayload.accessToken);
+  }
+  return res.user;
+}
+
 export function setupCapacitorGoogleAuthListener(
   onUser: (user: User) => void,
   onError: (err: unknown) => void
@@ -569,6 +765,36 @@ export async function signInWithGoogleCloud(
       );
     }
 
+    if (code === 'auth/unauthorized-domain') {
+      // Layer 1: Try Google Identity Services OAuth -> signInWithCredential (bypasses Firebase Authorized Domains)
+      const isDriveFlow = extraScopes.includes(GOOGLE_DRIVE_SCOPE);
+      try {
+        const loaded = await loadGoogleGsiScript();
+        if (loaded && (window as GoogleGsiWindow).google?.accounts?.oauth2?.initTokenClient) {
+          const gsiRes = await requestDriveAccessViaGsi(loginHintEmail, true);
+          if (gsiRes?.user) {
+            return gsiRes.user;
+          }
+        }
+      } catch {
+        // Fall through to Layer 2 Authorized Web Auth Bridge
+      }
+      // Layer 2: Use authorized Web Auth Bridge popup (requires bridge origin to be live & authorized)
+      try {
+        return await signInWithGoogleViaWebBridge(loginHintEmail, isDriveFlow);
+      } catch (bridgeErr: unknown) {
+        const bridgeMsg =
+          bridgeErr instanceof Error ? bridgeErr.message : String(bridgeErr || '');
+        const enriched = new Error(
+          bridgeMsg
+            ? `${bridgeMsg} (To enable direct login on "${window.location.hostname}", add it under Firebase Authorized domains.)`
+            : `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
+        ) as Error & { code?: string };
+        enriched.code = 'auth/unauthorized-domain';
+        throw enriched;
+      }
+    }
+
     throw err;
   }
 }
@@ -728,7 +954,8 @@ export async function refreshDriveAccessTokenSilently(
 }
 
 async function requestDriveAccessViaGsi(
-  loginHintEmail?: string
+  loginHintEmail?: string,
+  skipRedirectOnPopupError = false
 ): Promise<{ user: User; accessToken: string; driveEmail?: string } | null> {
   const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId || '';
   const oauth2 = (window as GoogleGsiWindow).google?.accounts?.oauth2;
@@ -785,7 +1012,7 @@ async function requestDriveAccessViaGsi(
         error_callback: (err) => {
           const errType = String(err?.type || '');
           if (errType === 'popup_failed_to_open') {
-            if (!isInsideIframe()) {
+            if (!skipRedirectOnPopupError && !isInsideIframe()) {
               void signInWithGoogleRedirectFallback(
                 forceSelectAccount ? '' : cleanHint,
                 true
@@ -800,7 +1027,9 @@ async function requestDriveAccessViaGsi(
             }
             finishErr(
               new Error(
-                'Google Drive popup was blocked inside this embedded frame. Click "Open App in New Tab" below to connect Google Drive smoothly.'
+                isInsideIframe()
+                  ? 'Google Drive popup was blocked inside this embedded frame. Click "Open App in New Tab" below to connect Google Drive smoothly.'
+                  : 'Google Drive popup was blocked. Please allow popups for this site and try again.'
               )
             );
             return;
@@ -876,9 +1105,21 @@ export async function connectGoogleDriveOAuth(
   ) {
     const loaded = await loadGoogleGsiScript();
     if (loaded && (window as GoogleGsiWindow).google?.accounts?.oauth2?.initTokenClient) {
-      const gsiResult = await requestDriveAccessViaGsi(loginHintEmail);
-      if (gsiResult) {
-        return gsiResult;
+      try {
+        const gsiResult = await requestDriveAccessViaGsi(loginHintEmail, true);
+        if (gsiResult) {
+          return gsiResult;
+        }
+      } catch (gsiErr: unknown) {
+        const gsiMsg = gsiErr instanceof Error ? gsiErr.message : String(gsiErr || '');
+        const isUserCancel =
+          /closed before finishing|permission was not granted|testing mode|access_denied/i.test(
+            gsiMsg
+          );
+        if (isUserCancel) {
+          throw gsiErr;
+        }
+        // Fall through to signInWithGoogleCloud (and Web Auth Bridge if domain is unauthorized)
       }
     }
   }
@@ -1259,6 +1500,197 @@ export function attachDepotCloudListeners(
     unsubSales();
     unsubConfig();
     unsubMemberLocations();
+  };
+}
+
+export interface LatestCloudDepotSnapshot {
+  transactions: HisabTransaction[];
+  members: Member[];
+  memberTakaJoma: MemberTakaJoma[];
+  monthlySales: MonthlySalesRecord[];
+  appConfig: AppConfigCloudDoc[];
+  memberLocations: MemberLiveLocation[];
+}
+
+export async function fetchLatestCloudDepotSnapshot(
+  uid: string
+): Promise<LatestCloudDepotSnapshot> {
+  const { db } = ensureFirebase();
+  const cleanUid = sanitizeId(uid);
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+
+  const readCollection = async (colName: string, maxDocs?: number) => {
+    const baseRef = collection(db, 'users', cleanUid, colName);
+    const targetRef = maxDocs ? query(baseRef, limit(maxDocs)) : baseRef;
+    if (isOnline) {
+      try {
+        return await getDocsFromServer(targetRef);
+      } catch {
+        return await getDocs(targetRef);
+      }
+    }
+    return await getDocs(targetRef);
+  };
+
+  const [txSnap, memberSnap, jomaSnap, salesSnap, cfgSnap, locSnap] = await Promise.all([
+    readCollection(COL_TRANSACTIONS),
+    readCollection(COL_MEMBERS),
+    readCollection(COL_TAKA_JOMA),
+    readCollection(COL_MONTHLY_SALES),
+    readCollection(COL_APP_CONFIG),
+    readCollection(COL_MEMBER_LOCATIONS, 300),
+  ]);
+
+  const transactions: HisabTransaction[] = [];
+  txSnap.forEach((docSnap) => {
+    const d = docSnap.data();
+    const amount = Number(d.amount) || 0;
+    if (amount <= 0) return;
+    transactions.push({
+      id: docSnap.id,
+      userId: String(d.ownerScope || d.userId || 'local_rafiqul'),
+      type: normalizeTxType(d.type),
+      amount,
+      category: String(d.category || 'Other'),
+      note: String(d.note || ''),
+      date: String(d.date || todayIsoFallback()),
+      account: normalizeAccountType(d.account),
+    });
+  });
+  transactions.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const members: Member[] = [];
+  memberSnap.forEach((docSnap) => {
+    const d = docSnap.data();
+    const name = String(d.name || '').trim();
+    if (!name) return;
+    const activeFlag = d.active !== false;
+    const depotVal = String(d.depot || '').trim();
+    const desigStr = String(d.designation || '');
+    const roleStr = String(d.role || '');
+    const rawCategory = String(d.memberCategory || '').trim().toLowerCase();
+    const inferredDistribution =
+      rawCategory === 'distribution' ||
+      isDistributionMember({
+        id: docSnap.id,
+        name,
+        designation: desigStr,
+        role: roleStr,
+        phone: String(d.phone || ''),
+        depot: depotVal,
+        code: String(d.code || ''),
+        area: String(d.area || ''),
+        memberCategory: rawCategory,
+      });
+    members.push({
+      id: docSnap.id,
+      name,
+      designation: desigStr,
+      role: roleStr,
+      phone: String(d.phone || ''),
+      depot: depotVal,
+      zone: depotVal,
+      code: String(d.code || ''),
+      area: String(d.area || ''),
+      market: String(d.market || ''),
+      active: activeFlag,
+      isActive: activeFlag,
+      createdAtMs: Number(d.clientCreatedAtMs) || Date.now(),
+      passwordHash: String(d.passwordHash || ''),
+      isDefaultPassword: d.defaultPassword !== false,
+      email: String(d.email || ''),
+      address: String(d.address || ''),
+      joiningDate: String(d.joiningDate || ''),
+      salesAmount: Math.max(0, Number(d.salesAmount) || 0),
+      memberCategory: inferredDistribution ? 'distribution' : 'sales',
+    });
+  });
+
+  const memberTakaJoma: MemberTakaJoma[] = [];
+  jomaSnap.forEach((docSnap) => {
+    const d = docSnap.data();
+    const name = String(d.name || '').trim();
+    const amount = Number(d.amount) || 0;
+    if (!name || amount <= 0) return;
+    memberTakaJoma.push({
+      id: docSnap.id,
+      memberId: String(d.memberId || 'admin_manual'),
+      name,
+      code: String(d.code || ''),
+      depot: String(d.depot || ''),
+      designation: String(d.designation || ''),
+      area: String(d.area || ''),
+      bankName: String(d.bankName || 'Cash'),
+      amount,
+      date: String(d.date || todayIsoFallback()),
+      note: String(d.note || ''),
+      slipHash: String(d.slipHash || ''),
+      submittedByRole: String(d.submittedByRole || 'MEMBER'),
+      createdAtMs: Number(d.clientCreatedAtMs) || Date.now(),
+      approvalStatus: normalizeStatus(d.approvalStatus),
+      reviewedAtMs: Number(d.reviewedAtMs) || 0,
+    });
+  });
+
+  const monthlySales: MonthlySalesRecord[] = [];
+  salesSnap.forEach((docSnap) => {
+    const d = docSnap.data();
+    const yearMonth = String(d.yearMonth || '').trim();
+    const code = String(d.code || '').trim();
+    const name = String(d.name || '').trim();
+    if (!yearMonth || (!code && !name)) return;
+    monthlySales.push({
+      id: docSnap.id,
+      yearMonth,
+      code,
+      name: name || code,
+      designation: String(d.designation || '').trim(),
+      area: String(d.area || '').trim(),
+      market: String(d.market || '').trim(),
+      zone: String(d.zone || '').trim(),
+      tpSales: Math.max(0, Number(d.tpSales) || 0),
+      tpPlusVat: Math.max(0, Number(d.tpPlusVat) || 0),
+      createdAtMs: Number(d.clientCreatedAtMs) || Date.now(),
+    });
+  });
+
+  const appConfig: AppConfigCloudDoc[] = [];
+  cfgSnap.forEach((docSnap) => {
+    appConfig.push({ id: docSnap.id, ...docSnap.data() });
+  });
+
+  const memberLocations: MemberLiveLocation[] = [];
+  locSnap.forEach((docSnap) => {
+    const d = docSnap.data();
+    const lat = Number(d.lat);
+    const lng = Number(d.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    memberLocations.push({
+      memberId: String(d.memberId || docSnap.id),
+      name: String(d.name || '').trim(),
+      code: String(d.code || '').trim(),
+      phone: String(d.phone || '').trim(),
+      designation: String(d.designation || '').trim(),
+      area: String(d.area || '').trim(),
+      lat,
+      lng,
+      accuracy: Math.max(0, Number(d.accuracy) || 0),
+      place: String(d.place || '').trim(),
+      road: String(d.road || '').trim(),
+      fullAddress: String(d.fullAddress || '').trim(),
+      sharingEnabled: Boolean(d.sharingEnabled),
+      updatedAtMs: Math.max(0, Number(d.updatedAtMs) || 0),
+    });
+  });
+  memberLocations.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+
+  return {
+    transactions,
+    members,
+    memberTakaJoma,
+    monthlySales,
+    appConfig,
+    memberLocations,
   };
 }
 

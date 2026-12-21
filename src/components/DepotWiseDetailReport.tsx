@@ -238,6 +238,9 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   useEffect(() => {
     if (adjResetNonce > 0) {
       setAdjustmentsMap(loadAllMonthAdjustments());
+      const nextSalaryLabel = loadSalaryColLabel();
+      setSalaryColLabel(nextSalaryLabel);
+      setSalaryLabelDraft(nextSalaryLabel);
       setEditAdjustments(false);
     }
   }, [adjResetNonce]);

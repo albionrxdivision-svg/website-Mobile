@@ -56,14 +56,18 @@ import {
   deleteCloudTakaJoma,
   deleteCloudTransaction,
   extractCloudErrorMessage,
+  fetchLatestCloudDepotSnapshot,
   getDriveAccessToken,
   hasAnyCloudDepotData,
   pushAllLocalStateToCloud,
   pushAllLocalStateToCloudDetailed,
   refreshDriveAccessTokenSilently,
+  WEB_AUTH_MSG_TYPE,
+  isAllowedWebAuthReturnOrigin,
   setupCapacitorGoogleAuthListener,
   signInWithGoogleCloud,
   signInWithGoogleForApkBridge,
+  signInWithGoogleForWebBridge,
   signOutGoogleCloud,
   subscribeAuthUser,
   updateCloudTakaJomaStatus,
@@ -585,6 +589,18 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('apk_auth') === '1';
   }, []);
+  const webAuthBridgeParams = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('web_auth_bridge') !== '1') return null;
+    return {
+      origin: (params.get('origin') || '').trim(),
+      scope: params.get('scope') === 'drive' ? ('drive' as const) : ('basic' as const),
+      hint: (params.get('hint') || '').trim(),
+      selectAccount: params.get('select_account') === '1',
+    };
+  }, []);
+  const [webAuthBridgeDone, setWebAuthBridgeDone] = useState<boolean>(false);
 
   const isMobileApk = useMemo(() => isMobileApkRuntime(), []);
 
@@ -630,6 +646,11 @@ export default function App() {
   const autoLinkedUidRef = useRef<string | null>(null);
   const lastDriveFingerprintRef = useRef<string>('');
   const driveInitialCheckedRef = useRef<boolean>(false);
+  const exportingBackupRef = useRef<boolean>(false);
+  const memberLocationsRef = useRef<MemberLiveLocation[]>(memberLocations);
+  memberLocationsRef.current = memberLocations;
+  const voicePrefsRef = useRef<VoiceCallCenterPrefs>(voicePrefs);
+  voicePrefsRef.current = voicePrefs;
   const explicitlyDeletedIdsRef = useRef<Set<string>>(
     (() => {
       try {
@@ -2630,6 +2651,40 @@ export default function App() {
             }
           }
 
+          if (parsed.sheetAdjustments && typeof parsed.sheetAdjustments === 'object') {
+            try {
+              for (const [k, v] of Object.entries(parsed.sheetAdjustments as Record<string, unknown>)) {
+                if (k.startsWith('rangpur_depot_sheet_adj_v1:') && typeof v === 'string') {
+                  localStorage.setItem(k, v);
+                }
+              }
+            } catch {
+              // Ignore storage quota errors
+            }
+          }
+
+          if (typeof parsed.salaryColLabel === 'string') {
+            try {
+              const cleanLabel = parsed.salaryColLabel.trim().slice(0, 32);
+              if (!cleanLabel || cleanLabel === 'Salary') {
+                localStorage.removeItem('rangpur_depot_salary_col_label_v1');
+              } else {
+                localStorage.setItem('rangpur_depot_salary_col_label_v1', cleanLabel);
+              }
+            } catch {
+              // Ignore storage errors
+            }
+          }
+
+          if (parsed.voicePrefs && typeof parsed.voicePrefs === 'object') {
+            handleUpdateVoicePrefs({
+              ...DEFAULT_VOICE_PREFS,
+              ...(parsed.voicePrefs as Partial<VoiceCallCenterPrefs>),
+            });
+          }
+
+          setSheetAdjResetNonce((n) => n + 1);
+
           return {
             ...prev,
             members: nextMembers,
@@ -2671,29 +2726,204 @@ export default function App() {
     }
   };
 
-  const handleExportBackupJson = () => {
-    const payload = {
-      formatVersion: 2,
-      exportedAtMs: Date.now(),
-      transactions: appState.transactions,
-      members: appState.members,
-      memberTakaJoma: appState.memberTakaJoma,
-      monthlySales: appState.monthlySales,
-      onlinePaymentConfig: appState.onlinePaymentConfig,
-      memberAppDownloadUrl: appState.memberAppDownloadUrl || WEBSITE_BASE_URL,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'rangpur-depot-full-backup.json';
-    a.click();
-    URL.revokeObjectURL(a.href);
-    void appendSecurityAuditLog(
-      'BACKUP_EXPORTED',
-      'info',
-      'Full JSON depot backup exported by admin.'
-    );
-    showPopup('Backup Downloaded!', 'Full JSON backup file exported successfully.', 'success');
+  const handleExportBackupJson = async () => {
+    if (exportingBackupRef.current) return;
+    exportingBackupRef.current = true;
+    try {
+      let latestState: DepotAppState = appStateRef.current;
+      let latestLocations: MemberLiveLocation[] = memberLocationsRef.current;
+
+      const activeCloud = cloudUserRef.current;
+      if (activeCloud && (typeof navigator === 'undefined' || navigator.onLine)) {
+        try {
+          const serverSnap = await Promise.race([
+            fetchLatestCloudDepotSnapshot(activeCloud.uid),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 6000)),
+          ]);
+          if (serverSnap) {
+            const existingByCode = new Map(
+              latestState.members
+                .filter((m) => m.code && m.code.trim())
+                .map((m) => [m.code.trim().toLowerCase(), m])
+            );
+            const mergedMembers = mergeCloudListPreservingLocal(
+              latestState.members,
+              serverSnap.members,
+              explicitlyDeletedIdsRef.current,
+              (localMatch, incoming) => ({
+                ...localMatch,
+                ...incoming,
+                market: incoming.market || localMatch.market || '',
+                role: incoming.role || localMatch.role || '',
+                joiningDate: incoming.joiningDate || localMatch.joiningDate || '',
+                zone:
+                  incoming.zone || incoming.depot || localMatch.zone || localMatch.depot || '',
+                active:
+                  incoming.active ??
+                  incoming.isActive ??
+                  localMatch.active ??
+                  localMatch.isActive ??
+                  true,
+              }),
+              (prevById, incoming) =>
+                prevById.get(incoming.id) ||
+                (incoming.code
+                  ? existingByCode.get(incoming.code.trim().toLowerCase())
+                  : undefined)
+            );
+            const prevSalesByCodeMonth = new Map(
+              latestState.monthlySales
+                .filter((s) => s.code && s.yearMonth)
+                .map((s) => [`${s.yearMonth}:${s.code.trim().toLowerCase()}`, s])
+            );
+            const mergedSales = mergeCloudListPreservingLocal(
+              latestState.monthlySales,
+              serverSnap.monthlySales,
+              explicitlyDeletedIdsRef.current,
+              (localMatch, incoming) => ({
+                ...localMatch,
+                ...incoming,
+                designation: incoming.designation || localMatch.designation || '',
+                area: incoming.area || localMatch.area || '',
+                market: incoming.market || localMatch.market || '',
+                zone: incoming.zone || localMatch.zone || '',
+              }),
+              (prevById, incoming) =>
+                prevById.get(incoming.id) ||
+                (incoming.code
+                  ? prevSalesByCodeMonth.get(
+                      `${incoming.yearMonth}:${incoming.code.trim().toLowerCase()}`
+                    )
+                  : undefined)
+            );
+            const mergedTransactions = mergeCloudListPreservingLocal(
+              latestState.transactions,
+              serverSnap.transactions,
+              explicitlyDeletedIdsRef.current
+            );
+            const mergedDeposits = mergeCloudListPreservingLocal(
+              latestState.memberTakaJoma,
+              serverSnap.memberTakaJoma,
+              explicitlyDeletedIdsRef.current
+            );
+
+            const payDoc = serverSnap.appConfig.find((d) => d.id === 'online_payment');
+            const linkDoc = serverSnap.appConfig.find((d) => d.id === 'member_app_link');
+            let nextOnlinePayment = latestState.onlinePaymentConfig;
+            if (payDoc) {
+              let parsedAccounts: OnlinePaymentAccount[] = nextOnlinePayment.accounts;
+              if (typeof payDoc.accountsJson === 'string' && payDoc.accountsJson.trim()) {
+                try {
+                  const rawList = JSON.parse(payDoc.accountsJson);
+                  if (Array.isArray(rawList)) parsedAccounts = rawList;
+                } catch {
+                  // Keep existing accounts
+                }
+              }
+              nextOnlinePayment = {
+                isOnlinePaymentEnabled:
+                  typeof payDoc.onlinePaymentEnabled === 'boolean'
+                    ? payDoc.onlinePaymentEnabled
+                    : nextOnlinePayment.isOnlinePaymentEnabled,
+                accounts: parsedAccounts,
+              };
+            }
+            const remoteLinkUrl =
+              linkDoc && typeof linkDoc.downloadUrl === 'string'
+                ? linkDoc.downloadUrl.trim()
+                : '';
+
+            latestState = {
+              ...latestState,
+              transactions: mergedTransactions,
+              members: mergedMembers,
+              memberTakaJoma: mergedDeposits,
+              monthlySales: mergedSales,
+              onlinePaymentConfig: nextOnlinePayment,
+              memberAppDownloadUrl: remoteLinkUrl || latestState.memberAppDownloadUrl,
+            };
+            latestLocations = serverSnap.memberLocations;
+            setMemberLocations(latestLocations);
+            setLastCloudSyncAtMs(Date.now());
+            persistState(() => latestState, { fromCloud: true });
+          }
+        } catch {
+          // Fall back gracefully to the latest local state
+        }
+      }
+
+      const sheetAdjustments: Record<string, string> = {};
+      let salaryColLabel = 'Salary';
+      try {
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith('rangpur_depot_sheet_adj_v1:')) {
+            const val = localStorage.getItem(key);
+            if (typeof val === 'string') {
+              sheetAdjustments[key] = val;
+            }
+          }
+        }
+        salaryColLabel =
+          (localStorage.getItem('rangpur_depot_salary_col_label_v1') || '').trim() || 'Salary';
+      } catch {
+        // Ignore storage read errors
+      }
+
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(
+        now.getHours()
+      )}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+
+      const payload = {
+        formatVersion: 3,
+        appName: 'RANGPUR DEPOT',
+        exportedAtMs: now.getTime(),
+        exportedAtIso: now.toISOString(),
+        summary: {
+          members: latestState.members.length,
+          transactions: latestState.transactions.length,
+          memberTakaJoma: latestState.memberTakaJoma.length,
+          monthlySales: latestState.monthlySales.length,
+          memberLocations: latestLocations.length,
+        },
+        transactions: latestState.transactions,
+        members: latestState.members,
+        memberTakaJoma: latestState.memberTakaJoma,
+        monthlySales: latestState.monthlySales,
+        onlinePaymentConfig: latestState.onlinePaymentConfig,
+        memberAppDownloadUrl: latestState.memberAppDownloadUrl || WEBSITE_BASE_URL,
+        sheetAdjustments,
+        salaryColLabel,
+        voicePrefs: voicePrefsRef.current,
+        memberLocations: latestLocations,
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `rangpur-depot-full-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+
+      void appendSecurityAuditLog(
+        'BACKUP_EXPORTED',
+        'info',
+        'Full JSON depot backup exported with latest data by admin.'
+      );
+      showPopup(
+        'Backup Downloaded!',
+        `${latestState.members.length} members · ${latestState.monthlySales.length} sales · ${latestState.memberTakaJoma.length} deposits · ${latestState.transactions.length} ledger`,
+        'success',
+        2600
+      );
+    } finally {
+      exportingBackupRef.current = false;
+    }
   };
 
   const handleLoadSampleData = async () => {
@@ -3153,6 +3383,84 @@ export default function App() {
             >
               Return to Mobile App
             </a>
+          )}
+
+          {cloudError && <AuthorizedDomainAlert error={cloudError} />}
+        </div>
+      </div>
+    );
+  }
+
+  if (webAuthBridgeParams) {
+    const trustedOrigin = isAllowedWebAuthReturnOrigin(webAuthBridgeParams.origin)
+      ? new URL(webAuthBridgeParams.origin).origin
+      : '';
+    return (
+      <div className="min-h-dvh bg-[#070E1A] text-[#F8FBFF] flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-6 space-y-5 shadow-2xl">
+          <div className="space-y-1 text-center">
+            <h1 className="text-lg font-bold text-[#F8FBFF]">RANGPUR DEPOT</h1>
+            <p className="text-xs text-[#94A3B8]">
+              {webAuthBridgeParams.scope === 'drive'
+                ? 'Connect Google account & Google Drive'
+                : 'Sign in with Google'}
+            </p>
+          </div>
+
+          {!trustedOrigin ? (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 text-center">
+              Untrusted return origin. Close this window and try again from the official site.
+            </div>
+          ) : webAuthBridgeDone ? (
+            <div className="rounded-xl border border-[#34F59B]/40 bg-[#34F59B]/10 px-4 py-3 text-xs text-[#34F59B] text-center font-medium">
+              Connected! Closing window...
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={cloudBusy}
+              onClick={async () => {
+                setCloudError('');
+                setCloudBusy(true);
+                try {
+                  const result = await signInWithGoogleForWebBridge(
+                    webAuthBridgeParams.scope === 'drive',
+                    webAuthBridgeParams.selectAccount
+                      ? ''
+                      : webAuthBridgeParams.hint || preferredCloudEmail
+                  );
+                  if (window.opener) {
+                    window.opener.postMessage(
+                      { type: WEB_AUTH_MSG_TYPE, ...result },
+                      trustedOrigin
+                    );
+                    setWebAuthBridgeDone(true);
+                    window.setTimeout(() => window.close(), 250);
+                  } else {
+                    setCloudError('Original browser tab was closed. Return to the app and try again.');
+                  }
+                } catch (err: unknown) {
+                  const firebaseErr = err as { code?: string; message?: string };
+                  const message =
+                    firebaseErr?.code === 'auth/unauthorized-domain'
+                      ? `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
+                      : firebaseErr?.message || 'Google Sign-In failed. Please try again.';
+                  if (window.opener) {
+                    window.opener.postMessage(
+                      { type: WEB_AUTH_MSG_TYPE, error: message },
+                      trustedOrigin
+                    );
+                  }
+                  setCloudError(message);
+                } finally {
+                  setCloudBusy(false);
+                }
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#00D4FF] px-4 py-3 text-sm font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[46px] cursor-pointer"
+            >
+              <Cloud className="h-4 w-4" />
+              <span>{cloudBusy ? 'Connecting Google...' : 'Continue with Google'}</span>
+            </button>
           )}
 
           {cloudError && <AuthorizedDomainAlert error={cloudError} />}
