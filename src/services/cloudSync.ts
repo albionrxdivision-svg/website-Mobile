@@ -63,7 +63,7 @@ const RAW_FIRESTORE_DATABASE_ID = (
   firebaseConfig as { firestoreDatabaseId?: string }
 ).firestoreDatabaseId;
 export const FIRESTORE_DATABASE_ID = RAW_FIRESTORE_DATABASE_ID || '';
-export const DEFAULT_CLOUD_SYNC_EMAIL = '';
+export const DEFAULT_CLOUD_SYNC_EMAIL = 'albionrxdivision@gmail.com';
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const WORKSPACE_SCOPES = [GOOGLE_DRIVE_SCOPE] as const;
 

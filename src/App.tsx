@@ -47,6 +47,7 @@ import {
 } from './data/bankDirectory';
 import {
   DEFAULT_CLOUD_SYNC_EMAIL,
+  WORKSPACE_SCOPES,
   attachDepotCloudListeners,
   clearDriveAccessToken,
   connectGoogleDriveOAuth,
@@ -383,7 +384,7 @@ const DEFAULT_DRIVE_PREFS: DriveBackupPrefs = {
   lastBackupSummary: '',
   lastFileId: '',
   lastFileName: '',
-  driveEmail: '',
+  driveEmail: DEFAULT_CLOUD_SYNC_EMAIL,
 };
 
 function loadDrivePrefs(): DriveBackupPrefs {
@@ -2150,7 +2151,12 @@ export default function App() {
         overrideHintEmail !== undefined
           ? overrideHintEmail
           : preferredCloudEmail || undefined;
-      const user = await signInWithGoogleCloud(appState.memberAppDownloadUrl, hint);
+      const user = await signInWithGoogleCloud(
+        appState.memberAppDownloadUrl,
+        hint,
+        WORKSPACE_SCOPES,
+        true
+      );
       if (user) {
         setCloudUser(user);
         let token = getDriveAccessToken();
