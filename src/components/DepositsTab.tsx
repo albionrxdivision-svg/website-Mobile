@@ -12,6 +12,7 @@ import {
   buildDayWiseDepositSummaries,
   classifyPaymentMethodLabel,
   compareMembersByHierarchy,
+  copyTextToClipboard,
   formatDisplayDate,
   formatTaka,
   normalizeCodeKey,
@@ -72,7 +73,6 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
   const [amount, setAmount] = useState('');
   const [viewMode, setViewMode] = useState<'submissions' | 'daywise'>('submissions');
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [editingDepositId, setEditingDepositId] = useState<string | null>(null);
   const [editDepositDraft, setEditDepositDraft] = useState<{
     date: string;
@@ -126,12 +126,10 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
   );
 
   const handleCopyAccount = async (id: string, number: string) => {
-    try {
-      await navigator.clipboard.writeText(number);
+    const ok = await copyTextToClipboard(number);
+    if (ok) {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1500);
-    } catch {
-      // Ignore
     }
   };
 
@@ -356,7 +354,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (slipUploading) return;
     setSlipError('');
@@ -399,40 +397,38 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
     const finalName = trimmedName || chosenMember?.name || chosenSale?.name || 'Admin Entry';
     const finalCode = trimmedCode || chosenMember?.code || chosenSale?.code || '';
 
-    setSaving(true);
-    try {
-      await onSubmitDeposit({
-        memberId: chosenMember?.id || 'admin_manual',
-        name: finalName,
-        code: finalCode,
-        depot: chosenMember?.depot || chosenMember?.zone || chosenSale?.zone || 'Rangpur Depot',
-        designation: chosenMember?.designation || chosenSale?.designation || '',
-        area: chosenMember?.area || chosenSale?.area || '',
-        bankName: classifyPaymentMethodLabel(selectedBank || 'Cash').channelLabel,
-        amount: num,
-        date: date || todayIso(),
-        note: buildSlipSubmissionNote(scannedTrxId, Boolean(slipHash)),
-        slipHash: slipHash || undefined,
-        submittedByRole: 'ADMIN',
-        createdAtMs: Date.now(),
-        approvalStatus: 'APPROVED',
-        reviewedAtMs: Date.now(),
-      });
-      setCode('');
-      setMemberId('');
-      setName('');
-      setIsCustomName(false);
-      setAmount('');
-      setSlipHash('');
-      setSlipPreviewUrl('');
-      setScannedTrxId('');
-      setSlipError('');
-      setSlipScanInfo('');
-    } catch (err) {
+    const payload: Omit<MemberTakaJoma, 'id'> = {
+      memberId: chosenMember?.id || 'admin_manual',
+      name: finalName,
+      code: finalCode,
+      depot: chosenMember?.depot || chosenMember?.zone || chosenSale?.zone || 'Rangpur Depot',
+      designation: chosenMember?.designation || chosenSale?.designation || '',
+      area: chosenMember?.area || chosenSale?.area || '',
+      bankName: classifyPaymentMethodLabel(selectedBank || 'Cash').channelLabel,
+      amount: num,
+      date: date || todayIso(),
+      note: buildSlipSubmissionNote(scannedTrxId, Boolean(slipHash)),
+      slipHash: slipHash || undefined,
+      submittedByRole: 'ADMIN',
+      createdAtMs: Date.now(),
+      approvalStatus: 'APPROVED',
+      reviewedAtMs: Date.now(),
+    };
+
+    setCode('');
+    setMemberId('');
+    setName('');
+    setIsCustomName(false);
+    setAmount('');
+    setSlipHash('');
+    setSlipPreviewUrl('');
+    setScannedTrxId('');
+    setSlipError('');
+    setSlipScanInfo('');
+
+    void Promise.resolve(onSubmitDeposit(payload)).catch((err) => {
       setSlipError(err instanceof Error ? err.message : 'Failed to submit deposit.');
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (
@@ -674,10 +670,10 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
           <div className="flex items-end">
             <button
               type="submit"
-              disabled={saving || slipUploading}
+              disabled={slipUploading}
               className="w-full rounded-lg bg-[#34F59B] px-4 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] disabled:opacity-60 min-h-[42px] cursor-pointer"
             >
-              {saving ? 'Submitting...' : slipUploading ? 'Scanning Slip...' : 'Submit Deposit'}
+              {slipUploading ? 'Scanning Slip...' : 'Submit Deposit'}
             </button>
           </div>
         </form>
@@ -696,26 +692,28 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
       {/* Submissions & Day-Wise View */}
       <section className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-base font-semibold text-[#F8FBFF]">Taka Joma Records</h2>
-          <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352] self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setViewMode('submissions')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                viewMode === 'submissions' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
-              }`}
-            >
-              All Slips ({submissions.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('daywise')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                viewMode === 'daywise' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
-              }`}
-            >
-              Day-Wise Summary ({dayWiseList.length})
-            </button>
+          <h2 className="text-base font-semibold text-[#F8FBFF]">Transaction Records</h2>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
+              <button
+                type="button"
+                onClick={() => setViewMode('submissions')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  viewMode === 'submissions' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                }`}
+              >
+                All Slips ({submissions.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('daywise')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  viewMode === 'daywise' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                }`}
+              >
+                Day-Wise Summary ({dayWiseList.length})
+              </button>
+            </div>
           </div>
         </div>
 

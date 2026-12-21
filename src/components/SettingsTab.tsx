@@ -11,7 +11,7 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
-  Globe,
+  History,
   ImageDown,
   KeyRound,
   Loader2,
@@ -22,7 +22,6 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Trash2,
   Upload,
   X,
@@ -34,6 +33,7 @@ import {
   DepotNetSummary,
   HisabTransaction,
   Member,
+  MemberLiveLocation,
   MemberTakaJoma,
   MonthlySalesRecord,
   OnlinePaymentConfig,
@@ -45,16 +45,15 @@ import {
 } from '../types/depot';
 import {
   buildAllDaSummaries,
-  buildApkDownloadUrl,
   buildScopedMemberSummaries,
   buildWebsiteMemberUrl,
   calculateSalesSheetMpoTotals,
+  copyTextToClipboard,
   formatDisplayMonth,
   formatTaka,
-  getLiveWebsiteBaseUrl,
   getRoleRowStyle,
-  isAsmDesignation,
   isDaDesignation,
+  isDepotLeaderDesignation,
   isDistributionDesignation,
   isDistributionMember,
   normalizeDepotGroupKey,
@@ -81,6 +80,9 @@ import { DepositsTab } from './DepositsTab';
 import { GoogleDrivePanel } from './GoogleDrivePanel';
 import { buildSettingsMenuItems } from './SettingsPopupModal';
 import { VoiceCallCenterPanel } from './VoiceCallCenterPanel';
+import { CyberSecurityPanel } from './CyberSecurityPanel';
+import { LiveLocationPanel } from './LiveLocationPanel';
+import { CyberSecurityConfig } from '../utils/cyberSecurity';
 import { DriveBackupPayload, DriveBackupPrefs } from '../services/googleDriveSync';
 
 function suggestRoleTitle(designation: string): string {
@@ -173,6 +175,8 @@ interface SettingsTabProps {
     }
   ) => Promise<void>;
   onDeleteDeposit?: (id: string) => Promise<void>;
+  hasPreResetBackup?: boolean;
+  onRestorePreResetBackup?: () => Promise<string>;
   onSaveSalesRecord: (record: MonthlySalesRecord) => Promise<void>;
   onBulkSaveSales: (records: MonthlySalesRecord[], replaceMonth?: boolean) => Promise<void>;
   onDeleteSalesRecord: (id: string) => Promise<void>;
@@ -191,7 +195,10 @@ interface SettingsTabProps {
       isDefaultPassword?: boolean;
     }
   ) => Promise<void>;
-  onUpdateMemberAppUrl: (url: string) => Promise<void>;
+  cyberSecurityConfig: CyberSecurityConfig;
+  onUpdateCyberSecurityConfig: (next: CyberSecurityConfig) => void;
+  memberLocations?: MemberLiveLocation[];
+  onDeleteMemberLocation?: (memberId: string) => Promise<void>;
   onLockSession: () => void;
   onLoadSampleData: () => void;
   onResetLocalData: () => void;
@@ -246,6 +253,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onUpdateDepositStatus,
   onUpdateDeposit,
   onDeleteDeposit,
+  hasPreResetBackup = false,
+  onRestorePreResetBackup,
   onSaveSalesRecord,
   onBulkSaveSales,
   onDeleteSalesRecord,
@@ -253,7 +262,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onSetAdminPin,
   onUpdateAdminAuth,
   onUpdateMemberCredentials,
-  onUpdateMemberAppUrl,
+  cyberSecurityConfig,
+  onUpdateCyberSecurityConfig,
+  memberLocations = [],
+  onDeleteMemberLocation,
   onLockSession,
   onLoadSampleData,
   onResetLocalData,
@@ -295,6 +307,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [uploadingMemberSheet, setUploadingMemberSheet] = useState(false);
   const [memberImportStatus, setMemberImportStatus] = useState('');
   const [memberImportError, setMemberImportError] = useState('');
+  const [preResetRestoreBusy, setPreResetRestoreBusy] = useState(false);
+  const [preResetRestoreNotice, setPreResetRestoreNotice] = useState('');
 
   const [salesMemberId, setSalesMemberId] = useState('');
   const [salesMonth, setSalesMonth] = useState(selectedMonth);
@@ -304,7 +318,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [salesDepotFilter, setSalesDepotFilter] = useState<string>('AUTO');
   const [showSalesPasteBox, setShowSalesPasteBox] = useState(false);
   const [salesPasteText, setSalesPasteText] = useState('');
-  const [replaceMonthSales, setReplaceMonthSales] = useState(false);
   const [uploadingSheet, setUploadingSheet] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const [uploadError, setUploadError] = useState('');
@@ -332,36 +345,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setEditSalesDraft(null);
   }, [salesMonth, selectedMonth, scope]);
 
-  const [linkMemberCode, setLinkMemberCode] = useState('');
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [copiedApkLink, setCopiedApkLink] = useState(false);
-  const [mobileSiteUrlInput, setMobileSiteUrlInput] = useState(
-    () => appState.memberAppDownloadUrl || getLiveWebsiteBaseUrl()
-  );
-  const [savingMobileSiteUrl, setSavingMobileSiteUrl] = useState(false);
-  const [mobileSiteSavedNotice, setMobileSiteSavedNotice] = useState('');
-
-  useEffect(() => {
-    if (appState.memberAppDownloadUrl) {
-      setMobileSiteUrlInput(appState.memberAppDownloadUrl);
-    }
-  }, [appState.memberAppDownloadUrl]);
-
   const [paymentQuickAmount, setPaymentQuickAmount] = useState<Record<string, string>>({});
   const [paymentQuickNote, setPaymentQuickNote] = useState('');
 
-  const [adminLoginIdInput, setAdminLoginIdInput] = useState(
-    () => appState.adminAuth.loginId || 'rangpur'
-  );
-  const [pinInput, setPinInput] = useState('');
-  const [showAdminPin, setShowAdminPin] = useState(false);
-  const [pinSavedNotice, setPinSavedNotice] = useState('');
-  const [pinErrorNotice, setPinErrorNotice] = useState('');
   const [cloudSyncNotice, setCloudSyncNotice] = useState('');
-
-  useEffect(() => {
-    setAdminLoginIdInput(appState.adminAuth.loginId || 'rangpur');
-  }, [appState.adminAuth.loginId]);
 
   const salesMembers = useMemo(
     () =>
@@ -471,7 +458,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
     return mapped.map((row) => {
       if (
-        isAsmDesignation(row.designation) &&
+        isDepotLeaderDesignation(row.designation) &&
         (Number(row.tpPlusVat) || 0) === 0 &&
         (Number(row.tpSales) || 0) === 0
       ) {
@@ -544,8 +531,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   );
 
   const menuItems = useMemo(
-    () => buildSettingsMenuItems(appState, cloudUser, Boolean(driveAccessToken)),
-    [appState, cloudUser, driveAccessToken]
+    () =>
+      buildSettingsMenuItems(
+        appState,
+        cloudUser,
+        Boolean(driveAccessToken),
+        cyberSecurityConfig,
+        memberLocations
+      ),
+    [appState, cloudUser, driveAccessToken, cyberSecurityConfig, memberLocations]
   );
 
   const effectiveDesktopPage: Exclude<SettingsSubPage, 'main'> =
@@ -921,9 +915,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setUploadingSheet(true);
     try {
       const parsed = await parseSalesSheetFile(file, targetMonth);
-      await onBulkSaveSales(parsed, replaceMonthSales);
+      await onBulkSaveSales(parsed, false);
       setUploadStatus(
-        `Uploaded ${parsed.length} sales records for ${formatDisplayMonth(targetMonth)}.`
+        `Uploaded ${parsed.length} sales records for ${formatDisplayMonth(targetMonth)} (existing non-matching rows preserved).`
       );
     } catch (err) {
       setUploadStatus('');
@@ -941,9 +935,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setUploadingSheet(true);
     try {
       const parsed = parseSalesSheetText(salesPasteText, targetMonth);
-      await onBulkSaveSales(parsed, replaceMonthSales);
+      await onBulkSaveSales(parsed, false);
       setUploadStatus(
-        `Uploaded ${parsed.length} sales records for ${formatDisplayMonth(targetMonth)}.`
+        `Uploaded ${parsed.length} sales records for ${formatDisplayMonth(targetMonth)} (existing non-matching rows preserved).`
       );
       setSalesPasteText('');
       setShowSalesPasteBox(false);
@@ -1001,17 +995,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       note: `${methodLabel}${accNum ? ` ${accNum}` : ''}${paymentQuickNote ? ` · ${paymentQuickNote}` : ''}`,
     });
     setPaymentQuickAmount((prev) => ({ ...prev, [channel]: '' }));
-  };
-
-  const generatedWebUrl = buildWebsiteMemberUrl(linkMemberCode);
-  const handleCopyWebLink = async () => {
-    try {
-      await navigator.clipboard.writeText(generatedWebUrl);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 1600);
-    } catch {
-      // Ignore
-    }
   };
 
   const renderActiveSubPage = (page: Exclude<SettingsSubPage, 'main'>) => {
@@ -1857,15 +1840,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     aria-label="Target Sales Month"
                     className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 font-mono-num text-xs text-[#F8FBFF] min-h-[36px]"
                   />
-                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs text-[#D4E2F4] min-h-[36px] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={replaceMonthSales}
-                      onChange={(e) => setReplaceMonthSales(e.target.checked)}
-                      className="h-3.5 w-3.5 accent-[#00D4FF]"
-                    />
-                    <span>Replace Month</span>
-                  </label>
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     <label
@@ -2547,178 +2521,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           />
         );
 
-      case 'web_portal_links':
-        return (
-          <div className="divide-y divide-[#1E3352]">
-            {/* Mobile App Website Connection (synced to users/{uid}/appConfig/member_app_link) */}
-            <section className="p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Smartphone className="h-4 w-4 text-[#00D4FF]" />
-                  <h3 className="text-base font-semibold text-[#F8FBFF]">
-                    Mobile App &lt;-&gt; Live Website Connection
-                  </h3>
-                </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                    cloudUser ? 'text-[#34F59B]' : 'text-amber-300'
-                  }`}
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  <span>
-                    {cloudUser
-                      ? '2-Way Cloud Sync Active (Website <-> Mobile)'
-                      : 'Sign in with Google Cloud Sync to push URL to Mobile App'}
-                  </span>
-                </span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="url"
-                  value={mobileSiteUrlInput}
-                  onChange={(e) => setMobileSiteUrlInput(e.target.value)}
-                  placeholder="https://..."
-                  className="flex-1 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-xs text-[#F8FBFF] min-h-[42px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMobileSiteUrlInput(getLiveWebsiteBaseUrl())}
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] min-h-[42px] whitespace-nowrap cursor-pointer"
-                >
-                  Use Current Live URL
-                </button>
-                <button
-                  type="button"
-                  disabled={savingMobileSiteUrl}
-                  onClick={async () => {
-                    setSavingMobileSiteUrl(true);
-                    setMobileSiteSavedNotice('');
-                    try {
-                      await onUpdateMemberAppUrl(mobileSiteUrlInput.trim() || getLiveWebsiteBaseUrl());
-                      setMobileSiteSavedNotice(
-                        cloudUser
-                          ? 'Website URL synced to mobile app database.'
-                          : 'Saved locally (connect Google Cloud Sync to push to mobile).'
-                      );
-                      setTimeout(() => setMobileSiteSavedNotice(''), 2500);
-                    } finally {
-                      setSavingMobileSiteUrl(false);
-                    }
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[42px] whitespace-nowrap cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>{savingMobileSiteUrl ? 'Syncing...' : 'Save & Sync to Mobile'}</span>
-                </button>
-              </div>
-              {mobileSiteSavedNotice && (
-                <p className="text-xs font-medium text-[#34F59B]">{mobileSiteSavedNotice}</p>
-              )}
-
-              <div className="rounded-lg border border-[#172842] bg-[#091322] p-3.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#F8FBFF]">
-                    One-Time Android APK Download (Auto-Updates on Every Push)
-                  </span>
-                  <span className="text-[11px] font-medium text-[#34F59B]">
-                    Install once · No repeat downloads
-                  </span>
-                </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <code className="flex-1 truncate rounded-md border border-[#1E3352] bg-[#070E1A] px-2.5 py-1.5 font-mono-num text-[11px] text-[#00D4FF]">
-                    {buildApkDownloadUrl(mobileSiteUrlInput || appState.memberAppDownloadUrl)}
-                  </code>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(
-                            buildApkDownloadUrl(mobileSiteUrlInput || appState.memberAppDownloadUrl)
-                          );
-                          setCopiedApkLink(true);
-                          setTimeout(() => setCopiedApkLink(false), 1800);
-                        } catch {
-                          // Ignore clipboard errors
-                        }
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs text-[#D4E2F4] hover:text-[#00D4FF] cursor-pointer"
-                    >
-                      {copiedApkLink ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#34F59B]" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>Copy APK Link</span>
-                        </>
-                      )}
-                    </button>
-                    <a
-                      href={buildApkDownloadUrl(mobileSiteUrlInput || appState.memberAppDownloadUrl)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#34F59B] px-3 py-1.5 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8]"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download APK</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section className="p-4 sm:p-5">
-              <h3 className="text-base font-semibold text-[#F8FBFF]">
-                Member Mobile APK &amp; Portal Links
-              </h3>
-              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1.5">
-                    Select Member
-                  </label>
-                  <select
-                    value={linkMemberCode}
-                    onChange={(e) => setLinkMemberCode(e.target.value)}
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
-                  >
-                    <option value="">General Web Portal Link</option>
-                    {appState.members.map((m) => (
-                      <option key={m.id} value={m.code || m.name}>
-                        {m.name} ({m.code || m.designation || 'Member'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1.5">
-                    Shareable Web Link
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={generatedWebUrl}
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-xs text-[#D4E2F4] min-h-[42px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleCopyWebLink}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] min-h-[42px] whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {copiedLink ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      <span>{copiedLink ? 'Copied' : 'Copy'}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-          </div>
-        );
-
       case 'cloud_sync':
         return (
           <section className="p-4 sm:p-5 space-y-4">
@@ -2925,6 +2727,31 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <span>Load Sample Data</span>
               </button>
 
+              {hasPreResetBackup && onRestorePreResetBackup && (
+                <button
+                  type="button"
+                  disabled={preResetRestoreBusy}
+                  onClick={async () => {
+                    setPreResetRestoreBusy(true);
+                    setPreResetRestoreNotice('');
+                    try {
+                      const msg = await onRestorePreResetBackup();
+                      setPreResetRestoreNotice(msg);
+                    } finally {
+                      setPreResetRestoreBusy(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#34F59B]/45 bg-[#34F59B]/10 px-4 py-2 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 disabled:opacity-60 min-h-[42px] cursor-pointer"
+                >
+                  {preResetRestoreBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <History className="h-4 w-4" />
+                  )}
+                  <span>Restore Pre-Reset Backup</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onResetLocalData}
@@ -2934,113 +2761,34 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <span>Clear Local Data</span>
               </button>
             </div>
+            {preResetRestoreNotice && (
+              <p className="mt-3 text-xs font-medium text-[#34F59B]">{preResetRestoreNotice}</p>
+            )}
           </section>
+        );
+
+      case 'live_location':
+        return (
+          <LiveLocationPanel
+            members={appState.members}
+            memberLocations={memberLocations}
+            memberAppDownloadUrl={appState.memberAppDownloadUrl}
+            onDeleteLocation={onDeleteMemberLocation}
+          />
         );
 
       case 'security':
         return (
-          <section className="p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-semibold text-[#F8FBFF]">
-                  Admin Login ID, Password &amp; Session
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={onLockSession}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3.5 py-2 text-xs font-semibold text-[#FDA4AF] hover:bg-[#FB7185]/20 min-h-[38px] cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Logout to Login Screen</span>
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full">
-              <div>
-                <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
-                  Admin Login ID
-                </label>
-                <input
-                  type="text"
-                  value={adminLoginIdInput}
-                  onChange={(e) => setAdminLoginIdInput(e.target.value)}
-                  placeholder="rangpur"
-                  className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[42px]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
-                  New Admin Password (Optional)
-                </label>
-                <div className="relative">
-                  <input
-                    type={showAdminPin ? 'text' : 'password'}
-                    value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value)}
-                    placeholder="Blank = keep current password"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-3 pr-9 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowAdminPin((v) => !v)}
-                    aria-label={showAdminPin ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
-                  >
-                    {showAdminPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-end">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setPinErrorNotice('');
-                    setPinSavedNotice('');
-                    const nextPass = pinInput.trim();
-                    if (nextPass && nextPass.length < 4) {
-                      setPinErrorNotice('Admin password must be at least 4 characters.');
-                      return;
-                    }
-                    try {
-                      await onUpdateAdminAuth({
-                        loginId: adminLoginIdInput,
-                        ...(nextPass ? { newPassword: nextPass } : {}),
-                      });
-                      setPinInput('');
-                      setPinSavedNotice('Admin Login ID & password updated & synced.');
-                      setTimeout(() => setPinSavedNotice(''), 2500);
-                    } catch (err) {
-                      setPinErrorNotice(
-                        err instanceof Error ? err.message : 'Could not update Admin credentials.'
-                      );
-                    }
-                  }}
-                  className="w-full rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] min-h-[42px] cursor-pointer"
-                >
-                  Save Admin Credentials
-                </button>
-              </div>
-            </div>
-            {pinErrorNotice && <p className="text-xs text-[#FDA4AF]">{pinErrorNotice}</p>}
-            {pinSavedNotice && <p className="text-xs text-[#34F59B]">{pinSavedNotice}</p>}
-            {appState.adminAuth.passwordHash && (
-              <div className="flex flex-wrap gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setPinErrorNotice('');
-                    setPinSavedNotice('');
-                    await onSetAdminPin('');
-                    setPinSavedNotice('Admin password reset to default (rangpur).');
-                    setTimeout(() => setPinSavedNotice(''), 2500);
-                  }}
-                  className="rounded-lg border border-[#FB7185]/40 px-4 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[40px] cursor-pointer"
-                >
-                  Reset Password to Default (rangpur)
-                </button>
-              </div>
-            )}
-          </section>
+          <CyberSecurityPanel
+            appState={appState}
+            cloudUser={cloudUser}
+            cyberSecurityConfig={cyberSecurityConfig}
+            onUpdateCyberSecurityConfig={onUpdateCyberSecurityConfig}
+            onUpdateAdminAuth={onUpdateAdminAuth}
+            onSetAdminPin={onSetAdminPin}
+            onLockSession={onLockSession}
+            onRequireAdminDelete={onRequireAdminDelete}
+          />
         );
     }
   };
@@ -3159,14 +2907,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        buildWebsiteMemberUrl(credCodeInput || credMember.code)
-                      );
+                    const ok = await copyTextToClipboard(
+                      buildWebsiteMemberUrl(credCodeInput || credMember.code)
+                    );
+                    if (ok) {
                       setCopiedCredLink(true);
                       setTimeout(() => setCopiedCredLink(false), 1600);
-                    } catch {
-                      // Ignore
                     }
                   }}
                   className="inline-flex items-center gap-1 rounded border border-[#243B5E] px-2 py-1 text-[11px] text-[#00D4FF] shrink-0 cursor-pointer"

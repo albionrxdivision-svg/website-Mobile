@@ -20,6 +20,17 @@ export interface DriveBackupFileMeta {
   webViewLink?: string;
 }
 
+export interface DriveBackupRevisionMeta {
+  id: string;
+  modifiedTime?: string;
+  size?: string;
+  keepForever?: boolean;
+  lastModifyingUser?: {
+    displayName?: string;
+    emailAddress?: string;
+  };
+}
+
 export interface DriveBackupPayload {
   formatVersion: number;
   appName?: string;
@@ -180,7 +191,7 @@ export async function listDepotDriveBackups(
   accessToken: string
 ): Promise<DriveBackupFileMeta[]> {
   const query = "mimeType='application/json' and trashed=false";
-  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size,webViewLink)&pageSize=25`;
+  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size,webViewLink)&pageSize=50`;
   const res = await driveFetch(url, accessToken);
   const data = (await res.json()) as { files?: DriveBackupFileMeta[] };
   return Array.isArray(data.files) ? data.files : [];
@@ -288,4 +299,59 @@ export async function deleteDepotBackupFromDrive(
 ): Promise<void> {
   const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`;
   await driveFetch(url, accessToken, { method: 'DELETE' });
+}
+
+export async function listDepotDriveFileRevisions(
+  accessToken: string,
+  fileId: string
+): Promise<DriveBackupRevisionMeta[]> {
+  const fields = 'revisions(id,modifiedTime,size,keepForever,lastModifyingUser(displayName,emailAddress))';
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/revisions?fields=${encodeURIComponent(fields)}&pageSize=100`;
+  const res = await driveFetch(url, accessToken);
+  const data = (await res.json()) as { revisions?: DriveBackupRevisionMeta[] };
+  const list = Array.isArray(data.revisions) ? data.revisions : [];
+  return [...list].sort((a, b) => {
+    const ta = a.modifiedTime ? new Date(a.modifiedTime).getTime() : 0;
+    const tb = b.modifiedTime ? new Date(b.modifiedTime).getTime() : 0;
+    return tb - ta;
+  });
+}
+
+export async function downloadDepotDriveRevision(
+  accessToken: string,
+  fileId: string,
+  revisionId: string
+): Promise<DriveBackupPayload> {
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/revisions/${encodeURIComponent(revisionId)}?alt=media`;
+  const res = await driveFetch(url, accessToken);
+  const parsed = (await res.json()) as unknown;
+
+  if (Array.isArray(parsed)) {
+    return {
+      formatVersion: 1,
+      exportedAtMs: Date.now(),
+      transactions: parsed as HisabTransaction[],
+    };
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Selected revision is not a valid depot backup JSON.');
+  }
+
+  return parsed as DriveBackupPayload;
+}
+
+export function downloadPayloadAsJsonFile(payload: DriveBackupPayload, fileName: string): void {
+  const safeName = fileName.toLowerCase().endsWith('.json') ? fileName : `${fileName}.json`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = safeName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -31,8 +31,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Mobile Brand Wordmark */}
         <button
           type="button"
-          onClick={() => onSelectTab('home')}
-          className="md:hidden text-left text-base font-bold tracking-tight text-[#F8FBFF] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00D4FF]"
+          onClick={() => window.location.reload()}
+          title="Refresh app"
+          aria-label="Refresh RANGPUR DEPOT"
+          className="md:hidden text-left text-base font-bold tracking-tight text-[#F8FBFF] hover:text-[#00D4FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00D4FF]"
         >
           RANGPUR DEPOT
         </button>

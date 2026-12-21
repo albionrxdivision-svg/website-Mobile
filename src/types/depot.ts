@@ -8,10 +8,10 @@ export type SettingsSubPage =
   | 'sales_upload'
   | 'online_payment'
   | 'voice_call_center'
-  | 'web_portal_links'
   | 'cloud_sync'
   | 'google_drive'
   | 'backup_restore'
+  | 'live_location'
   | 'security';
 
 export type ReportCategory =
@@ -163,6 +163,15 @@ export interface MemberSalesDuesSummary {
   dues: number;
   advance: number;
   collectionPercent: number;
+  directUploadedTpSales?: number;
+  directTotalSales?: number;
+  directApprovedJoma?: number;
+  directPendingJoma?: number;
+  isHierarchyRollup?: boolean;
+  rawApprovedJoma?: number;
+  priorUnpaidDues?: number;
+  settledPriorFromMonth?: number;
+  settledFromLaterMonths?: number;
 }
 
 export interface GroupedReportRow {
@@ -286,6 +295,7 @@ export interface DepotDetailEmployeeRow {
   regionName: string;
   depot: string;
   openingBalance: number;
+  carriedOpeningBalance?: number;
   sales: number;
   total: number;
   returnAmt: number;
@@ -293,6 +303,9 @@ export interface DepotDetailEmployeeRow {
   settlementAmt: number;
   othersAmt: number;
   bankCollection: number;
+  rawBankCollection?: number;
+  sentToPriorDues?: number;
+  receivedFromLaterMonths?: number;
   duesBalance: number;
   dailyAmounts: Record<string, number>;
 }
@@ -340,4 +353,22 @@ export interface DepotDetailReportData {
   pendingAmount: number;
   availableDepots: Array<{ key: string; label: string }>;
 }
+
+export interface MemberLiveLocation {
+  memberId: string;
+  name: string;
+  code: string;
+  phone: string;
+  designation: string;
+  area: string;
+  lat: number;
+  lng: number;
+  accuracy: number;
+  place: string;
+  road: string;
+  fullAddress: string;
+  sharingEnabled: boolean;
+  updatedAtMs: number;
+}
+
 

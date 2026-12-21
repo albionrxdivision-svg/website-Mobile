@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FolderOpen,
   HardDrive,
+  History,
   Loader2,
   LogOut,
   Plus,
@@ -28,10 +29,14 @@ import {
   DriveBackupFileMeta,
   DriveBackupPayload,
   DriveBackupPrefs,
+  DriveBackupRevisionMeta,
   deleteDepotBackupFromDrive,
   downloadDepotBackupFromDrive,
+  downloadDepotDriveRevision,
+  downloadPayloadAsJsonFile,
   formatDriveSummaryText,
   listDepotDriveBackups,
+  listDepotDriveFileRevisions,
   saveDepotBackupToDrive,
 } from '../services/googleDriveSync';
 import { AuthorizedDomainAlert } from './AuthorizedDomainAlert';
@@ -75,6 +80,7 @@ type PendingDriveConfirm =
       targetFile: DriveBackupFileMeta;
       payload: DriveBackupPayload;
       summaryText: string;
+      revisionLabel?: string;
     }
   | {
       kind: 'delete';
@@ -126,6 +132,9 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
   const [panelNotice, setPanelNotice] = useState('');
   const [pendingConfirm, setPendingConfirm] = useState<PendingDriveConfirm | null>(null);
   const [localRefreshedToken, setLocalRefreshedToken] = useState<string | null>(null);
+  const [expandedFileId, setExpandedFileId] = useState<string | null>(null);
+  const [revisionsByFileId, setRevisionsByFileId] = useState<Record<string, DriveBackupRevisionMeta[]>>({});
+  const [loadingRevisionsForId, setLoadingRevisionsForId] = useState<string | null>(null);
 
   const activeDriveToken = driveAccessToken || localRefreshedToken;
   const hasActiveToken = Boolean(activeDriveToken);
@@ -280,6 +289,127 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
     void performSaveToDrive(null);
   };
 
+  const handleDownloadDriveFile = async (file: DriveBackupFileMeta) => {
+    if (!isDriveConnected) return;
+    setActionBusy(true);
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      const payload = await executeWithDriveToken((token) =>
+        downloadDepotBackupFromDrive(token, file.id)
+      );
+      downloadPayloadAsJsonFile(payload, file.name);
+      setPanelNotice(`Downloaded "${file.name}" to your device.`);
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
+      }
+      setPanelError(
+        err instanceof Error ? err.message : 'Could not download backup file from Google Drive.'
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleToggleRevisions = async (file: DriveBackupFileMeta) => {
+    if (!isDriveConnected) return;
+    if (expandedFileId === file.id) {
+      setExpandedFileId(null);
+      return;
+    }
+    setExpandedFileId(file.id);
+    setLoadingRevisionsForId(file.id);
+    setPanelError('');
+    try {
+      const revisions = await executeWithDriveToken((token) =>
+        listDepotDriveFileRevisions(token, file.id)
+      );
+      setRevisionsByFileId((prev) => ({ ...prev, [file.id]: revisions }));
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
+      }
+      setPanelError(
+        err instanceof Error ? err.message : 'Could not load version history from Google Drive.'
+      );
+    } finally {
+      setLoadingRevisionsForId(null);
+    }
+  };
+
+  const handleRequestRestoreRevision = async (
+    file: DriveBackupFileMeta,
+    revision: DriveBackupRevisionMeta
+  ) => {
+    if (!isDriveConnected) return;
+    setActionBusy(true);
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      const payload = await executeWithDriveToken((token) =>
+        downloadDepotDriveRevision(token, file.id, revision.id)
+      );
+      const summaryText = `${Array.isArray(payload.members) ? payload.members.length : 0} members · ${
+        Array.isArray(payload.transactions) ? payload.transactions.length : 0
+      } ledger · ${
+        Array.isArray(payload.memberTakaJoma) ? payload.memberTakaJoma.length : 0
+      } deposits · ${Array.isArray(payload.monthlySales) ? payload.monthlySales.length : 0} sales`;
+      const revisionLabel = formatModifiedDate(revision.modifiedTime);
+
+      setPendingConfirm({
+        kind: 'restore',
+        targetFile: file,
+        payload,
+        summaryText,
+        revisionLabel,
+      });
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
+      }
+      setPanelError(
+        err instanceof Error ? err.message : 'Could not read older revision from Google Drive.'
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleDownloadRevision = async (
+    file: DriveBackupFileMeta,
+    revision: DriveBackupRevisionMeta
+  ) => {
+    if (!isDriveConnected) return;
+    setActionBusy(true);
+    setPanelError('');
+    setPanelNotice('');
+    try {
+      const payload = await executeWithDriveToken((token) =>
+        downloadDepotDriveRevision(token, file.id, revision.id)
+      );
+      const stamp = revision.modifiedTime
+        ? revision.modifiedTime.slice(0, 16).replace('T', '_').replace(':', '-')
+        : revision.id;
+      const baseName = file.name.replace(/\.json$/i, '');
+      downloadPayloadAsJsonFile(payload, `${baseName}-rev-${stamp}.json`);
+      setPanelNotice(`Downloaded revision (${formatModifiedDate(revision.modifiedTime)}) to your device.`);
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        clearDriveAccessToken();
+        setLocalRefreshedToken(null);
+      }
+      setPanelError(
+        err instanceof Error ? err.message : 'Could not download older revision from Google Drive.'
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const handleRequestRestoreFile = async (file: DriveBackupFileMeta) => {
     if (!isDriveConnected) return;
     setActionBusy(true);
@@ -357,7 +487,9 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
       try {
         await onApplyDriveRestore(action.payload);
         setPanelNotice(
-          `Restored app data from "${action.targetFile.name}" (${action.summaryText}).`
+          action.revisionLabel
+            ? `Restored "${action.targetFile.name}" revision from ${action.revisionLabel} (${action.summaryText}).`
+            : `Restored app data from "${action.targetFile.name}" (${action.summaryText}).`
         );
       } catch (err) {
         setPanelError(
@@ -450,14 +582,14 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Official Google Material Sign-In Button */}
+              {/* Official Google Material Sign-In Button (1-Click) */}
               <button
                 type="button"
                 disabled={driveBusy}
                 onClick={() => {
                   onClearDriveError();
                   setPanelError('');
-                  void onConnectDrive();
+                  void onConnectDrive(cloudUser?.email || preferredCloudEmail || undefined);
                 }}
                 className="gsi-material-button inline-flex items-center gap-3 rounded-lg border border-[#747775] bg-white px-4 py-2 text-sm font-medium text-[#1F1F1F] shadow-sm hover:bg-[#F5F7FA] disabled:opacity-60 min-h-[42px] cursor-pointer"
               >
@@ -488,44 +620,28 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                   </svg>
                 </span>
                 <span className="gsi-material-button-contents">
-                  {driveBusy ? 'Connecting Google Drive...' : 'Sign in with Google'}
+                  {driveBusy
+                    ? 'Connecting Google Drive...'
+                    : cloudUser?.email
+                      ? `1-Click Connect (${cloudUser.email})`
+                      : 'Sign in with Google'}
                 </span>
               </button>
 
-              <button
-                type="button"
-                disabled={driveBusy}
-                onClick={() => {
-                  onClearDriveError();
-                  setPanelError('');
-                  void onConnectDrive('');
-                }}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
-              >
-                <span>Choose Another Google Account</span>
-              </button>
-            </div>
-
-            <div className="rounded-lg border border-amber-400/30 bg-amber-400/5 p-3 space-y-2">
-              <p className="text-[11px] font-semibold text-amber-200">
-                Seeing &ldquo;Access blocked: has not completed the Google verification process&rdquo;?
-              </p>
-              <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
-                For Google Drive access while in Testing mode, add your Gmail address under{' '}
-                <strong>Google Auth Platform → Audience → Test users</strong> for project{' '}
-                <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>, then click Sign in with Google again.
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={`https://console.cloud.google.com/auth/audience?project=${FIREBASE_PROJECT_ID}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+              {(cloudUser?.email || preferredCloudEmail) && (
+                <button
+                  type="button"
+                  disabled={driveBusy}
+                  onClick={() => {
+                    onClearDriveError();
+                    setPanelError('');
+                    void onConnectDrive('');
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
                 >
-                  <ExternalLink className="h-3 w-3" />
-                  <span>Add Test Users in Google Cloud</span>
-                </a>
-              </div>
+                  <span>Use Another Gmail</span>
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -618,9 +734,29 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
 
               <button
                 type="button"
+                disabled={driveBusy}
+                onClick={() => {
+                  onClearDriveError();
+                  setPanelError('');
+                  setLocalRefreshedToken(null);
+                  setDriveFiles([]);
+                  setExpandedFileId(null);
+                  setRevisionsByFileId({});
+                  void onConnectDrive('');
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+              >
+                <RefreshCw className={`h-4 w-4 text-[#00D4FF] ${driveBusy ? 'animate-spin' : ''}`} />
+                <span>Switch Gmail</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   setLocalRefreshedToken(null);
                   setDriveFiles([]);
+                  setExpandedFileId(null);
+                  setRevisionsByFileId({});
                   onDisconnectDrive();
                   setPanelNotice('Disconnected Google Drive session.');
                 }}
@@ -685,85 +821,179 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
             <div className="divide-y divide-[#1E3352] rounded-xl border border-[#1E3352] bg-[#091322] overflow-hidden">
               {driveFiles.map((file) => {
                 const sizeText = formatBytes(file.size);
+                const isExpanded = expandedFileId === file.id;
+                const fileRevisions = revisionsByFileId[file.id] || [];
+                const isLoadingRev = loadingRevisionsForId === file.id;
                 return (
-                  <div
-                    key={file.id}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-3.5 py-3"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-xs sm:text-sm font-semibold text-[#F8FBFF]">
-                          {file.name}
+                  <div key={file.id} className="bg-[#091322]">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-3.5 py-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-xs sm:text-sm font-semibold text-[#F8FBFF]">
+                            {file.name}
+                          </p>
+                          {file.webViewLink && (
+                            <a
+                              href={file.webViewLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Open in Google Drive"
+                              className="text-[#00D4FF] hover:text-[#38E1FF] shrink-0"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
+                        <p className="font-mono-num text-[11px] text-[#738BA8]">
+                          Updated: {formatModifiedDate(file.modifiedTime)}
+                          {sizeText ? ` · ${sizeText}` : ''}
                         </p>
-                        {file.webViewLink && (
-                          <a
-                            href={file.webViewLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Open in Google Drive"
-                            className="text-[#00D4FF] hover:text-[#38E1FF] shrink-0"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        )}
                       </div>
-                      <p className="font-mono-num text-[11px] text-[#738BA8]">
-                        Updated: {formatModifiedDate(file.modifiedTime)}
-                        {sizeText ? ` · ${sizeText}` : ''}
-                      </p>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        disabled={actionBusy}
-                        onClick={() =>
-                          setPendingConfirm({
-                            kind: 'overwrite',
-                            targetFile: file,
-                            summaryText: currentDataSummary,
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#00D4FF] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>Overwrite</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => void handleToggleRevisions(file)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-50 min-h-[34px] cursor-pointer ${
+                            isExpanded
+                              ? 'border-[#00D4FF]/60 bg-[#00D4FF]/15 text-[#00D4FF]'
+                              : 'border-[#243B5E] bg-[#0E1B2E] text-[#D4E2F4] hover:bg-[#13243C]'
+                          }`}
+                        >
+                          <History className="h-3.5 w-3.5" />
+                          <span>Versions</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        disabled={actionBusy}
-                        onClick={() => void handleRequestRestoreFile(file)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 disabled:opacity-50 min-h-[34px] cursor-pointer"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>Restore</span>
-                      </button>
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => void handleDownloadDriveFile(file)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+                        >
+                          <Download className="h-3.5 w-3.5 text-[#00D4FF]" />
+                          <span>JSON</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        disabled={actionBusy}
-                        onClick={() => {
-                          if (onRequireAdminDelete) {
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() =>
+                            setPendingConfirm({
+                              kind: 'overwrite',
+                              targetFile: file,
+                              summaryText: currentDataSummary,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#00D4FF] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>Overwrite</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => void handleRequestRestoreFile(file)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 disabled:opacity-50 min-h-[34px] cursor-pointer"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Restore</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => {
+                            if (!onRequireAdminDelete) return;
                             void onRequireAdminDelete(
                               'Delete Google Drive Backup',
                               `This will permanently delete "${file.name}" from your Google Drive. This action cannot be undone.`,
                               () => performDeleteDriveFile(file)
                             );
-                            return;
-                          }
-                          setPendingConfirm({
-                            kind: 'delete',
-                            targetFile: file,
-                          });
-                        }}
-                        aria-label={`Delete ${file.name}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 disabled:opacity-50 min-h-[34px] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Delete</span>
-                      </button>
+                          }}
+                          aria-label={`Delete ${file.name}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 disabled:opacity-50 min-h-[34px] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
                     </div>
+
+                    {isExpanded && (
+                      <div className="border-t border-[#1E3352] bg-[#060E1A] px-3.5 py-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-semibold text-[#9CB3D1]">
+                            Previous Versions / Revisions in Google Drive
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedFileId(null)}
+                            className="text-[11px] text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+                          >
+                            Hide
+                          </button>
+                        </div>
+
+                        {isLoadingRev ? (
+                          <div className="flex items-center gap-2 py-2 text-xs text-[#9CB3D1]">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00D4FF]" />
+                            <span>Loading previous versions...</span>
+                          </div>
+                        ) : fileRevisions.length === 0 ? (
+                          <p className="text-xs text-[#738BA8]">
+                            No revision history returned for this file.
+                          </p>
+                        ) : (
+                          <div className="divide-y divide-[#162742] rounded-lg border border-[#1E3352] bg-[#091322]">
+                            {fileRevisions.map((rev, idx) => (
+                              <div
+                                key={rev.id}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-mono-num text-[#F8FBFF]">
+                                    {formatModifiedDate(rev.modifiedTime)}
+                                    {idx === 0 ? (
+                                      <span className="ml-2 text-[10px] font-semibold text-[#00D4FF]">
+                                        Latest
+                                      </span>
+                                    ) : null}
+                                  </p>
+                                  <p className="text-[11px] text-[#738BA8]">
+                                    {formatBytes(rev.size) || 'JSON backup'}
+                                    {rev.lastModifyingUser?.emailAddress
+                                      ? ` · ${rev.lastModifyingUser.emailAddress}`
+                                      : ''}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={actionBusy}
+                                    onClick={() => void handleDownloadRevision(file, rev)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-50 cursor-pointer"
+                                  >
+                                    <Download className="h-3 w-3 text-[#00D4FF]" />
+                                    <span>JSON</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={actionBusy}
+                                    onClick={() => void handleRequestRestoreRevision(file, rev)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#34F59B]/40 bg-[#34F59B]/10 px-2.5 py-1 text-[11px] font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    <History className="h-3 w-3" />
+                                    <span>Restore</span>
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -819,7 +1049,9 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
               {pendingConfirm.kind === 'overwrite' &&
                 `This will overwrite the existing file "${pendingConfirm.targetFile.name}" in your Google Drive with your current depot data (${pendingConfirm.summaryText}).`}
               {pendingConfirm.kind === 'restore' &&
-                `This will replace your current local depot data with the contents of "${pendingConfirm.targetFile.name}" (${pendingConfirm.summaryText}).`}
+                (pendingConfirm.revisionLabel
+                  ? `This will replace your current depot data with the revision of "${pendingConfirm.targetFile.name}" from ${pendingConfirm.revisionLabel} (${pendingConfirm.summaryText}).`
+                  : `This will replace your current local depot data with the contents of "${pendingConfirm.targetFile.name}" (${pendingConfirm.summaryText}).`)}
               {pendingConfirm.kind === 'delete' &&
                 `This will permanently delete "${pendingConfirm.targetFile.name}" from your Google Drive. This action cannot be undone.`}
             </p>

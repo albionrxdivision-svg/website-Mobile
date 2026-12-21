@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Check, Copy, ExternalLink } from 'lucide-react';
-import { getLiveWebsiteBaseUrl } from '../utils/depotCalculators';
-import { FIREBASE_PROJECT_ID } from '../services/cloudSync';
+import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-react';
+import { copyTextToClipboard, getLiveWebsiteBaseUrl } from '../utils/depotCalculators';
+import { FIREBASE_PROJECT_ID, signInWithGoogleRedirectFallback } from '../services/cloudSync';
 
 interface AuthorizedDomainAlertProps {
   error: string;
@@ -28,6 +28,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
     lower.includes('verification') ||
     lower.includes('access blocked') ||
     lower.includes('access_denied') ||
+    lower.includes('403') ||
     lower.includes('test users');
   const isDriveApiDisabled =
     lower.includes('drive.googleapis.com') ||
@@ -37,12 +38,22 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
     lower.includes('new browser tab') ||
     lower.includes('new tab') ||
     lower.includes('popup') ||
+    lower.includes('closed before finishing') ||
+    lower.includes('embedded') ||
     lower.includes('chrome') ||
     lower.includes('safari') ||
     lower.includes('firefox') ||
     lower.includes('disallowed-useragent') ||
     lower.includes('in-app browser') ||
     lower.includes('standard browser');
+
+  const inIframe = (() => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  })();
 
   const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
   const companionHost = currentHost.startsWith('ais-dev-')
@@ -57,9 +68,20 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
 
   const publicBrowserUrl = getLiveWebsiteBaseUrl();
   const currentAppUrl = typeof window !== 'undefined' ? window.location.href : publicBrowserUrl;
+  const newTabUrl = (() => {
+    if (typeof window === 'undefined') return currentAppUrl;
+    if (!lower.includes('google drive')) return currentAppUrl;
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('open_settings', 'google_drive');
+      return u.toString();
+    } catch {
+      return currentAppUrl;
+    }
+  })();
 
   const handleCopy = (value: string) => {
-    navigator.clipboard?.writeText(value).catch(() => {});
+    void copyTextToClipboard(value);
     setCopiedValue(value);
     setTimeout(() => setCopiedValue(''), 2000);
   };
@@ -103,7 +125,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               Open <strong>Google Cloud Console → Google Auth Platform → Audience</strong> below.
             </li>
             <li>
-              Under <strong>Test users</strong>, click <strong>+ Add users</strong> and add your Gmail address, then click <strong>Save</strong>.
+              Under <strong>Test users</strong>, click <strong>+ Add users</strong> to add a Gmail account and click <strong>Save</strong> — or click <strong>Publish App</strong> under <strong>Publishing status</strong> so any Gmail account can connect Google Drive.
             </li>
           </ol>
 
@@ -190,15 +212,40 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
 
       {!isUnauthorizedDomain && !isVerificationBlocked && needsNewTab && typeof window !== 'undefined' && (
         <div className="flex flex-wrap items-center gap-2 border-t border-[#FB7185]/25 pt-2">
+          {!inIframe && (
+            <button
+              type="button"
+              onClick={() => void signInWithGoogleRedirectFallback('', lower.includes('google drive'))}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF] cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Use Redirect Sign-In (No Popup)</span>
+            </button>
+          )}
           <a
-            href={currentAppUrl}
+            href={newTabUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold ${
+              inIframe
+                ? 'bg-[#00D4FF] text-[#061325] hover:bg-[#38E1FF]'
+                : 'border border-[#243B5E] bg-[#091322] text-[#D4E2F4] hover:bg-[#13243C]'
+            }`}
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>Open App in New Tab</span>
           </a>
+          {(lower.includes('google drive') || lower.includes('google sign-in')) && (
+            <a
+              href={GCP_AUTH_AUDIENCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-medium text-amber-200 hover:bg-amber-400/20"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Test Users / Publish App</span>
+            </a>
+          )}
           {publicBrowserUrl && !currentAppUrl.startsWith(publicBrowserUrl) && (
             <a
               href={publicBrowserUrl}

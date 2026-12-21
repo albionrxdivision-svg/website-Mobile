@@ -18,6 +18,10 @@ export default defineConfig(({ command }) => {
 
   return {
     base: basePath,
+    build: {
+      target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+      cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14'],
+    },
     define: {
       'import.meta.env.VITE_APP_BUILD_ID': JSON.stringify(appBuildId),
     },

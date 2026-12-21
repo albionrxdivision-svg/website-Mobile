@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
   Download,
+  Filter,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -178,6 +180,11 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
   onDeleteDeposit,
 }) => {
   const [filterMethod, setFilterMethod] = useState<PaymentMethodFilter>('all');
+  const [filterName, setFilterName] = useState<string>('ALL');
+  const [nameMenuOpen, setNameMenuOpen] = useState(false);
+  const [nameMenuSearch, setNameMenuSearch] = useState('');
+  const [nameMenuPos, setNameMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const nameMenuRef = useRef<HTMLDivElement | null>(null);
   const [txViewMode, setTxViewMode] = useState<'entries' | 'code_wise'>('entries');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewerPhotoUrl, setViewerPhotoUrl] = useState<string | null>(null);
@@ -249,9 +256,70 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
     };
   }, [allScopedCardRows]);
 
+  const availableNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const r of allScopedCardRows) {
+      const label = r.name.trim();
+      if (label && label !== '-') names.add(label);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [allScopedCardRows]);
+
+  const menuFilteredNames = useMemo(() => {
+    const q = nameMenuSearch.trim().toLowerCase();
+    if (!q) return availableNames;
+    return availableNames.filter((n) => n.toLowerCase().includes(q));
+  }, [availableNames, nameMenuSearch]);
+
+  useEffect(() => {
+    if (filterName !== 'ALL' && !availableNames.includes(filterName)) {
+      setFilterName('ALL');
+    }
+  }, [availableNames, filterName]);
+
+  useEffect(() => {
+    if (!nameMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (nameMenuRef.current?.contains(target)) return;
+      if (target?.closest('[data-tx-name-filter-trigger="true"]')) return;
+      setNameMenuOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNameMenuOpen(false);
+    };
+    const handleScrollOrResize = () => setNameMenuOpen(false);
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+    };
+  }, [nameMenuOpen]);
+
+  const handleToggleNameMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (nameMenuOpen) {
+      setNameMenuOpen(false);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 224;
+    const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.left));
+    setNameMenuPos({ top: rect.bottom + 6, left });
+    setNameMenuSearch('');
+    setNameMenuOpen(true);
+  };
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allScopedCardRows.filter((r) => {
+      if (filterName !== 'ALL' && r.name.trim() !== filterName) {
+        return false;
+      }
       if (
         filterMethod !== 'all' &&
         classifyPaymentMethodLabel(r.bank).channelLabel !== filterMethod
@@ -267,7 +335,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
         r.date.toLowerCase().includes(q)
       );
     });
-  }, [allScopedCardRows, filterMethod, searchQuery]);
+  }, [allScopedCardRows, filterMethod, filterName, searchQuery]);
 
   const cardTotals = useMemo(() => {
     const uniqueCodes = new Set<string>();
@@ -436,6 +504,22 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-[#F8FBFF]">Transaction Card</h2>
 
+              <button
+                type="button"
+                data-tx-name-filter-trigger="true"
+                onClick={handleToggleNameMenu}
+                aria-label="Filter transactions by name"
+                aria-expanded={nameMenuOpen}
+                title={filterName === 'ALL' ? 'Filter by name' : `Filtered: ${filterName}`}
+                className={`md:hidden inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                  filterName !== 'ALL'
+                    ? 'border-[#00D4FF]/60 bg-[#00D4FF]/15 text-[#00D4FF]'
+                    : 'border-[#1E3352] bg-[#091322] text-[#9CB3D1] hover:text-[#F8FBFF]'
+                }`}
+              >
+                <Filter className="h-3.5 w-3.5" />
+              </button>
+
               <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
                 <button
                   type="button"
@@ -534,9 +618,20 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
           </div>
 
           {filteredRows.length === 0 ? (
-            <p className="mt-6 text-center text-sm text-[#9CB3D1] py-6">
-              No transactions recorded for this filter. Approve or submit Taka Joma, or switch to All Time.
-            </p>
+            <div className="mt-6 text-center text-sm text-[#9CB3D1] py-6 space-y-2">
+              <p>
+                No transactions recorded for this filter. Approve or submit Taka Joma, or switch to All Time.
+              </p>
+              {filterName !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => setFilterName('ALL')}
+                  className="inline-flex items-center rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1 text-xs font-medium text-[#00D4FF] hover:bg-[#162B47] cursor-pointer"
+                >
+                  Clear name filter ({filterName})
+                </button>
+              )}
+            </div>
           ) : txViewMode === 'code_wise' ? (
             <>
               <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-[#1E3352]">
@@ -545,7 +640,26 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Date</th>
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Code</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Name</th>
+                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">
+                        <div className="inline-flex items-center gap-1.5">
+                          <span>Name</span>
+                          <button
+                            type="button"
+                            data-tx-name-filter-trigger="true"
+                            onClick={handleToggleNameMenu}
+                            aria-label="Filter by name"
+                            aria-expanded={nameMenuOpen}
+                            title={filterName === 'ALL' ? 'Filter by name' : `Filtered: ${filterName}`}
+                            className={`inline-flex h-5 w-5 items-center justify-center rounded transition-colors cursor-pointer ${
+                              filterName !== 'ALL'
+                                ? 'bg-[#00D4FF]/20 text-[#00D4FF]'
+                                : 'text-[#9CB3D1] hover:bg-[#162B47] hover:text-[#F8FBFF]'
+                            }`}
+                          >
+                            <Filter className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </th>
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Bank</th>
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Slip</th>
                       <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">Total Amount</th>
@@ -652,7 +766,26 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Date</th>
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Code</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Name</th>
+                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">
+                        <div className="inline-flex items-center gap-1.5">
+                          <span>Name</span>
+                          <button
+                            type="button"
+                            data-tx-name-filter-trigger="true"
+                            onClick={handleToggleNameMenu}
+                            aria-label="Filter by name"
+                            aria-expanded={nameMenuOpen}
+                            title={filterName === 'ALL' ? 'Filter by name' : `Filtered: ${filterName}`}
+                            className={`inline-flex h-5 w-5 items-center justify-center rounded transition-colors cursor-pointer ${
+                              filterName !== 'ALL'
+                                ? 'bg-[#00D4FF]/20 text-[#00D4FF]'
+                                : 'text-[#9CB3D1] hover:bg-[#162B47] hover:text-[#F8FBFF]'
+                            }`}
+                          >
+                            <Filter className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </th>
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Bank</th>
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Slip</th>
                       <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Amount</th>
@@ -805,6 +938,71 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
           )}
         </section>
       </div>
+
+      {nameMenuOpen && nameMenuPos && (
+        <div
+          ref={nameMenuRef}
+          role="dialog"
+          aria-label="Filter transactions by name"
+          style={{ top: nameMenuPos.top, left: nameMenuPos.left }}
+          className="fixed z-50 w-[224px] rounded-lg border border-[#243B5E] bg-[#0E1B2E] p-1.5 text-left text-[#F8FBFF] shadow-2xl"
+        >
+          <div className="relative mb-1.5">
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#738BA8]" />
+            <input
+              type="text"
+              value={nameMenuSearch}
+              onChange={(e) => setNameMenuSearch(e.target.value)}
+              placeholder="Search name..."
+              className="w-full rounded border border-[#243B5E] bg-[#091322] py-1 pl-6 pr-2 text-[11px] text-[#F8FBFF] placeholder:text-[#657D9D] focus:border-[#00D4FF] focus:outline-none"
+            />
+          </div>
+          <div className="max-h-56 overflow-y-auto space-y-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setFilterName('ALL');
+                setNameMenuOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
+                filterName === 'ALL'
+                  ? 'bg-[#0088CC] font-semibold text-white'
+                  : 'text-[#D4E2F4] hover:bg-[#162B47]'
+              }`}
+            >
+              <span>All Names</span>
+              <span className="text-[10px] opacity-80">{availableNames.length}</span>
+            </button>
+            {menuFilteredNames.length === 0 ? (
+              <div className="px-2 py-2 text-center text-[11px] text-[#738BA8]">
+                No match found
+              </div>
+            ) : (
+              menuFilteredNames.map((name) => {
+                const selected = filterName === name;
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => {
+                      setFilterName(name);
+                      setNameMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
+                      selected
+                        ? 'bg-[#0088CC] font-semibold text-white'
+                        : 'text-[#F8FBFF] hover:bg-[#162B47]'
+                    }`}
+                  >
+                    <span className="truncate">{name}</span>
+                    {selected && <Check className="h-3 w-3 shrink-0" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
 
       <SlipPhotoModal
         dataUrl={viewerPhotoUrl}

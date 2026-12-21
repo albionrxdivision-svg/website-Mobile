@@ -149,6 +149,25 @@ service cloud.firestore {
              );
     }
 
+    function isValidMemberLiveLocation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128 &&
+             data.memberId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 50000 &&
+             data.sharingEnabled is bool &&
+             data.updatedAtMs is number && data.updatedAtMs >= 0 &&
+             (!('code' in data) || (data.code is string && data.code.size() <= 50)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('designation' in data) || (data.designation is string && data.designation.size() <= 100)) &&
+             (!('area' in data) || (data.area is string && data.area.size() <= 100)) &&
+             (!('place' in data) || (data.place is string && data.place.size() <= 160)) &&
+             (!('road' in data) || (data.road is string && data.road.size() <= 160)) &&
+             (!('fullAddress' in data) || (data.fullAddress is string && data.fullAddress.size() <= 320));
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
@@ -342,6 +361,46 @@ service cloud.firestore {
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(configId);
+      }
+
+      match /memberLocations/{memberId} {
+        allow get: if isOwner(userId) && isValidId(memberId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(memberId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().memberId == memberId &&
+                         incoming().keys().hasAll([
+                           'userId', 'memberId', 'name', 'lat', 'lng', 'accuracy',
+                           'sharingEnabled', 'updatedAtMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'memberId', 'name', 'code', 'phone', 'designation', 'area',
+                           'lat', 'lng', 'accuracy', 'place', 'road', 'fullAddress',
+                           'sharingEnabled', 'updatedAtMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMemberLiveLocation(incoming()) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(memberId) &&
+                         isValidMemberLiveLocation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().memberId == existing().memberId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'code', 'phone', 'designation', 'area',
+                           'lat', 'lng', 'accuracy', 'place', 'road', 'fullAddress',
+                           'sharingEnabled', 'updatedAtMs', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(memberId);
       }
     }
   }

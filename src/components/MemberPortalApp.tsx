@@ -38,22 +38,26 @@ import { ALL_PAYMENT_METHODS } from '../data/bankDirectory';
 import {
   DepotAppState,
   Member,
+  MemberLiveLocation,
   MemberTakaJoma,
   PaymentChannel,
 } from '../types/depot';
 import {
   buildAllDaSummaries,
   buildApkDownloadUrl,
-  buildAsmNameWiseReport,
+  buildDepotWiseReport,
   buildScopedMemberSummaries,
   calculateMemberSummary,
   classifyPaymentMethodLabel,
+  copyTextToClipboard,
   currentYearMonth,
   formatDisplayDate,
   formatDisplayMonth,
   formatTaka,
-  isAsmDesignation,
+  isAmDesignation,
   isDaDesignation,
+  isDepotLeaderDesignation,
+  normalizeCodeKey,
   normalizeDepotGroupKey,
   shiftYearMonth,
   todayIso,
@@ -72,6 +76,7 @@ import {
 import { buildSlipSubmissionNote, scanDepositSlipImage } from '../utils/slipScanner';
 import { AuthorizedDomainAlert } from './AuthorizedDomainAlert';
 import { SlipPhotoCell, SlipPhotoModal } from './SlipPhotoViewer';
+import { MemberLocationShareCard } from './MemberLocationShareCard';
 
 type MemberTab = 'home' | 'hisab' | 'pay' | 'profile';
 
@@ -97,6 +102,7 @@ interface MemberPortalAppProps {
   onCheckAppUpdate: () => Promise<'updated' | 'up_to_date' | 'unavailable'>;
   onUpdateMemberCredentials: (payload: MemberCredentialsUpdatePayload) => Promise<void>;
   onSubmitDeposit?: (entry: Omit<MemberTakaJoma, 'id'>) => Promise<void>;
+  onPublishLiveLocation?: (loc: MemberLiveLocation) => Promise<void>;
   onOpenAdminLogin?: () => void;
   onLogout: () => void;
 }
@@ -124,6 +130,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   onCheckAppUpdate,
   onUpdateMemberCredentials,
   onSubmitDeposit,
+  onPublishLiveLocation,
   onOpenAdminLogin,
   onLogout,
 }) => {
@@ -148,7 +155,6 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   const [depSlipPreviewUrl, setDepSlipPreviewUrl] = useState<string>('');
   const [depScannedTrxId, setDepScannedTrxId] = useState<string>('');
   const [depSlipUploading, setDepSlipUploading] = useState<boolean>(false);
-  const [depSaving, setDepSaving] = useState<boolean>(false);
   const [depError, setDepError] = useState<string>('');
   const [depSuccess, setDepSuccess] = useState<string>('');
 
@@ -176,29 +182,94 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     [member.name]
   );
 
-  const memberSummary = useMemo(
-    () =>
-      calculateMemberSummary(
-        member,
-        appState.monthlySales,
-        appState.memberTakaJoma,
-        selectedMonth,
-        'all_time'
-      ),
-    [member, appState.monthlySales, appState.memberTakaJoma, selectedMonth]
+  const isHierarchyLeader = useMemo(
+    () => isAmDesignation(member.designation) || isDepotLeaderDesignation(member.designation),
+    [member.designation]
+  );
+  const isDepotLeader = useMemo(
+    () => isDepotLeaderDesignation(member.designation),
+    [member.designation]
   );
 
-  const monthSummary = useMemo(
+  const allTimeScopedSummaries = useMemo(
     () =>
-      calculateMemberSummary(
-        member,
-        appState.monthlySales,
-        appState.memberTakaJoma,
-        selectedMonth,
-        'selected_month'
-      ),
-    [member, appState.monthlySales, appState.memberTakaJoma, selectedMonth]
+      isHierarchyLeader
+        ? buildScopedMemberSummaries(
+            appState.members,
+            appState.monthlySales,
+            appState.memberTakaJoma,
+            selectedMonth,
+            'all_time'
+          )
+        : [],
+    [isHierarchyLeader, appState.members, appState.monthlySales, appState.memberTakaJoma, selectedMonth]
   );
+
+  const monthScopedSummaries = useMemo(
+    () =>
+      isHierarchyLeader
+        ? buildScopedMemberSummaries(
+            appState.members,
+            appState.monthlySales,
+            appState.memberTakaJoma,
+            selectedMonth,
+            'selected_month'
+          )
+        : [],
+    [isHierarchyLeader, appState.members, appState.monthlySales, appState.memberTakaJoma, selectedMonth]
+  );
+
+  const memberSummary = useMemo(() => {
+    const direct = calculateMemberSummary(
+      member,
+      appState.monthlySales,
+      appState.memberTakaJoma,
+      selectedMonth,
+      'all_time'
+    );
+    if (!isHierarchyLeader) return direct;
+    const rolled =
+      allTimeScopedSummaries.find(
+        (s) =>
+          s.memberId === member.id ||
+          (cleanMemberCode && normalizeCodeKey(s.code) === cleanMemberCode)
+      ) || null;
+    return rolled || direct;
+  }, [
+    member,
+    appState.monthlySales,
+    appState.memberTakaJoma,
+    selectedMonth,
+    isHierarchyLeader,
+    allTimeScopedSummaries,
+    cleanMemberCode,
+  ]);
+
+  const monthSummary = useMemo(() => {
+    const direct = calculateMemberSummary(
+      member,
+      appState.monthlySales,
+      appState.memberTakaJoma,
+      selectedMonth,
+      'selected_month'
+    );
+    if (!isHierarchyLeader) return direct;
+    const rolled =
+      monthScopedSummaries.find(
+        (s) =>
+          s.memberId === member.id ||
+          (cleanMemberCode && normalizeCodeKey(s.code) === cleanMemberCode)
+      ) || null;
+    return rolled || direct;
+  }, [
+    member,
+    appState.monthlySales,
+    appState.memberTakaJoma,
+    selectedMonth,
+    isHierarchyLeader,
+    monthScopedSummaries,
+    cleanMemberCode,
+  ]);
 
   const isDa = useMemo(() => isDaDesignation(member.designation), [member.designation]);
   const daAreaSummary = useMemo(() => {
@@ -212,52 +283,78 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     return allDa.find((d) => d.daMember.id === member.id) || null;
   }, [isDa, appState.members, appState.monthlySales, selectedMonth, daScope, member.id]);
 
-  const isAsm = useMemo(() => isAsmDesignation(member.designation), [member.designation]);
-  const asmDepotKey = useMemo(
-    () => normalizeDepotGroupKey(member.depot || member.zone) || 'rangpur',
-    [member.depot, member.zone]
-  );
-  const asmDepotLabel = useMemo(() => {
-    const raw = String(member.depot || member.zone || 'Rangpur')
-      .trim()
-      .replace(/(?:\s+(?:head\s*office|depot|zone|head|office))+$/i, '')
-      .trim();
-    return raw || 'Rangpur';
-  }, [member.depot, member.zone]);
+  const leaderDepotSummaries = useMemo(() => {
+    if (!isDepotLeader) return [];
+    const targetKeys = new Set<string>();
+    const addDepotTokens = (raw: string | undefined) => {
+      String(raw || '')
+        .split(/[,;/|&]+/)
+        .forEach((part) => {
+          const k = normalizeDepotGroupKey(part);
+          if (k && k !== 'all' && k !== 'head' && k !== 'head office') {
+            targetKeys.add(k);
+          }
+        });
+    };
+    addDepotTokens(member.depot || member.zone);
 
-  const asmAllTimeSummary = useMemo(() => {
-    if (!isAsm) return null;
-    const scoped = buildScopedMemberSummaries(
-      appState.members,
-      appState.monthlySales,
-      appState.memberTakaJoma,
-      selectedMonth,
-      'all_time'
-    ).filter((s) => normalizeDepotGroupKey(s.depot) === asmDepotKey);
-    const report = buildAsmNameWiseReport(scoped, 'depot_team');
-    return (
-      report.rows.find((r) => r.key === `ASM_NAME:${member.id}`) ||
-      report.rows[0] ||
-      null
-    );
-  }, [isAsm, appState.members, appState.monthlySales, appState.memberTakaJoma, selectedMonth, asmDepotKey, member.id]);
+    // Include any depot from joint sales rows or team summaries listing this leader's code or name
+    for (const s of [...allTimeScopedSummaries, ...monthScopedSummaries]) {
+      const codeTokens = String(s.code || '')
+        .split(/[,;/|&]+/)
+        .map((c) => normalizeCodeKey(c))
+        .filter(Boolean);
+      const nameTokens = String(s.name || '')
+        .split(/[,;/|&]+/)
+        .map((n) => n.trim().toLowerCase())
+        .filter(Boolean);
+      const matchesJoint =
+        (cleanMemberCode && codeTokens.includes(cleanMemberCode)) ||
+        (cleanMemberName && nameTokens.includes(cleanMemberName));
+      if (matchesJoint) {
+        addDepotTokens(s.depot);
+      }
+    }
 
-  const asmMonthSummary = useMemo(() => {
-    if (!isAsm) return null;
-    const scoped = buildScopedMemberSummaries(
-      appState.members,
-      appState.monthlySales,
-      appState.memberTakaJoma,
-      selectedMonth,
-      'selected_month'
-    ).filter((s) => normalizeDepotGroupKey(s.depot) === asmDepotKey);
-    const report = buildAsmNameWiseReport(scoped, 'depot_team');
-    return (
-      report.rows.find((r) => r.key === `ASM_NAME:${member.id}`) ||
-      report.rows[0] ||
-      null
-    );
-  }, [isAsm, appState.members, appState.monthlySales, appState.memberTakaJoma, selectedMonth, asmDepotKey, member.id]);
+    const monthDepots = buildDepotWiseReport(monthScopedSummaries);
+    const allTimeDepots = buildDepotWiseReport(allTimeScopedSummaries);
+    const allTimeByKey = new Map(allTimeDepots.map((d) => [d.key, d]));
+
+    const keysFromReport = new Set<string>();
+    const mergedKeys = new Set([
+      ...monthDepots.map((d) => d.key),
+      ...allTimeDepots.map((d) => d.key),
+    ]);
+
+    const rows = [...mergedKeys]
+      .filter((key) => {
+        if (key === 'UNASSIGNED') return false;
+        const cleanDepotKey = key.replace(/^DEPOT:/, '');
+        if (targetKeys.size === 0) return true;
+        return targetKeys.has(cleanDepotKey);
+      })
+      .map((key) => {
+        keysFromReport.add(key);
+        const mRow = monthDepots.find((d) => d.key === key) || null;
+        const aRow = allTimeByKey.get(key) || null;
+        return {
+          key,
+          title: mRow?.title || aRow?.title || key.replace(/^DEPOT:/, ''),
+          monthRow: mRow,
+          allTimeRow: aRow,
+        };
+      });
+
+    return rows;
+  }, [
+    isDepotLeader,
+    member.depot,
+    member.zone,
+    allTimeScopedSummaries,
+    monthScopedSummaries,
+    cleanMemberCode,
+    cleanMemberName,
+  ]);
 
   // All sales records matched by this member's Code (with name fallback only when code is absent)
   const allMemberSales = useMemo(() => {
@@ -298,15 +395,17 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     return allMemberDeposits.filter((d) => !d.date || d.date.startsWith(selectedMonth));
   }, [allMemberDeposits, hisabScope, selectedMonth]);
 
-  // Month-by-month breakdown across every month this member has sales or deposits
+  // Month-by-month breakdown across every month this member (or their depot/area team for leaders) has sales or deposits
   const monthlyBreakdown = useMemo(() => {
     const months = new Set<string>();
-    for (const s of allMemberSales) {
+    const sourceSales = isHierarchyLeader ? appState.monthlySales : allMemberSales;
+    const sourceDeposits = isHierarchyLeader ? appState.memberTakaJoma : allMemberDeposits;
+    for (const s of sourceSales) {
       if (s.yearMonth && /^[0-9]{4}-[0-9]{2}$/.test(s.yearMonth)) {
         months.add(s.yearMonth);
       }
     }
-    for (const d of allMemberDeposits) {
+    for (const d of sourceDeposits) {
       const ym = String(d.date || '').slice(0, 7);
       if (/^[0-9]{4}-[0-9]{2}$/.test(ym)) {
         months.add(ym);
@@ -314,17 +413,45 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     }
     return Array.from(months)
       .sort((a, b) => b.localeCompare(a))
-      .map((ym) => ({
-        yearMonth: ym,
-        summary: calculateMemberSummary(
+      .map((ym) => {
+        const direct = calculateMemberSummary(
           member,
           appState.monthlySales,
           appState.memberTakaJoma,
           ym,
           'selected_month'
-        ),
-      }));
-  }, [allMemberSales, allMemberDeposits, member, appState.monthlySales, appState.memberTakaJoma]);
+        );
+        if (!isHierarchyLeader) {
+          return { yearMonth: ym, summary: direct };
+        }
+        const scoped = buildScopedMemberSummaries(
+          appState.members,
+          appState.monthlySales,
+          appState.memberTakaJoma,
+          ym,
+          'selected_month'
+        );
+        const rolled =
+          scoped.find(
+            (s) =>
+              s.memberId === member.id ||
+              (cleanMemberCode && normalizeCodeKey(s.code) === cleanMemberCode)
+          ) || null;
+        return {
+          yearMonth: ym,
+          summary: rolled || direct,
+        };
+      });
+  }, [
+    isHierarchyLeader,
+    allMemberSales,
+    allMemberDeposits,
+    member,
+    appState.members,
+    appState.monthlySales,
+    appState.memberTakaJoma,
+    cleanMemberCode,
+  ]);
 
   // Read-only personal ledger transactions (if any exist from prior records)
   const personalOwnerKey = `member_${member.id}`;
@@ -345,12 +472,10 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   );
 
   const handleCopyAccount = async (id: string, num: string) => {
-    try {
-      await navigator.clipboard.writeText(num);
+    const ok = await copyTextToClipboard(num);
+    if (ok) {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1800);
-    } catch {
-      // Ignore clipboard failure
     }
   };
 
@@ -406,9 +531,9 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     }
   };
 
-  const handleMemberDepositSubmit = async (e: React.FormEvent) => {
+  const handleMemberDepositSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onSubmitDeposit || depSaving || depSlipUploading) return;
+    if (!onSubmitDeposit || depSlipUploading) return;
     setDepError('');
     setDepSuccess('');
 
@@ -431,39 +556,37 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
       }
     }
 
-    setDepSaving(true);
-    try {
-      const fallbackNote = buildSlipSubmissionNote(depScannedTrxId, Boolean(depSlipHash));
-      await onSubmitDeposit({
-        memberId: member.id,
-        name: member.name,
-        code: member.code || '',
-        depot: member.depot || member.zone || 'Rangpur Depot',
-        designation: member.designation || '',
-        area: member.area || '',
-        bankName: classifyPaymentMethodLabel(depBank || 'Cash').channelLabel,
-        amount: parsedAmt,
-        date: depDate || todayIso(),
-        note: depNote.trim() || (fallbackNote === 'Admin Entry' ? '' : fallbackNote),
-        slipHash: depSlipHash || undefined,
-        submittedByRole: 'MEMBER',
-        createdAtMs: Date.now(),
-        approvalStatus: 'PENDING',
-        reviewedAtMs: 0,
-      });
-      setDepAmount('');
-      setDepNote('');
-      setDepSlipHash('');
-      setDepSlipPreviewUrl('');
-      setDepScannedTrxId('');
-      setDepSuccess(
-        `৳${parsedAmt.toLocaleString('en-IN')} submitted for Code ${member.code || '-'} (${depDate}). Reflected in Bank Collection & Date Wise Bank Statement.`
-      );
-    } catch (err) {
+    const fallbackNote = buildSlipSubmissionNote(depScannedTrxId, Boolean(depSlipHash));
+    const payload: Omit<MemberTakaJoma, 'id'> = {
+      memberId: member.id,
+      name: member.name,
+      code: member.code || '',
+      depot: member.depot || member.zone || 'Rangpur Depot',
+      designation: member.designation || '',
+      area: member.area || '',
+      bankName: classifyPaymentMethodLabel(depBank || 'Cash').channelLabel,
+      amount: parsedAmt,
+      date: depDate || todayIso(),
+      note: depNote.trim() || (fallbackNote === 'Admin Entry' ? '' : fallbackNote),
+      slipHash: depSlipHash || undefined,
+      submittedByRole: 'MEMBER',
+      createdAtMs: Date.now(),
+      approvalStatus: 'PENDING',
+      reviewedAtMs: 0,
+    };
+
+    setDepAmount('');
+    setDepNote('');
+    setDepSlipHash('');
+    setDepSlipPreviewUrl('');
+    setDepScannedTrxId('');
+    setDepSuccess(
+      `৳${parsedAmt.toLocaleString('en-IN')} submitted for Code ${member.code || '-'} (${depDate}). Reflected in Bank Collection & Date Wise Bank Statement.`
+    );
+
+    void Promise.resolve(onSubmitDeposit(payload)).catch((err) => {
       setDepError(err instanceof Error ? err.message : 'Could not submit deposit.');
-    } finally {
-      setDepSaving(false);
-    }
+    });
   };
 
   const handleUpdateCredentials = async (e: React.FormEvent) => {
@@ -914,59 +1037,76 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               )}
             </section>
 
-            {/* ASM Depot Summary (Depot-Only Sale Value & Sales TP) */}
-            {isAsm && (asmMonthSummary || asmAllTimeSummary) && (
-              <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[#F8FBFF]">
-                    {asmDepotLabel} Depot Only — ASM Summary
-                  </h3>
-                  <span className="rounded border border-violet-400/50 bg-[#331B5E] px-2 py-0.5 text-[11px] font-bold text-violet-200">
-                    {asmDepotLabel} Depot
-                  </span>
-                </div>
+            {/* Depot-Wise Leader Summary (ASM / RSC / RSM / Zonal Manager) */}
+            {isDepotLeader && leaderDepotSummaries.length > 0 && (
+              <div className="space-y-3">
+                {leaderDepotSummaries.map((dep) => (
+                  <section
+                    key={dep.key}
+                    className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                        {dep.title} Depot — {member.designation || 'Leader'} Summary
+                      </h3>
+                      <span className="rounded border border-violet-400/50 bg-[#331B5E] px-2 py-0.5 text-[11px] font-bold text-violet-200">
+                        {dep.title} Depot
+                      </span>
+                    </div>
 
-                {asmMonthSummary && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                      <p className="text-[#9CB3D1]">Month Sale Value</p>
-                      <p className="mt-1 font-mono-num font-bold text-[#00D4FF]">
-                        {formatTaka(asmMonthSummary.totalTpPlusVat)}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                      <p className="text-[#9CB3D1]">Month Sales TP</p>
-                      <p className="mt-1 font-mono-num font-bold text-[#F8FBFF]">
-                        {formatTaka(asmMonthSummary.totalTpSales)}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                      <p className="text-[#9CB3D1]">Approved Deposit</p>
-                      <p className="mt-1 font-mono-num font-bold text-[#34F59B]">
-                        {formatTaka(asmMonthSummary.approvedJoma)}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                      <p className="text-[#9CB3D1]">Dues</p>
-                      <p className="mt-1 font-mono-num font-bold text-[#FB7185]">
-                        {formatTaka(asmMonthSummary.dues)}
-                      </p>
-                    </div>
-                  </div>
-                )}
+                    {dep.monthRow && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                          <p className="text-[#9CB3D1]">Month Sale Value</p>
+                          <p className="mt-1 font-mono-num font-bold text-[#00D4FF]">
+                            {formatTaka(dep.monthRow.totalTpPlusVat)}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                          <p className="text-[#9CB3D1]">Month Sales TP</p>
+                          <p className="mt-1 font-mono-num font-bold text-[#F8FBFF]">
+                            {formatTaka(dep.monthRow.totalTpSales)}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                          <p className="text-[#9CB3D1]">Approved Deposit</p>
+                          <p className="mt-1 font-mono-num font-bold text-[#34F59B]">
+                            {formatTaka(dep.monthRow.approvedJoma)}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
+                          <p className="text-[#9CB3D1]">Dues</p>
+                          <p className="mt-1 font-mono-num font-bold text-[#FB7185]">
+                            {formatTaka(dep.monthRow.dues)}
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
-                {asmAllTimeSummary && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#172842] bg-[#091322] px-3 py-2 text-xs">
-                    <span className="text-[#9CB3D1]">
-                      All-Time {asmDepotLabel} Depot ({asmAllTimeSummary.memberCount} members)
-                    </span>
-                    <span className="font-mono-num font-semibold text-[#D4E2F4]">
-                      Sale Value: <strong className="text-[#00D4FF]">{formatTaka(asmAllTimeSummary.totalTpPlusVat)}</strong> · Sales TP:{' '}
-                      <strong className="text-[#34F59B]">{formatTaka(asmAllTimeSummary.totalTpSales)}</strong>
-                    </span>
-                  </div>
-                )}
-              </section>
+                    {dep.allTimeRow && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#172842] bg-[#091322] px-3 py-2 text-xs">
+                        <span className="text-[#9CB3D1]">
+                          All-Time {dep.title} Depot ({dep.allTimeRow.memberCount} members)
+                        </span>
+                        <span className="font-mono-num font-semibold text-[#D4E2F4]">
+                          Sale Value:{' '}
+                          <strong className="text-[#00D4FF]">
+                            {formatTaka(dep.allTimeRow.totalTpPlusVat)}
+                          </strong>{' '}
+                          · Approved Deposit:{' '}
+                          <strong className="text-[#34F59B]">
+                            {formatTaka(dep.allTimeRow.approvedJoma)}
+                          </strong>{' '}
+                          · Dues:{' '}
+                          <strong className="text-[#FB7185]">
+                            {formatTaka(dep.allTimeRow.dues)}
+                          </strong>
+                        </span>
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
             )}
 
             {/* DA Area Commission Summary (if DA) */}
@@ -1254,10 +1394,10 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     />
                     <button
                       type="submit"
-                      disabled={depSaving || depSlipUploading}
+                      disabled={depSlipUploading}
                       className="rounded-lg bg-[#34F59B] px-5 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] disabled:opacity-60 min-h-[42px] cursor-pointer shrink-0"
                     >
-                      {depSaving ? 'Submitting...' : depSlipUploading ? 'Scanning...' : 'Submit Collection'}
+                      {depSlipUploading ? 'Scanning...' : 'Submit Collection'}
                     </button>
                   </div>
                 </form>
@@ -1525,6 +1665,15 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 </div>
               </div>
             </section>
+
+            {/* Consent-Based Real GPS Live Location Sharing */}
+            {onPublishLiveLocation && (
+              <MemberLocationShareCard
+                member={member}
+                cloudConnected={Boolean(cloudUser)}
+                onPublishLocation={onPublishLiveLocation}
+              />
+            )}
 
             {/* Change Login ID (Code) & Password */}
             <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">

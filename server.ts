@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -210,9 +210,140 @@ async function generateGeminiJsonWithFallback(
   return JSON.parse(rawJson) as Record<string, unknown>;
 }
 
+const DANGEROUS_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function stripDangerousKeys(value: unknown, depth = 0): unknown {
+  if (depth > 8 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => stripDangerousKeys(item, depth + 1));
+  }
+  const clean: Record<string, unknown> = Object.create(null);
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (DANGEROUS_OBJECT_KEYS.has(k)) continue;
+    clean[k] = stripDangerousKeys(v, depth + 1);
+  }
+  return clean;
+}
+
+const rateBuckets = new Map<string, number[]>();
+let lastRateCleanupMs = Date.now();
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim().slice(0, 64);
+  }
+  return (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+}
+
+function createRateLimiter(bucketName: string, maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    if (now - lastRateCleanupMs > 120_000) {
+      lastRateCleanupMs = now;
+      for (const [key, timestamps] of rateBuckets.entries()) {
+        const fresh = timestamps.filter((t) => now - t < 120_000);
+        if (fresh.length === 0) rateBuckets.delete(key);
+        else rateBuckets.set(key, fresh);
+      }
+    }
+
+    const key = `${bucketName}:${getClientIp(req)}`;
+    const timestamps = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+    if (timestamps.length >= maxRequests) {
+      const oldest = timestamps[0] || now;
+      const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: `Too many requests. Please wait ${retryAfterSec} seconds and try again.`,
+      });
+      return;
+    }
+    timestamps.push(now);
+    rateBuckets.set(key, timestamps);
+    next();
+  };
+}
+
+function isAllowedApiOrigin(req: Request): boolean {
+  const originHeader = req.headers.origin;
+  if (!originHeader || typeof originHeader !== 'string') return true;
+  let parsed: URL;
+  try {
+    parsed = new URL(originHeader);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol === 'capacitor:') return true;
+  const originHost = parsed.hostname.toLowerCase();
+  if (
+    originHost === 'localhost' ||
+    originHost === '127.0.0.1' ||
+    originHost === 'appassets.local'
+  ) {
+    return true;
+  }
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .split(':')[0];
+  const hostHeader = String(req.headers.host || '')
+    .trim()
+    .toLowerCase()
+    .split(':')[0];
+  if (forwardedHost && originHost === forwardedHost) return true;
+  if (hostHeader && originHost === hostHeader) return true;
+  return false;
+}
+
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()'
+    );
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    if (
+      req.secure ||
+      req.headers['x-forwarded-proto'] === 'https' ||
+      process.env.NODE_ENV === 'production'
+    ) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'POST' && !isAllowedApiOrigin(req)) {
+      res.status(403).json({ error: 'Cross-origin request blocked by security policy.' });
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '6mb' }));
+
+  app.use('/api', (req: Request, _res: Response, next: NextFunction) => {
+    if (req.body && typeof req.body === 'object') {
+      req.body = stripDangerousKeys(req.body);
+    }
+    next();
+  });
+
+  app.use('/api', createRateLimiter('api_general', 120, 60_000));
+  const aiScanLimiter = createRateLimiter('ai_scan', 20, 60_000);
+  const ttsLimiter = createRateLimiter('ai_tts', 30, 60_000);
+  app.use(['/api/scan-slip', '/api/scan-sales-sheet', '/api/scan-member-sheet'], aiScanLimiter);
+  app.use('/api/tts', ttsLimiter);
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
@@ -799,6 +930,142 @@ async function startServer() {
     }
   });
 
+  const reverseGeocodeLimiter = createRateLimiter('reverse_geocode', 30, 60_000);
+  app.post('/api/reverse-geocode', reverseGeocodeLimiter, async (req: Request, res: Response) => {
+    try {
+      const apiKey = (
+        process.env.VITE_GOOGLE_MAPS_API_KEY ||
+        process.env.GOOGLE_MAPS_API_KEY ||
+        ''
+      ).trim();
+      if (!apiKey) {
+        res.status(503).json({
+          error: 'Google Maps API key is not configured on the server.',
+        });
+        return;
+      }
+
+      const lat = Number(req.body?.lat);
+      const lng = Number(req.body?.lng);
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180
+      ) {
+        res.status(400).json({ error: 'Valid latitude and longitude coordinates are required.' });
+        return;
+      }
+
+      const url = new URL('https://maps.googleapis.com/maps/api/geocode/json');
+      url.searchParams.set('latlng', `${lat},${lng}`);
+      url.searchParams.set('language', 'en');
+      url.searchParams.set('key', apiKey);
+
+      const apiRes = await fetch(url.toString());
+      if (apiRes.status === 429) {
+        res.status(429).json({
+          error: 'Google Maps Geocoding quota reached. Please try again later.',
+          status: 'RESOURCE_EXHAUSTED',
+        });
+        return;
+      }
+
+      const payload = (await apiRes.json()) as {
+        status?: string;
+        error_message?: string;
+        results?: Array<{
+          formatted_address?: string;
+          address_components?: Array<{
+            long_name?: string;
+            short_name?: string;
+            types?: string[];
+          }>;
+        }>;
+      };
+
+      if (payload.status === 'OVER_QUERY_LIMIT' || payload.status === 'RESOURCE_EXHAUSTED') {
+        res.status(429).json({
+          error: payload.error_message || 'Google Maps Geocoding quota reached.',
+          status: 'RESOURCE_EXHAUSTED',
+        });
+        return;
+      }
+      if (payload.status === 'REQUEST_DENIED') {
+        res.status(403).json({
+          error: payload.error_message || 'Geocoding API request denied. Check key restrictions.',
+        });
+        return;
+      }
+      if (!payload.results || payload.results.length === 0) {
+        res.json({
+          place: '',
+          road: '',
+          fullAddress: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+          status: payload.status || 'ZERO_RESULTS',
+        });
+        return;
+      }
+
+      const primary = payload.results[0];
+      const allComponents = primary.address_components || [];
+      const findComponent = (wantedTypes: string[]): string => {
+        for (const t of wantedTypes) {
+          const hit = allComponents.find((c) => Array.isArray(c.types) && c.types.includes(t));
+          if (hit?.long_name) return hit.long_name.trim();
+        }
+        for (const r of payload.results || []) {
+          for (const t of wantedTypes) {
+            const hit = (r.address_components || []).find(
+              (c) => Array.isArray(c.types) && c.types.includes(t)
+            );
+            if (hit?.long_name) return hit.long_name.trim();
+          }
+        }
+        return '';
+      };
+
+      const streetNumber = findComponent(['street_number']);
+      const route = findComponent(['route']);
+      const premise = findComponent(['premise', 'point_of_interest', 'establishment']);
+      const road =
+        [streetNumber, route].filter(Boolean).join(' ').trim() ||
+        premise ||
+        findComponent(['plus_code']) ||
+        '';
+
+      const sublocality = findComponent([
+        'sublocality_level_1',
+        'sublocality',
+        'neighborhood',
+        'colloquial_area',
+      ]);
+      const locality = findComponent(['locality', 'administrative_area_level_3']);
+      const district = findComponent(['administrative_area_level_2']);
+      const placeParts: string[] = [];
+      for (const p of [sublocality, locality, district]) {
+        if (p && !placeParts.some((x) => x.toLowerCase() === p.toLowerCase())) {
+          placeParts.push(p);
+        }
+      }
+      const place = placeParts.slice(0, 2).join(', ');
+      const fullAddress = String(primary.formatted_address || '').trim();
+
+      res.json({
+        place: place.slice(0, 160),
+        road: road.slice(0, 160),
+        fullAddress: (fullAddress || `${lat.toFixed(6)}, ${lng.toFixed(6)}`).slice(0, 320),
+        status: payload.status || 'OK',
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Reverse geocoding failed.',
+      });
+    }
+  });
+
   app.all('/api/*', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
@@ -811,8 +1078,18 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const noCachePaths = /\/(index\.html|sw\.js|version\.json|manifest\.webmanifest)$/i;
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (noCachePaths.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (_req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

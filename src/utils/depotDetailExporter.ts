@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { DepotDetailReportData } from '../types/depot';
+import { isAmDesignation, isDepotLeaderDesignation } from './depotCalculators';
 
 function csvCell(val: string | number): string {
   return `"${String(val ?? '').replaceAll('"', '""')}"`;
@@ -11,6 +12,25 @@ function fmtNum(val: number): string {
     minimumFractionDigits: n % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   });
+}
+
+function getSheet2RowTotal(row: {
+  dailyAmounts: Record<string, number>;
+  rawBankCollection?: number;
+}): number {
+  const sum = Object.values(row.dailyAmounts || {}).reduce(
+    (acc, v) => acc + (Number(v) || 0),
+    0
+  );
+  if (sum > 0) return sum;
+  return Number(row.rawBankCollection ?? 0);
+}
+
+function getSheet2GrandTotal(data: DepotDetailReportData): number {
+  return data.dateColumns.reduce(
+    (acc, c) => acc + (data.allDateTotals[c.isoDate] || 0),
+    0
+  );
 }
 
 function triggerBlobDownload(blob: Blob, filename: string): void {
@@ -592,7 +612,8 @@ ${sheetRels}
 
 function buildEmployeeDuesSheetSpec(
   data: DepotDetailReportData,
-  styles: WorkbookStyleRegistry
+  styles: WorkbookStyleRegistry,
+  salaryLabel = 'Salary'
 ): SheetSpec {
   const colWidths = [10, 28, 13, 18, 15, 13, 15, 12, 12, 13, 12, 16, 15];
   const sheet = new SheetBuilder('1. Employee Dues & Collection', colWidths, styles, {
@@ -637,14 +658,14 @@ function buildEmployeeDuesSheetSpec(
   sheet.setRowHeight(2, 24);
   const headers = [
     { label: 'Code', align: 'center' as HAlign },
-    { label: 'Employee Name', align: 'left' as HAlign },
+    { label: 'Name', align: 'left' as HAlign },
     { label: 'Designation', align: 'center' as HAlign },
     { label: 'Area', align: 'center' as HAlign },
     { label: 'Opening Blance', align: 'right' as HAlign },
     { label: 'Sales', align: 'right' as HAlign },
     { label: 'Total', align: 'right' as HAlign },
     { label: 'Return', align: 'right' as HAlign },
-    { label: 'Salary', align: 'right' as HAlign },
+    { label: salaryLabel.trim() || 'Salary', align: 'right' as HAlign },
     { label: 'Settalment', align: 'right' as HAlign },
     { label: 'Others', align: 'right' as HAlign },
     { label: 'Bank Collection', align: 'right' as HAlign },
@@ -666,8 +687,18 @@ function buildEmployeeDuesSheetSpec(
     const isReg = r.rowKind === 'region_subtotal';
     const isArea = r.rowKind === 'area_subtotal';
     const isSub = isReg || isArea;
-    const fillId = isReg ? FILL.CYAN_SUB : isArea ? FILL.GREEN_SUB : FILL.WHITE;
-    const baseFont = isSub ? FONT.BOLD : FONT.REGULAR;
+    const isDepotLeader = r.rowKind === 'member' && isDepotLeaderDesignation(r.designation);
+    const isAm = r.rowKind === 'member' && !isDepotLeader && isAmDesignation(r.designation);
+    const fillId = isReg
+      ? FILL.CYAN_SUB
+      : isArea
+        ? FILL.GREEN_SUB
+        : isDepotLeader
+          ? FILL.BAND_1
+          : isAm
+            ? FILL.BAND_3
+            : FILL.WHITE;
+    const baseFont = isSub || isDepotLeader || isAm ? FONT.BOLD : FONT.REGULAR;
     const borderId = BORDER.DATA_LIGHT;
 
     sheet.setRowHeight(rowIdx, isSub ? 20 : 18);
@@ -754,7 +785,7 @@ function buildEmployeeDuesSheetSpec(
       hAlign: 'right',
     });
     sheet.setNumber(rowIdx, 12, r.duesBalance, {
-      fontId: r.duesBalance < 0 ? FONT.EMERALD_BOLD : baseFont,
+      fontId: r.duesBalance < 0 ? FONT.EMERALD_BOLD : FONT.RED_BOLD,
       fillId,
       borderId,
       hAlign: 'right',
@@ -797,7 +828,7 @@ function buildEmployeeDuesSheetSpec(
     {
       col: 12,
       val: data.totalDuesBalance,
-      fontId: data.totalDuesBalance < 0 ? FONT.EMERALD_BOLD : FONT.BOLD,
+      fontId: data.totalDuesBalance < 0 ? FONT.EMERALD_BOLD : FONT.RED_BOLD,
     },
   ];
   for (const fn of footerNums) {
@@ -813,10 +844,11 @@ function buildEmployeeDuesSheetSpec(
 }
 
 export async function buildEmployeeDuesExcelBlob(
-  data: DepotDetailReportData
+  data: DepotDetailReportData,
+  salaryLabel = 'Salary'
 ): Promise<Blob> {
   const styles = new WorkbookStyleRegistry();
-  const sheet = buildEmployeeDuesSheetSpec(data, styles);
+  const sheet = buildEmployeeDuesSheetSpec(data, styles, salaryLabel);
   return createWorkbookBlob([sheet], styles);
 }
 
@@ -914,7 +946,7 @@ function buildDayWiseCollectionSheetSpec(
       hAlign: 'right',
     });
   });
-  sheet.setNumber(2, totalCol, data.grandTotalCollection, {
+  sheet.setNumber(2, totalCol, getSheet2GrandTotal(data), {
     fontId: FONT.BLACKBOX_RED_BOLD,
     fillId: FILL.BLACK,
     borderId: BORDER.MAT_THIN,
@@ -994,8 +1026,18 @@ function buildDayWiseCollectionSheetSpec(
     const isReg = r.rowKind === 'region_subtotal';
     const isArea = r.rowKind === 'area_subtotal';
     const isSub = isReg || isArea;
-    const fillId = isReg ? FILL.CYAN_SUB : isArea ? FILL.GREEN_SUB : FILL.WHITE;
-    const fontId = isSub ? FONT.BOLD : FONT.REGULAR;
+    const isDepotLeader = r.rowKind === 'member' && isDepotLeaderDesignation(r.designation);
+    const isAm = r.rowKind === 'member' && !isDepotLeader && isAmDesignation(r.designation);
+    const fillId = isReg
+      ? FILL.CYAN_SUB
+      : isArea
+        ? FILL.GREEN_SUB
+        : isDepotLeader
+          ? FILL.BAND_1
+          : isAm
+            ? FILL.BAND_3
+            : FILL.WHITE;
+    const fontId = isSub || isDepotLeader || isAm ? FONT.BOLD : FONT.REGULAR;
 
     sheet.setRowHeight(rowIdx, isSub ? 20 : 18);
     sheet.setString(rowIdx, 0, r.code || '-', {
@@ -1043,7 +1085,7 @@ function buildDayWiseCollectionSheetSpec(
       );
     });
 
-    sheet.setNumber(rowIdx, totalCol, r.bankCollection, {
+    sheet.setNumber(rowIdx, totalCol, getSheet2RowTotal(r), {
       fontId: FONT.BOLD,
       fillId,
       borderId: BORDER.MAT_THIN,
@@ -1051,6 +1093,47 @@ function buildDayWiseCollectionSheetSpec(
     });
     rowIdx += 1;
   }
+
+  // Day Wise Total row
+  const sheet2GrandTotalExcel = getSheet2GrandTotal(data);
+  sheet.setRowHeight(rowIdx, 21);
+  sheet.mergeWithStyle(
+    rowIdx,
+    0,
+    rowIdx,
+    1,
+    {
+      fontId: FONT.BOLD,
+      fillId: FILL.SLATE_100,
+      borderId: BORDER.SHEET1_FOOTER,
+      numFmtId: 0,
+      hAlign: 'right',
+    },
+    { stringVal: 'Day Wise Total' }
+  );
+  sheet.mergeWithStyle(rowIdx, 2, rowIdx, 3, {
+    fontId: FONT.BOLD,
+    fillId: FILL.SLATE_100,
+    borderId: BORDER.SHEET1_FOOTER,
+    numFmtId: 0,
+    hAlign: 'center',
+  });
+  dateCols.forEach((col, colIdx) => {
+    const val = hasDates ? data.allDateTotals[col.isoDate] || 0 : 0;
+    sheet.setNumber(rowIdx, dateStartCol + colIdx, val, {
+      fontId: FONT.BOLD,
+      fillId: FILL.SLATE_100,
+      borderId: BORDER.SHEET1_FOOTER,
+      hAlign: 'right',
+    });
+  });
+  sheet.setNumber(rowIdx, totalCol, sheet2GrandTotalExcel, {
+    fontId: FONT.RED_BOLD,
+    fillId: FILL.SLATE_100,
+    borderId: BORDER.SHEET1_FOOTER,
+    hAlign: 'right',
+  });
+  rowIdx += 1;
 
   // Spacer + Bottom "All Region Collection" Navy Block
   if (data.regionSummaryRows.length > 0) {
@@ -1138,7 +1221,7 @@ function buildDayWiseCollectionSheetSpec(
         });
       });
 
-      sheet.setNumber(rowIdx, totalCol, reg.bankCollection, {
+      sheet.setNumber(rowIdx, totalCol, getSheet2RowTotal(reg), {
         fontId: FONT.WHITE_BOLD,
         fillId: FILL.NAVY,
         borderId: BORDER.NAVY_THIN,
@@ -1348,11 +1431,12 @@ export async function buildDateWiseBankLogExcelBlob(
  *   3. Date-wise Bank Collection
  */
 export async function buildCombinedDepotDetailExcelBlob(
-  data: DepotDetailReportData
+  data: DepotDetailReportData,
+  salaryLabel = 'Salary'
 ): Promise<Blob> {
   const styles = new WorkbookStyleRegistry();
   const sheets: SheetSpec[] = [
-    buildEmployeeDuesSheetSpec(data, styles),
+    buildEmployeeDuesSheetSpec(data, styles, salaryLabel),
     buildDayWiseCollectionSheetSpec(data, styles),
     buildDateWiseBankLogSheetSpec(data, styles),
   ];
@@ -1364,11 +1448,12 @@ export async function buildCombinedDepotDetailExcelBlob(
  * for the selected depot (or consolidated All Regions view).
  */
 export async function downloadDepotDetailExcelWorkbook(
-  data: DepotDetailReportData
+  data: DepotDetailReportData,
+  salaryLabel = 'Salary'
 ): Promise<void> {
   const depotName = cleanFileSegment(data.depotDisplayName);
   const periodName = cleanFileSegment(data.shortPeriodTitle || data.periodTitle);
-  const blob = await buildCombinedDepotDetailExcelBlob(data);
+  const blob = await buildCombinedDepotDetailExcelBlob(data, salaryLabel);
   triggerBlobDownload(blob, `${depotName} - Depot Report (${periodName}).xlsx`);
 }
 
@@ -1376,13 +1461,14 @@ export async function downloadDepotDetailExcelWorkbook(
  * Legacy helper: downloads 3 separate Excel files if ever needed.
  */
 export async function downloadAllDepotDetailExcels(
-  data: DepotDetailReportData
+  data: DepotDetailReportData,
+  salaryLabel = 'Salary'
 ): Promise<void> {
   const depotName = cleanFileSegment(data.depotDisplayName);
   const periodName = cleanFileSegment(data.shortPeriodTitle || data.periodTitle);
 
   const [blob1, blob2, blob3] = await Promise.all([
-    buildEmployeeDuesExcelBlob(data),
+    buildEmployeeDuesExcelBlob(data, salaryLabel),
     buildDayWiseCollectionExcelBlob(data),
     buildDateWiseBankLogExcelBlob(data),
   ]);
@@ -1416,17 +1502,20 @@ export async function downloadAllDepotDetailExcels(
  * Legacy CSV & PNG Exporters
  * ============================================================================ */
 
-export function exportEmployeeDuesCollectionCsv(data: DepotDetailReportData): string {
+export function exportEmployeeDuesCollectionCsv(
+  data: DepotDetailReportData,
+  salaryLabel = 'Salary'
+): string {
   const header = [
     'Code',
-    'Employee Name',
+    'Name',
     'Designation',
     'Area',
     'Opening Balance',
     'Sales',
     'Total',
     'Return',
-    'Salary',
+    salaryLabel.trim() || 'Salary',
     'Settlement',
     'Others',
     'Bank Collection',
@@ -1481,13 +1570,14 @@ export function exportEmployeeDuesCollectionCsv(data: DepotDetailReportData): st
 
 export function exportDayWiseCollectionMatrixCsv(data: DepotDetailReportData): string {
   const dateLabels = data.dateColumns.map((c) => c.label);
+  const sheet2GrandTotalCsv = getSheet2GrandTotal(data);
   const topRow = [
     'All Region Collection',
     '',
     '',
     '',
     ...data.dateColumns.map((c) => data.allDateTotals[c.isoDate] || 0),
-    data.grandTotalCollection,
+    sheet2GrandTotalCsv,
   ];
   const header = ['SL', 'Employee Name', 'Desig.', 'Area', ...dateLabels, 'Total'];
 
@@ -1501,12 +1591,25 @@ export function exportDayWiseCollectionMatrixCsv(data: DepotDetailReportData): s
         r.designation,
         r.area,
         ...data.dateColumns.map((c) => r.dailyAmounts[c.isoDate] || 0),
-        r.bankCollection,
+        getSheet2RowTotal(r),
       ]
         .map(csvCell)
         .join(',')
     );
   }
+
+  lines.push(
+    [
+      'Day Wise Total',
+      '',
+      '',
+      '',
+      ...data.dateColumns.map((c) => data.allDateTotals[c.isoDate] || 0),
+      sheet2GrandTotalCsv,
+    ]
+      .map(csvCell)
+      .join(',')
+  );
 
   if (data.regionSummaryRows.length > 0) {
     lines.push('');
@@ -1519,7 +1622,7 @@ export function exportDayWiseCollectionMatrixCsv(data: DepotDetailReportData): s
           reg.designation,
           reg.area || reg.regionName,
           ...data.dateColumns.map((c) => reg.dailyAmounts[c.isoDate] || 0),
-          reg.bankCollection,
+          getSheet2RowTotal(reg),
         ]
           .map(csvCell)
           .join(',')
@@ -1568,7 +1671,10 @@ export function exportDateWiseBankLogCsv(data: DepotDetailReportData): string {
   return `\uFEFF${lines.join('\n')}`;
 }
 
-export function downloadEmployeeDuesCollectionPng(data: DepotDetailReportData): void {
+export function downloadEmployeeDuesCollectionPng(
+  data: DepotDetailReportData,
+  salaryLabel = 'Salary'
+): void {
   const rows = data.rows.slice(0, 180);
   const colWidths = [52, 200, 74, 96, 86, 78, 84, 68, 72, 78, 68, 96, 92];
   const totalWidth = colWidths.reduce((a, b) => a + b, 0);
@@ -1605,14 +1711,14 @@ export function downloadEmployeeDuesCollectionPng(data: DepotDetailReportData): 
   // Header Row
   const headers = [
     'Code',
-    'Employee Name',
+    'Name',
     'Desig.',
     'Area',
     'Opening',
     'Sales',
     'Total',
     'Return',
-    'Salary',
+    (salaryLabel.trim() || 'Salary').slice(0, 14),
     'Settle.',
     'Others',
     'Bank Coll.',
@@ -1646,7 +1752,17 @@ export function downloadEmployeeDuesCollectionPng(data: DepotDetailReportData): 
     const y = headerH + idx * rowH;
     const isReg = r.rowKind === 'region_subtotal';
     const isArea = r.rowKind === 'area_subtotal';
-    ctx.fillStyle = isReg ? '#33C5E8' : isArea ? '#92D050' : '#FFFFFF';
+    const isDepotLeader = r.rowKind === 'member' && isDepotLeaderDesignation(r.designation);
+    const isAm = r.rowKind === 'member' && !isDepotLeader && isAmDesignation(r.designation);
+    ctx.fillStyle = isReg
+      ? '#33C5E8'
+      : isArea
+        ? '#92D050'
+        : isDepotLeader
+          ? '#9FC5E8'
+          : isAm
+            ? '#C6E0B4'
+            : '#FFFFFF';
     ctx.fillRect(0, y, totalWidth, rowH);
 
     const vals = [
@@ -1670,9 +1786,16 @@ export function downloadEmployeeDuesCollectionPng(data: DepotDetailReportData): 
       const w = colWidths[i];
       ctx.strokeStyle = '#CBD5E1';
       ctx.strokeRect(cx, y, w, rowH);
-      ctx.fillStyle = '#0F172A';
+      ctx.fillStyle =
+        i === 12
+          ? r.duesBalance < 0
+            ? '#047857'
+            : isReg || isArea
+              ? '#B91C1C'
+              : '#DC2626'
+          : '#0F172A';
       ctx.font =
-        isReg || isArea
+        isReg || isArea || isDepotLeader || isAm || i === 12
           ? '700 11px system-ui, -apple-system, sans-serif'
           : i === 11
             ? 'italic 11px system-ui, -apple-system, sans-serif'
@@ -1721,7 +1844,7 @@ export function downloadDayWiseCollectionMatrixPng(data: DepotDetailReportData):
   const rowH = 22;
   const headerH = 104;
   const footerBlocksH =
-    data.regionSummaryRows.length > 0 ? 34 + data.regionSummaryRows.length * rowH + 14 : 14;
+    rowH + (data.regionSummaryRows.length > 0 ? 34 + data.regionSummaryRows.length * rowH + 14 : 14);
   const height = headerH + Math.max(1, rows.length) * rowH + footerBlocksH;
 
   const canvas = document.createElement('canvas');
@@ -1764,7 +1887,8 @@ export function downloadDayWiseCollectionMatrixPng(data: DepotDetailReportData):
   ctx.fillStyle = '#FF3B30';
   ctx.font = '800 12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(fmtNum(data.grandTotalCollection), totalWidth - 6, 52);
+  const sheet2GrandTotalPng = getSheet2GrandTotal(data);
+  ctx.fillText(fmtNum(sheet2GrandTotalPng), totalWidth - 6, 52);
 
   // Column Header
   ctx.fillStyle = '#F8FAFC';
@@ -1798,7 +1922,17 @@ export function downloadDayWiseCollectionMatrixPng(data: DepotDetailReportData):
     const y = headerH + idx * rowH;
     const isReg = r.rowKind === 'region_subtotal';
     const isArea = r.rowKind === 'area_subtotal';
-    ctx.fillStyle = isReg ? '#33C5E8' : isArea ? '#92D050' : '#FFFFFF';
+    const isDepotLeader = r.rowKind === 'member' && isDepotLeaderDesignation(r.designation);
+    const isAm = r.rowKind === 'member' && !isDepotLeader && isAmDesignation(r.designation);
+    ctx.fillStyle = isReg
+      ? '#33C5E8'
+      : isArea
+        ? '#92D050'
+        : isDepotLeader
+          ? '#9FC5E8'
+          : isAm
+            ? '#C6E0B4'
+            : '#FFFFFF';
     ctx.fillRect(0, y, totalWidth, rowH);
 
     const drawCellText = (
@@ -1811,7 +1945,10 @@ export function downloadDayWiseCollectionMatrixPng(data: DepotDetailReportData):
       ctx.strokeStyle = borderColor;
       ctx.strokeRect(cx, y, w, rowH);
       ctx.fillStyle = '#0F172A';
-      ctx.font = isReg || isArea ? '700 10px system-ui, sans-serif' : '400 10px system-ui, sans-serif';
+      ctx.font =
+        isReg || isArea || isDepotLeader || isAm
+          ? '700 10px system-ui, sans-serif'
+          : '400 10px system-ui, sans-serif';
       ctx.textAlign = align;
       const tx = align === 'right' ? cx + w - 5 : align === 'left' ? cx + 5 : cx + w / 2;
       ctx.fillText(text, tx, y + 15);
@@ -1846,12 +1983,37 @@ export function downloadDayWiseCollectionMatrixPng(data: DepotDetailReportData):
     ctx.stroke();
     ctx.restore();
 
-    drawCellText(rx, totalColW, fmtNum(r.bankCollection), 'right');
+    drawCellText(rx, totalColW, fmtNum(getSheet2RowTotal(r)), 'right');
   });
+
+  // Day Wise Total row
+  const totY = headerH + Math.max(1, rows.length) * rowH;
+  ctx.fillStyle = '#F1F5F9';
+  ctx.fillRect(0, totY, totalWidth, rowH);
+  ctx.strokeStyle = '#475569';
+  ctx.strokeRect(0, totY, leftW, rowH);
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('Day Wise Total', baseWidths[0] + baseWidths[1] - 6, totY + 15);
+  dateCols.forEach((c, i) => {
+    const cx = leftW + i * dateColW;
+    ctx.strokeStyle = '#475569';
+    ctx.strokeRect(cx, totY, dateColW, rowH);
+    ctx.fillStyle = '#0F172A';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtNum(data.allDateTotals[c.isoDate] || 0), cx + dateColW - 5, totY + 15);
+  });
+  ctx.strokeStyle = '#475569';
+  ctx.strokeRect(totalWidth - totalColW, totY, totalColW, rowH);
+  ctx.fillStyle = '#DC2626';
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtNum(sheet2GrandTotalPng), totalWidth - 5, totY + 15);
 
   // Bottom All Region Collection
   if (data.regionSummaryRows.length > 0) {
-    const by = headerH + rows.length * rowH + 10;
+    const by = totY + rowH + 10;
     ctx.fillStyle = '#FFFF00';
     ctx.fillRect(0, by, leftW, 24);
     ctx.strokeStyle = '#64748B';
@@ -1883,7 +2045,7 @@ export function downloadDayWiseCollectionMatrixPng(data: DepotDetailReportData):
       dateCols.forEach((c) => {
         writeNavy(dateColW, fmtNum(reg.dailyAmounts[c.isoDate] || 0), 'right');
       });
-      writeNavy(totalColW, fmtNum(reg.bankCollection), 'right');
+      writeNavy(totalColW, fmtNum(getSheet2RowTotal(reg)), 'right');
     });
   }
 

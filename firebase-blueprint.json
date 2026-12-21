@@ -206,6 +206,42 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "MemberLiveLocation": {
+      "title": "MemberLiveLocation",
+      "description": "Consent-based real-time device GPS location shared by an organization member with reverse-geocoded place, road, and full address.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "memberId": { "type": "string" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "code": { "type": "string", "maxLength": 50 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "designation": { "type": "string", "maxLength": 100 },
+        "area": { "type": "string", "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "place": { "type": "string", "maxLength": 160 },
+        "road": { "type": "string", "maxLength": 160 },
+        "fullAddress": { "type": "string", "maxLength": 320 },
+        "sharingEnabled": { "type": "boolean" },
+        "updatedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "memberId",
+        "name",
+        "lat",
+        "lng",
+        "accuracy",
+        "sharingEnabled",
+        "updatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -244,6 +280,12 @@
         "$ref": "#/entities/AppSyncConfig"
       },
       "description": "User-scoped configuration documents (online_payment, member_app_link, admin_auth, drive_backup) for auto-sync."
+    },
+    "/users/{userId}/memberLocations/{memberId}": {
+      "schema": {
+        "$ref": "#/entities/MemberLiveLocation"
+      },
+      "description": "Owner-isolated subcollection storing consent-based real GPS live location updates shared by members."
     }
   }
 }

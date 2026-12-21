@@ -4,11 +4,11 @@ import {
   Cloud,
   CloudOff,
   Database,
-  Globe,
   HardDrive,
   Landmark,
-  Lock,
+  MapPin,
   PhoneCall,
+  ShieldCheck,
   TrendingUp,
   Truck,
   Users,
@@ -16,8 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { DepotAppState, SettingsSubPage } from '../types/depot';
+import { DepotAppState, MemberLiveLocation, SettingsSubPage } from '../types/depot';
 import { isDistributionMember } from '../utils/depotCalculators';
+import {
+  computeSecurityScore,
+  CyberSecurityConfig,
+  loadCyberSecurityConfig,
+} from '../utils/cyberSecurity';
 
 export interface SettingsMenuItem {
   id: Exclude<SettingsSubPage, 'main'>;
@@ -30,10 +35,15 @@ export interface SettingsMenuItem {
 export function buildSettingsMenuItems(
   appState: DepotAppState,
   cloudUser: User | null,
-  driveConnected = false
+  driveConnected = false,
+  cyberSecurityConfig?: CyberSecurityConfig,
+  memberLocations?: MemberLiveLocation[]
 ): SettingsMenuItem[] {
   const salesCount = appState.members.filter((m) => !isDistributionMember(m)).length;
   const distCount = appState.members.filter((m) => isDistributionMember(m)).length;
+  const liveCount = (memberLocations || []).filter((l) => l.sharingEnabled).length;
+  const secCfg = cyberSecurityConfig || loadCyberSecurityConfig();
+  const secScore = computeSecurityScore(appState, secCfg, cloudUser);
 
   return [
     {
@@ -79,13 +89,6 @@ export function buildSettingsMenuItems(
       Icon: PhoneCall,
     },
     {
-      id: 'web_portal_links',
-      label: 'Web Portal Links',
-      subtitle: 'Share member-specific web URLs',
-      badge: 'Web',
-      Icon: Globe,
-    },
-    {
       id: 'cloud_sync',
       label: 'Google Account & Auto-Sync',
       subtitle: cloudUser ? cloudUser.email || 'Connected' : 'Local mode',
@@ -109,11 +112,23 @@ export function buildSettingsMenuItems(
       Icon: Database,
     },
     {
+      id: 'live_location',
+      label: 'Live Location (GPS Map)',
+      subtitle:
+        liveCount > 0
+          ? `${liveCount} member${liveCount === 1 ? '' : 's'} sharing · Place, Road & Map`
+          : 'Google Maps · Phone search & real GPS',
+      badge: liveCount > 0 ? `${liveCount} Live` : 'Map',
+      Icon: MapPin,
+    },
+    {
       id: 'security',
-      label: 'Admin Passcode Lock',
-      subtitle: appState.adminAuth.passwordHash ? 'Passcode configured' : 'Open access',
-      badge: appState.adminAuth.passwordHash ? 'Locked' : 'Off',
-      Icon: Lock,
+      label: 'Cyber Security',
+      subtitle: secCfg.twoFactorEnabled
+        ? `2FA ON · Score ${secScore.score}/100`
+        : `Score ${secScore.score}/100 · Lockout & Audit`,
+      badge: secCfg.twoFactorEnabled ? `2FA ${secScore.grade}` : `${secScore.score}%`,
+      Icon: ShieldCheck,
     },
   ];
 }
@@ -123,6 +138,8 @@ interface SettingsPopupModalProps {
   appState: DepotAppState;
   cloudUser: User | null;
   driveConnected?: boolean;
+  cyberSecurityConfig?: CyberSecurityConfig;
+  memberLocations?: MemberLiveLocation[];
   activeSubPage: SettingsSubPage;
   isSettingsTabActive: boolean;
   onSelectSubPage: (sub: Exclude<SettingsSubPage, 'main'>) => void;
@@ -134,6 +151,8 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
   appState,
   cloudUser,
   driveConnected = false,
+  cyberSecurityConfig,
+  memberLocations,
   activeSubPage,
   isSettingsTabActive,
   onSelectSubPage,
@@ -150,7 +169,13 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
 
   if (!isOpen) return null;
 
-  const menuItems = buildSettingsMenuItems(appState, cloudUser, driveConnected);
+  const menuItems = buildSettingsMenuItems(
+    appState,
+    cloudUser,
+    driveConnected,
+    cyberSecurityConfig,
+    memberLocations
+  );
 
   return (
     <div

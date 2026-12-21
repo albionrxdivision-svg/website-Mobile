@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
-  Download,
+  FileSpreadsheet,
+  Filter,
   ImageDown,
+  Loader2,
   Pencil,
-  RotateCcw,
   Search,
   Trash2,
   X,
@@ -23,7 +24,11 @@ import {
 } from '../types/depot';
 import {
   buildDepotDetailReport,
+  isAmDesignation,
+  isDepotLeaderDesignation,
+  isMpoDesignation,
   normalizeCodeKey,
+  selectMpoOnlyTarget,
 } from '../utils/depotCalculators';
 import {
   downloadDateWiseBankLogPng,
@@ -31,8 +36,37 @@ import {
   downloadDepotDetailExcelWorkbook,
   downloadEmployeeDuesCollectionPng,
 } from '../utils/depotDetailExporter';
+import {
+  ActiveDateRange,
+  DateRangeCalendarPicker,
+} from './DateRangeCalendarPicker';
 
 const ADJ_STORAGE_PREFIX = 'rangpur_depot_sheet_adj_v1';
+const SALARY_COL_LABEL_KEY = 'rangpur_depot_salary_col_label_v1';
+const DEFAULT_SALARY_COL_LABEL = 'Salary';
+
+function loadSalaryColLabel(): string {
+  try {
+    const raw = (localStorage.getItem(SALARY_COL_LABEL_KEY) || '').trim();
+    return raw || DEFAULT_SALARY_COL_LABEL;
+  } catch {
+    return DEFAULT_SALARY_COL_LABEL;
+  }
+}
+
+function saveSalaryColLabel(label: string): string {
+  const clean = label.trim().slice(0, 32) || DEFAULT_SALARY_COL_LABEL;
+  try {
+    if (clean === DEFAULT_SALARY_COL_LABEL) {
+      localStorage.removeItem(SALARY_COL_LABEL_KEY);
+    } else {
+      localStorage.setItem(SALARY_COL_LABEL_KEY, clean);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return clean;
+}
 
 function loadMonthAdjustments(
   monthKey: string
@@ -95,12 +129,23 @@ function fmtNum(val: number, blankIfZero = false): string {
   });
 }
 
+function getActualRowCollection(row: DepotDetailEmployeeRow): number {
+  const dailySum = Object.values(row.dailyAmounts || {}).reduce(
+    (acc, val) => acc + (Number(val) || 0),
+    0
+  );
+  if (dailySum > 0) return dailySum;
+  return Number(row.rawBankCollection ?? 0);
+}
+
 interface DepotWiseDetailReportProps {
   members: Member[];
   monthlySales: MonthlySalesRecord[];
   submissions: MemberTakaJoma[];
   selectedMonth: string;
   scope: ReportScope;
+  onSelectMonth?: (nextMonth: string) => void;
+  onChangeScope?: (nextScope: ReportScope) => void;
   onNavigateToDeposits?: () => void;
   controlledDepotKey?: string;
   onControlledDepotChange?: (nextKey: string) => void;
@@ -117,6 +162,7 @@ interface DepotWiseDetailReportProps {
   ) => Promise<void>;
   onUpdateDepositStatus?: (id: string, nextStatus: TakaJomaStatus) => Promise<void>;
   onDeleteDeposit?: (id: string) => Promise<void>;
+  adjResetNonce?: number;
 }
 
 export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
@@ -125,12 +171,15 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   submissions,
   selectedMonth,
   scope,
+  onSelectMonth,
+  onChangeScope,
   onNavigateToDeposits,
   controlledDepotKey,
   onControlledDepotChange,
   onUpdateDeposit,
   onUpdateDepositStatus,
   onDeleteDeposit,
+  adjResetNonce = 0,
 }) => {
   const [activeSheet, setActiveSheet] = useState<DepotSheetSubTab>('employee_dues');
   const [internalDepotFilterKey, setInternalDepotFilterKey] = useState<string>('ALL');
@@ -143,7 +192,16 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
     }
   };
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [logProfileFilter, setLogProfileFilter] = useState<string>('ALL');
+  const [profileMenuOpen, setProfileMenuOpen] = useState<boolean>(false);
+  const [profileMenuSearch, setProfileMenuSearch] = useState<string>('');
+  const [profileMenuPos, setProfileMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const profileFilterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const [editAdjustments, setEditAdjustments] = useState<boolean>(false);
+  const [salaryColLabel, setSalaryColLabel] = useState<string>(loadSalaryColLabel);
+  const [editingSalaryLabel, setEditingSalaryLabel] = useState<boolean>(false);
+  const [salaryLabelDraft, setSalaryLabelDraft] = useState<string>(loadSalaryColLabel);
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [logDraft, setLogDraft] = useState<{
     date: string;
@@ -156,10 +214,33 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   const [savingLogRow, setSavingLogRow] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
 
-  const storageMonthKey = scope === 'selected_month' && selectedMonth ? selectedMonth : 'ALL';
+  const [activeDateRange, setActiveDateRange] = useState<ActiveDateRange | null>(null);
+  const internalRangeChangeRef = useRef(false);
+
+  // Clear custom/preset date range if user changes month/scope from the outer global header
+  useEffect(() => {
+    if (internalRangeChangeRef.current) {
+      internalRangeChangeRef.current = false;
+      return;
+    }
+    setActiveDateRange(null);
+  }, [selectedMonth, scope]);
+
+  const storageMonthKey = activeDateRange
+    ? activeDateRange.start.slice(0, 7)
+    : scope === 'selected_month' && selectedMonth
+      ? selectedMonth
+      : 'ALL';
   const [adjustmentsMap, setAdjustmentsMap] = useState<
     Record<string, Record<string, EmployeeSheetAdjustment>>
   >(() => loadAllMonthAdjustments());
+
+  useEffect(() => {
+    if (adjResetNonce > 0) {
+      setAdjustmentsMap(loadAllMonthAdjustments());
+      setEditAdjustments(false);
+    }
+  }, [adjResetNonce]);
 
   const currentAdjustments = useMemo(() => {
     if (adjustmentsMap[storageMonthKey]) {
@@ -200,12 +281,6 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
     });
   };
 
-  const handleResetMonthAdjustments = () => {
-    saveMonthAdjustments(storageMonthKey, {});
-    setAdjustmentsMap((prev) => ({ ...prev, [storageMonthKey]: {} }));
-    setEditAdjustments(false);
-  };
-
   const reportData: DepotDetailReportData = useMemo(
     () =>
       buildDepotDetailReport({
@@ -214,6 +289,9 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
         submissions,
         selectedMonth,
         scope,
+        dateRange: activeDateRange
+          ? { start: activeDateRange.start, end: activeDateRange.end }
+          : undefined,
         depotFilterKey,
         adjustmentsByCode: currentAdjustments,
         adjustmentsByMonth: adjustmentsMap,
@@ -224,41 +302,202 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
       submissions,
       selectedMonth,
       scope,
+      activeDateRange,
       depotFilterKey,
       currentAdjustments,
       adjustmentsMap,
     ]
   );
 
+  const hasAnyOpeningBalance = useMemo(
+    () => reportData.rows.some((r) => Math.abs(r.openingBalance) > 0.001),
+    [reportData.rows]
+  );
+
+  // In Sheet 1 & Sheet 2, show every entry with any non-zero Opening Balance, Sales,
+  // Bank Collection, or adjustment (and keep all rows visible while editing Opening/Adjustments
+  // or when no row has an Opening Balance yet).
+  const visibleSheetData = useMemo(() => {
+    if (editAdjustments || !hasAnyOpeningBalance) {
+      return reportData;
+    }
+    const hasActivity = (r: DepotDetailEmployeeRow) =>
+      Math.abs(r.openingBalance) > 0.001 ||
+      Math.abs(r.sales) > 0.001 ||
+      Math.abs(r.bankCollection) > 0.001 ||
+      Math.abs(r.rawBankCollection ?? 0) > 0.001 ||
+      Math.abs(r.returnAmt) > 0.001 ||
+      Math.abs(r.salaryAmt) > 0.001 ||
+      Math.abs(r.settlementAmt) > 0.001 ||
+      Math.abs(r.othersAmt) > 0.001;
+    const rows = reportData.rows.filter(hasActivity);
+    const regionSummaryRows = reportData.regionSummaryRows.filter(hasActivity);
+    const memberRowsOnly = rows.filter((r) => r.rowKind === 'member');
+    const hasExplicitMpo = memberRowsOnly.some((r) => isMpoDesignation(r.designation));
+    const hasHierarchy = hasExplicitMpo || rows.some((r) => r.rowKind !== 'member');
+    const mpoGrandRows = selectMpoOnlyTarget(memberRowsOnly, hasExplicitMpo, hasHierarchy);
+
+    const allDateTotals: Record<string, number> = {};
+    for (const col of reportData.dateColumns) {
+      allDateTotals[col.isoDate] = mpoGrandRows.reduce(
+        (acc, r) => acc + (r.dailyAmounts[col.isoDate] || 0),
+        0
+      );
+    }
+
+    return {
+      ...reportData,
+      rows,
+      regionSummaryRows,
+      allDateTotals,
+      grandTotalCollection: mpoGrandRows.reduce((a, r) => a + r.bankCollection, 0),
+      totalOpeningBalance: mpoGrandRows.reduce((a, r) => a + r.openingBalance, 0),
+      totalSales: mpoGrandRows.reduce((a, r) => a + r.sales, 0),
+      totalCombined: mpoGrandRows.reduce((a, r) => a + r.total, 0),
+      totalReturn: mpoGrandRows.reduce((a, r) => a + r.returnAmt, 0),
+      totalSalary: mpoGrandRows.reduce((a, r) => a + r.salaryAmt, 0),
+      totalSettlement: mpoGrandRows.reduce((a, r) => a + r.settlementAmt, 0),
+      totalOthers: mpoGrandRows.reduce((a, r) => a + r.othersAmt, 0),
+      totalDuesBalance: mpoGrandRows.reduce((a, r) => a + r.duesBalance, 0),
+    };
+  }, [reportData, editAdjustments, hasAnyOpeningBalance]);
+
   const normalizedSearch = searchQuery.trim().toLowerCase();
 
   const filteredRows = useMemo(() => {
-    if (!normalizedSearch) return reportData.rows;
-    return reportData.rows.filter(
+    if (!normalizedSearch) return visibleSheetData.rows;
+    return visibleSheetData.rows.filter(
       (r) =>
         r.code.toLowerCase().includes(normalizedSearch) ||
         r.name.toLowerCase().includes(normalizedSearch) ||
         r.area.toLowerCase().includes(normalizedSearch) ||
         r.designation.toLowerCase().includes(normalizedSearch)
     );
-  }, [reportData.rows, normalizedSearch]);
+  }, [visibleSheetData.rows, normalizedSearch]);
+
+  const sheet2TopGrandTotal = useMemo(
+    () =>
+      reportData.dateColumns.reduce(
+        (acc, col) => acc + (visibleSheetData.allDateTotals[col.isoDate] || 0),
+        0
+      ),
+    [reportData.dateColumns, visibleSheetData.allDateTotals]
+  );
+
+  const sheet2FooterTotals = useMemo(() => {
+    if (!normalizedSearch) {
+      return {
+        byDate: visibleSheetData.allDateTotals,
+        grandTotal: sheet2TopGrandTotal,
+      };
+    }
+    const membersOnly = filteredRows.filter((r) => r.rowKind === 'member');
+    const hasExplicitMpo = membersOnly.some((r) => isMpoDesignation(r.designation));
+    const hasHierarchy = hasExplicitMpo || filteredRows.some((r) => r.rowKind !== 'member');
+    const target = selectMpoOnlyTarget(membersOnly, hasExplicitMpo, hasHierarchy);
+    const byDate: Record<string, number> = {};
+    let grandTotal = 0;
+    for (const col of reportData.dateColumns) {
+      const colSum = target.reduce((acc, r) => acc + (r.dailyAmounts[col.isoDate] || 0), 0);
+      byDate[col.isoDate] = colSum;
+      grandTotal += colSum;
+    }
+    return { byDate, grandTotal };
+  }, [normalizedSearch, filteredRows, visibleSheetData, sheet2TopGrandTotal, reportData.dateColumns]);
+
+  const availableLogProfiles = useMemo(() => {
+    const names = new Set<string>();
+    for (const r of reportData.dateLogRows) {
+      const label = r.profile?.trim();
+      if (label && label !== '-') names.add(label);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [reportData.dateLogRows]);
+
+  const menuFilteredProfiles = useMemo(() => {
+    const q = profileMenuSearch.trim().toLowerCase();
+    if (!q) return availableLogProfiles;
+    return availableLogProfiles.filter((name) => name.toLowerCase().includes(q));
+  }, [availableLogProfiles, profileMenuSearch]);
+
+  useEffect(() => {
+    if (logProfileFilter !== 'ALL' && !availableLogProfiles.includes(logProfileFilter)) {
+      setLogProfileFilter('ALL');
+    }
+  }, [availableLogProfiles, logProfileFilter]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        profileMenuRef.current?.contains(target) ||
+        profileFilterBtnRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setProfileMenuOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    const handleScrollOrResize = () => setProfileMenuOpen(false);
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+    };
+  }, [profileMenuOpen]);
+
+  const toggleProfileFilterMenu = () => {
+    if (profileMenuOpen) {
+      setProfileMenuOpen(false);
+      return;
+    }
+    const rect = profileFilterBtnRef.current?.getBoundingClientRect();
+    if (rect) {
+      const menuWidth = 220;
+      const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+      setProfileMenuPos({ top: rect.bottom + 6, left });
+    }
+    setProfileMenuSearch('');
+    setProfileMenuOpen(true);
+  };
 
   const filteredLogRows = useMemo(() => {
-    if (!normalizedSearch) return reportData.dateLogRows;
-    return reportData.dateLogRows.filter(
-      (r) =>
+    const matched = reportData.dateLogRows.filter((r) => {
+      if (logProfileFilter !== 'ALL' && r.profile.trim() !== logProfileFilter) {
+        return false;
+      }
+      if (!normalizedSearch) return true;
+      return (
         r.code.toLowerCase().includes(normalizedSearch) ||
         r.profile.toLowerCase().includes(normalizedSearch) ||
         r.bankAndBranch.toLowerCase().includes(normalizedSearch) ||
         r.regionName.toLowerCase().includes(normalizedSearch) ||
         r.displayDate.toLowerCase().includes(normalizedSearch)
-    );
-  }, [reportData.dateLogRows, normalizedSearch]);
+      );
+    });
+
+    let lastIso = '';
+    return matched.map((row) => {
+      const showDateLabel = row.isoDate !== lastIso;
+      lastIso = row.isoDate;
+      return showDateLabel === row.showDateLabel ? row : { ...row, showDateLabel };
+    });
+  }, [reportData.dateLogRows, normalizedSearch, logProfileFilter]);
 
   const filteredLogTotal = useMemo(
     () => filteredLogRows.reduce((acc, r) => acc + r.amount, 0),
     [filteredLogRows]
   );
+
+  const hasActiveLogFilter = logProfileFilter !== 'ALL';
 
   const startEditLogRow = (entry: (typeof filteredLogRows)[number]) => {
     const rawSub = submissions.find((s) => s.id === entry.id);
@@ -313,11 +552,23 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
     }
   };
 
+  const commitSalaryLabel = () => {
+    const saved = saveSalaryColLabel(salaryLabelDraft);
+    setSalaryColLabel(saved);
+    setSalaryLabelDraft(saved);
+    setEditingSalaryLabel(false);
+  };
+
+  const cancelSalaryLabelEdit = () => {
+    setSalaryLabelDraft(salaryColLabel);
+    setEditingSalaryLabel(false);
+  };
+
   const handleExportAllExcel = async () => {
     if (exportingExcel) return;
     setExportingExcel(true);
     try {
-      await downloadDepotDetailExcelWorkbook(reportData);
+      await downloadDepotDetailExcelWorkbook(visibleSheetData, salaryColLabel);
     } finally {
       setExportingExcel(false);
     }
@@ -325,11 +576,15 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
   const handleExportPng = () => {
     if (activeSheet === 'employee_dues') {
-      downloadEmployeeDuesCollectionPng(reportData);
+      downloadEmployeeDuesCollectionPng(visibleSheetData, salaryColLabel);
     } else if (activeSheet === 'day_wise_collection') {
-      downloadDayWiseCollectionMatrixPng(reportData);
+      downloadDayWiseCollectionMatrixPng(visibleSheetData);
     } else {
-      downloadDateWiseBankLogPng(reportData);
+      downloadDateWiseBankLogPng(
+        hasActiveLogFilter || normalizedSearch
+          ? { ...reportData, dateLogRows: filteredLogRows }
+          : reportData
+      );
     }
   };
 
@@ -378,6 +633,27 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {onSelectMonth && (
+            <DateRangeCalendarPicker
+              selectedMonth={selectedMonth}
+              scope={scope}
+              activeRange={activeDateRange}
+              onSelectMonth={(nextYm) => {
+                if (nextYm !== selectedMonth) {
+                  internalRangeChangeRef.current = true;
+                }
+                onSelectMonth(nextYm);
+              }}
+              onChangeScope={(nextScope) => {
+                if (nextScope !== scope) {
+                  internalRangeChangeRef.current = true;
+                }
+                onChangeScope?.(nextScope);
+              }}
+              onChangeRange={(nextRange) => setActiveDateRange(nextRange)}
+            />
+          )}
+
           {reportData.availableDepots.length > 1 && (
             <select
               aria-label="Select depot for detailed report"
@@ -385,7 +661,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
               onChange={(e) => setDepotFilterKey(e.target.value)}
               className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[34px] cursor-pointer"
             >
-              <option value="ALL">All Regions ({reportData.depotDisplayName} Consolidated)</option>
+              <option value="ALL">All Region</option>
               {reportData.availableDepots.map((d) => (
                 <option key={d.key} value={d.key}>
                   {d.label}
@@ -419,21 +695,26 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
             type="button"
             onClick={handleExportPng}
             disabled={!hasAnyRows}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-2.5 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+            title="Sheet PNG"
+            aria-label="Sheet PNG"
+            className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-[#00D4FF]/45 bg-[#091322] text-[#00D4FF] hover:bg-[#13243C] disabled:opacity-50 cursor-pointer"
           >
-            <ImageDown className="h-3.5 w-3.5" />
-            <span>Sheet PNG</span>
+            <ImageDown className="h-4 w-4" />
           </button>
 
           <button
             type="button"
             onClick={() => void handleExportAllExcel()}
             disabled={!hasAnyRows || exportingExcel}
-            title="Download 1 Excel (.xlsx) file with 3 formatted sheets for selected depot"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-2.5 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+            title={exportingExcel ? 'Downloading Excel (3 Sheets)...' : 'Excel (3 Sheets)'}
+            aria-label="Excel (3 Sheets)"
+            className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-[#34F59B]/45 bg-[#091322] text-[#34F59B] hover:bg-[#13243C] disabled:opacity-50 cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>{exportingExcel ? 'Downloading...' : 'Excel (3 Sheets)'}</span>
+            {exportingExcel ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4" />
+            )}
           </button>
         </div>
       </div>
@@ -468,35 +749,21 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
             <button
               type="button"
               onClick={() => setEditAdjustments((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+              title={editAdjustments ? 'Done Editing' : 'Edit Opening / Adjustments'}
+              aria-label={editAdjustments ? 'Done Editing' : 'Edit Opening / Adjustments'}
+              aria-pressed={editAdjustments}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border cursor-pointer transition-colors ${
                 editAdjustments
                   ? 'border-[#34F59B] bg-[#34F59B]/15 text-[#34F59B]'
-                  : 'border-[#243B5E] bg-[#091322] text-[#D4E2F4] hover:border-[#00D4FF]'
+                  : 'border-[#243B5E] bg-[#091322] text-[#D4E2F4] hover:border-[#00D4FF] hover:text-[#00D4FF]'
               }`}
             >
               {editAdjustments ? (
-                <>
-                  <Check className="h-3.5 w-3.5" />
-                  <span>Done Editing</span>
-                </>
+                <Check className="h-4 w-4" />
               ) : (
-                <>
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Edit Opening / Adjustments</span>
-                </>
+                <Pencil className="h-4 w-4" />
               )}
             </button>
-            {editAdjustments && (
-              <button
-                type="button"
-                onClick={handleResetMonthAdjustments}
-                title="Clear manual Opening/Return/Salary adjustments for this period"
-                className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/40 bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Reset</span>
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -528,7 +795,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         Code
                       </th>
                       <th className="sticky top-0 left-[42px] sm:left-[60px] z-30 w-[96px] min-w-[96px] max-w-[96px] sm:w-[168px] sm:min-w-[168px] sm:max-w-[168px] bg-[#071A36] border-b border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(7,26,54,0.35)]">
-                        Employee Name
+                        Name
                       </th>
                       <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Designation</th>
                       <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Area</th>
@@ -536,13 +803,73 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                       <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Sales</th>
                       <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Total</th>
                       <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Return</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Salary</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">
+                        {editingSalaryLabel ? (
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <input
+                              type="text"
+                              autoFocus
+                              maxLength={32}
+                              value={salaryLabelDraft}
+                              onChange={(e) => setSalaryLabelDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  commitSalaryLabel();
+                                } else if (e.key === 'Escape') {
+                                  e.preventDefault();
+                                  cancelSalaryLabelEdit();
+                                }
+                              }}
+                              onBlur={commitSalaryLabel}
+                              aria-label="Edit column name"
+                              className="w-[88px] rounded border border-[#00D4FF] bg-[#0B2347] px-1.5 py-0.5 text-right text-[11px] font-semibold text-white outline-none"
+                            />
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={commitSalaryLabel}
+                              title="Save"
+                              aria-label="Save column name"
+                              className="inline-flex h-5 w-5 items-center justify-center rounded bg-[#34F59B]/20 text-[#34F59B] hover:bg-[#34F59B]/35 cursor-pointer"
+                            >
+                              <Check className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={cancelSalaryLabelEdit}
+                              title="Cancel"
+                              aria-label="Cancel editing column name"
+                              className="inline-flex h-5 w-5 items-center justify-center rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/35 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <span>{salaryColLabel}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSalaryLabelDraft(salaryColLabel);
+                                setEditingSalaryLabel(true);
+                              }}
+                              title={`Edit "${salaryColLabel}" name`}
+                              aria-label={`Edit ${salaryColLabel} name`}
+                              className="inline-flex h-4 w-4 items-center justify-center rounded text-cyan-300/80 hover:bg-white/15 hover:text-[#00D4FF] cursor-pointer transition-colors"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                      </th>
                       <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Settalment</th>
                       <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Others</th>
                       <th className="sticky top-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-[#071A36] border-b border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right whitespace-normal sm:whitespace-nowrap leading-tight shadow-[-3px_0_6px_rgba(7,26,54,0.35)]">
                         Bank Collection
                       </th>
-                      <th className="sticky top-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-[#071A36] border-b border-slate-400 px-1 sm:px-2 py-1.5 text-right whitespace-normal sm:whitespace-nowrap leading-tight">
+                      <th className="sticky top-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-[#071A36] border-b border-slate-400 px-1 sm:px-2 py-1.5 text-right text-red-400 whitespace-normal sm:whitespace-nowrap leading-tight">
                         Dues Blance
                       </th>
                     </tr>
@@ -551,16 +878,30 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     {filteredRows.map((row) => {
                       const isAreaSub = row.rowKind === 'area_subtotal';
                       const isRegionSub = row.rowKind === 'region_subtotal';
+                      const isDepotLeader =
+                        row.rowKind === 'member' && isDepotLeaderDesignation(row.designation);
+                      const isAm =
+                        row.rowKind === 'member' &&
+                        !isDepotLeader &&
+                        isAmDesignation(row.designation);
                       const rowBg = isRegionSub
                         ? 'bg-[#33C5E8] font-bold text-slate-950'
                         : isAreaSub
                           ? 'bg-[#92D050] font-bold text-slate-950'
-                          : 'bg-white text-slate-900 hover:bg-slate-50';
+                          : isDepotLeader
+                            ? 'bg-[#9FC5E8] font-semibold text-slate-950 hover:bg-[#8AB6E0]'
+                            : isAm
+                              ? 'bg-[#C6E0B4] font-semibold text-slate-950 hover:bg-[#B4D49E]'
+                              : 'bg-white text-slate-900 hover:bg-slate-50';
                       const stickyCellBg = isRegionSub
                         ? 'bg-[#33C5E8]'
                         : isAreaSub
                           ? 'bg-[#92D050]'
-                          : 'bg-white group-hover:bg-slate-50';
+                          : isDepotLeader
+                            ? 'bg-[#9FC5E8] group-hover:bg-[#8AB6E0]'
+                            : isAm
+                              ? 'bg-[#C6E0B4] group-hover:bg-[#B4D49E]'
+                              : 'bg-white group-hover:bg-slate-50';
                       const canEditThisRow = editAdjustments && row.rowKind === 'member';
 
                       return (
@@ -597,15 +938,30 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                   const key = normalizeCodeKey(row.code) || `id:${row.memberId}`;
                                   const hasManualOverride =
                                     currentAdjustments[key]?.openingBalance !== undefined;
-                                  if (!hasManualOverride) {
-                                    if (raw === '') return;
-                                    const parsed = Number.parseFloat(raw);
-                                    if (
-                                      Number.isFinite(parsed) &&
-                                      Math.abs(parsed - row.openingBalance) < 0.001
-                                    ) {
-                                      return;
+                                  const autoVal = row.carriedOpeningBalance ?? row.openingBalance;
+                                  if (raw === '') {
+                                    if (hasManualOverride) {
+                                      updateRowAdjustment(row, 'openingBalance', '');
                                     }
+                                    return;
+                                  }
+                                  const parsed = Number.parseFloat(raw);
+                                  if (
+                                    row.carriedOpeningBalance !== undefined &&
+                                    Number.isFinite(parsed) &&
+                                    Math.abs(parsed - row.carriedOpeningBalance) < 0.001
+                                  ) {
+                                    if (hasManualOverride) {
+                                      updateRowAdjustment(row, 'openingBalance', '');
+                                    }
+                                    return;
+                                  }
+                                  if (
+                                    !hasManualOverride &&
+                                    Number.isFinite(parsed) &&
+                                    Math.abs(parsed - autoVal) < 0.001
+                                  ) {
+                                    return;
                                   }
                                   updateRowAdjustment(row, 'openingBalance', e.target.value);
                                 }}
@@ -658,7 +1014,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                             </td>
                           ))}
 
-                          {/* Bank Collection (italic for member rows, bold for subtotals, matching screenshot) */}
+                          {/* Bank Collection (italic for member rows, bold for subtotals, FIFO-adjusted across months) */}
                           <td
                             className={`sticky right-[66px] sm:right-[98px] z-10 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] border-b border-l border-r border-slate-300 px-1 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg} ${
                               isAreaSub || isRegionSub ? 'font-bold' : 'italic'
@@ -670,7 +1026,15 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                           {/* Dues Balance */}
                           <td
                             className={`sticky right-0 z-10 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] border-b border-slate-300 px-1 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap ${stickyCellBg} ${
-                              row.duesBalance < 0 ? 'text-emerald-700 font-semibold' : ''
+                              row.duesBalance < 0
+                                ? isDepotLeader || isAm
+                                  ? 'text-emerald-800 font-semibold'
+                                  : 'text-emerald-700 font-semibold'
+                                : isRegionSub || isAreaSub
+                                  ? 'text-red-700 font-bold'
+                                  : isDepotLeader || isAm
+                                    ? 'text-red-700 font-semibold'
+                                    : 'text-red-600 font-semibold'
                             }`}
                           >
                             {fmtNum(row.duesBalance)}
@@ -692,31 +1056,35 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5"
                       />
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalOpeningBalance)}
+                        {fmtNum(visibleSheetData.totalOpeningBalance)}
                       </td>
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalSales)}
+                        {fmtNum(visibleSheetData.totalSales)}
                       </td>
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalCombined)}
+                        {fmtNum(visibleSheetData.totalCombined)}
                       </td>
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalReturn)}
+                        {fmtNum(visibleSheetData.totalReturn)}
                       </td>
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalSalary)}
+                        {fmtNum(visibleSheetData.totalSalary)}
                       </td>
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalSettlement)}
+                        {fmtNum(visibleSheetData.totalSettlement)}
                       </td>
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalOthers)}
+                        {fmtNum(visibleSheetData.totalOthers)}
                       </td>
                       <td className="sticky bottom-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-slate-100 border-t border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num text-red-600 whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]">
-                        {fmtNum(reportData.grandTotalCollection)}
+                        {fmtNum(visibleSheetData.grandTotalCollection)}
                       </td>
-                      <td className="sticky bottom-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-slate-100 border-t border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
-                        {fmtNum(reportData.totalDuesBalance)}
+                      <td
+                        className={`sticky bottom-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-slate-100 border-t border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num whitespace-nowrap ${
+                          visibleSheetData.totalDuesBalance < 0 ? 'text-emerald-700' : 'text-red-600'
+                        }`}
+                      >
+                        {fmtNum(visibleSheetData.totalDuesBalance)}
                       </td>
                     </tr>
                   </tfoot>
@@ -728,8 +1096,8 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
           {/* SHEET 2: Day Wise Bank Collection Matrix */}
           {activeSheet === 'day_wise_collection' && (
             <div className="rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm overflow-hidden">
-              <div className="bg-white px-4 py-2 text-center border-b border-slate-400">
-                <h4 className="text-sm sm:text-xl font-extrabold text-slate-950 tracking-tight">
+              <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
+                <h4 className="text-sm sm:text-xl font-bold text-white tracking-tight">
                   {reportData.depotDisplayName} Day Wise Bank Collection{' '}
                   {reportData.shortPeriodTitle}
                 </h4>
@@ -766,12 +1134,12 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 : 'border-r border-r-slate-400'
                             }`}
                           >
-                            {fmtNum(reportData.allDateTotals[col.isoDate] || 0)}
+                            {fmtNum(visibleSheetData.allDateTotals[col.isoDate] || 0)}
                           </th>
                         ))
                       )}
                       <th className="sticky top-0 right-0 z-30 h-[30px] w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] border-b border-l border-slate-400 bg-black px-1.5 sm:px-2.5 py-1 text-right font-mono-num text-xs sm:text-sm font-extrabold text-[#FF3B30] whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.22)]">
-                        {fmtNum(reportData.grandTotalCollection)}
+                        {fmtNum(sheet2TopGrandTotal)}
                       </th>
                     </tr>
 
@@ -842,16 +1210,30 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     {filteredRows.map((row) => {
                       const isAreaSub = row.rowKind === 'area_subtotal';
                       const isRegionSub = row.rowKind === 'region_subtotal';
+                      const isDepotLeader =
+                        row.rowKind === 'member' && isDepotLeaderDesignation(row.designation);
+                      const isAm =
+                        row.rowKind === 'member' &&
+                        !isDepotLeader &&
+                        isAmDesignation(row.designation);
                       const rowBg = isRegionSub
                         ? 'bg-[#33C5E8] font-bold text-slate-950'
                         : isAreaSub
                           ? 'bg-[#92D050] font-bold text-slate-950'
-                          : 'bg-white text-slate-900 hover:bg-slate-50';
+                          : isDepotLeader
+                            ? 'bg-[#9FC5E8] font-semibold text-slate-950 hover:bg-[#8AB6E0]'
+                            : isAm
+                              ? 'bg-[#C6E0B4] font-semibold text-slate-950 hover:bg-[#B4D49E]'
+                              : 'bg-white text-slate-900 hover:bg-slate-50';
                       const stickyCellBg = isRegionSub
                         ? 'bg-[#33C5E8]'
                         : isAreaSub
                           ? 'bg-[#92D050]'
-                          : 'bg-white group-hover:bg-slate-50';
+                          : isDepotLeader
+                            ? 'bg-[#9FC5E8] group-hover:bg-[#8AB6E0]'
+                            : isAm
+                              ? 'bg-[#C6E0B4] group-hover:bg-[#B4D49E]'
+                              : 'bg-white group-hover:bg-slate-50';
 
                       return (
                         <tr key={`mat_${row.rowKey}`} className={`group ${rowBg}`}>
@@ -901,14 +1283,14 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                           <td
                             className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] border-b border-l border-slate-400 px-1.5 sm:px-2 py-1 text-right font-mono-num font-bold whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)] ${stickyCellBg}`}
                           >
-                            {fmtNum(row.bankCollection)}
+                            {fmtNum(getActualRowCollection(row))}
                           </td>
                         </tr>
                       );
                     })}
 
                     {/* Spacer + Bottom "All Region Collection" Navy Block matching Screenshot 2 */}
-                    {reportData.regionSummaryRows.length > 0 && (
+                    {visibleSheetData.regionSummaryRows.length > 0 && (
                       <>
                         <tr>
                           <td
@@ -932,7 +1314,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                             className="border-b border-slate-300 bg-white"
                           />
                         </tr>
-                        {reportData.regionSummaryRows.map((reg) => (
+                        {visibleSheetData.regionSummaryRows.map((reg) => (
                           <tr
                             key={`regsum_${reg.rowKey}`}
                             className="bg-[#071A36] text-white font-bold"
@@ -976,13 +1358,50 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                               ))
                             )}
                             <td className="sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-[#071A36] border-b border-l border-slate-500 px-1.5 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap shadow-[-3px_0_6px_rgba(7,26,54,0.4)]">
-                              {fmtNum(reg.bankCollection)}
+                              {fmtNum(getActualRowCollection(reg))}
                             </td>
                           </tr>
                         ))}
                       </>
                     )}
                   </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-100 font-bold text-slate-950">
+                      <td
+                        colSpan={2}
+                        className="sticky bottom-0 left-0 z-30 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-right whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
+                      >
+                        Day Wise Total
+                      </td>
+                      <td
+                        colSpan={2}
+                        className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-2 py-1.5"
+                      />
+                      {reportData.dateColumns.length === 0 ? (
+                        <td className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 border-l-2 border-l-slate-600 border-r-2 border-r-slate-600 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
+                          0
+                        </td>
+                      ) : (
+                        reportData.dateColumns.map((col, colIdx) => (
+                          <td
+                            key={`tot_${col.isoDate}`}
+                            className={`sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 px-2 py-1.5 text-right font-mono-num whitespace-nowrap ${
+                              colIdx === 0 ? 'border-l-2 border-l-slate-600' : ''
+                            } ${
+                              colIdx === reportData.dateColumns.length - 1
+                                ? 'border-r-2 border-r-slate-600'
+                                : 'border-r border-r-slate-400'
+                            }`}
+                          >
+                            {fmtNum(sheet2FooterTotals.byDate[col.isoDate] || 0)}
+                          </td>
+                        ))
+                      )}
+                      <td className="sticky bottom-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-slate-100 border-t-2 border-t-slate-600 border-l border-slate-400 px-1.5 sm:px-2 py-1.5 text-right font-mono-num text-red-600 whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]">
+                        {fmtNum(sheet2FooterTotals.grandTotal)}
+                      </td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             </div>
@@ -990,26 +1409,115 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
           {/* SHEET 3: Date-wise Bank Collection Log */}
           {activeSheet === 'date_wise_log' && (
-            <div className="overflow-x-auto rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm">
-              <div className="min-w-[760px]">
-                <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
-                  <h4 className="text-base sm:text-xl font-bold text-white tracking-tight">
-                    Date-wise Bank Collection — {reportData.periodTitle} {reportData.depotDisplayName}
-                  </h4>
-                </div>
+            <div className="rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm overflow-hidden">
+              <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
+                <h4 className="text-base sm:text-xl font-bold text-white tracking-tight">
+                  Date-wise Bank Collection — {reportData.periodTitle} {reportData.depotDisplayName}
+                </h4>
+              </div>
 
-                <table className="w-full border-collapse text-xs">
+              <div className="max-h-[72dvh] overflow-auto">
+                <table className="w-full min-w-[760px] border-separate border-spacing-0 text-xs">
                   <thead>
                     <tr className="bg-[#071A36] text-white font-bold">
-                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Date</th>
-                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Name Of Bank &amp; Branch Name</th>
-                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Region Name</th>
-                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Amount</th>
-                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Code</th>
-                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Profile</th>
-                      <th className="border border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Remarks</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Date</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Name Of Bank &amp; Branch Name</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Region Name</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Amount</th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Code</th>
+                      <th className="sticky top-0 z-30 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <span>Profile</span>
+                          <button
+                            ref={profileFilterBtnRef}
+                            type="button"
+                            onClick={toggleProfileFilterMenu}
+                            aria-label="Filter by profile name"
+                            title={
+                              logProfileFilter === 'ALL'
+                                ? 'Filter by profile name'
+                                : `Filtered: ${logProfileFilter}`
+                            }
+                            aria-expanded={profileMenuOpen}
+                            className={`no-print inline-flex h-5 w-5 items-center justify-center rounded transition-colors cursor-pointer ${
+                              logProfileFilter !== 'ALL'
+                                ? 'bg-[#00D4FF]/25 text-[#00D4FF]'
+                                : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            <Filter className="h-3 w-3" />
+                          </button>
+                        </div>
+                        {profileMenuOpen && profileMenuPos && (
+                          <div
+                            ref={profileMenuRef}
+                            role="dialog"
+                            aria-label="Profile name filter"
+                            style={{ top: profileMenuPos.top, left: profileMenuPos.left }}
+                            className="no-print fixed z-50 w-[220px] rounded-lg border border-slate-200 bg-white p-1.5 text-left font-normal text-slate-900 shadow-xl"
+                          >
+                            <div className="relative mb-1.5">
+                              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+                              <input
+                                type="text"
+                                value={profileMenuSearch}
+                                onChange={(e) => setProfileMenuSearch(e.target.value)}
+                                placeholder="Search profile..."
+                                className="w-full rounded border border-slate-200 bg-slate-50 py-1 pl-6 pr-2 text-[11px] text-slate-900 placeholder:text-slate-400 focus:border-[#0088CC] focus:outline-none"
+                              />
+                            </div>
+                            <div className="max-h-56 overflow-y-auto space-y-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLogProfileFilter('ALL');
+                                  setProfileMenuOpen(false);
+                                }}
+                                className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
+                                  logProfileFilter === 'ALL'
+                                    ? 'bg-[#0088CC] font-semibold text-white'
+                                    : 'text-slate-700 hover:bg-slate-100'
+                                }`}
+                              >
+                                <span>All Profiles</span>
+                                <span className="text-[10px] opacity-80">
+                                  {availableLogProfiles.length}
+                                </span>
+                              </button>
+                              {menuFilteredProfiles.length === 0 ? (
+                                <div className="px-2 py-2 text-center text-[11px] text-slate-400">
+                                  No match found
+                                </div>
+                              ) : (
+                                menuFilteredProfiles.map((name) => {
+                                  const selected = logProfileFilter === name;
+                                  return (
+                                    <button
+                                      key={name}
+                                      type="button"
+                                      onClick={() => {
+                                        setLogProfileFilter(name);
+                                        setProfileMenuOpen(false);
+                                      }}
+                                      className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
+                                        selected
+                                          ? 'bg-[#0088CC] font-semibold text-white'
+                                          : 'text-slate-800 hover:bg-slate-100'
+                                      }`}
+                                    >
+                                      <span className="truncate">{name}</span>
+                                      {selected && <Check className="h-3 w-3 shrink-0" />}
+                                    </button>
+                                  );
+                                })
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </th>
+                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Remarks</th>
                       {(onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit) && (
-                        <th className="no-print border border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">
+                        <th className="no-print sticky top-0 z-20 bg-[#071A36] border-b border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">
                           Action
                         </th>
                       )}
@@ -1020,7 +1528,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                       <tr>
                         <td
                           colSpan={onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit ? 8 : 7}
-                          className="border border-slate-300 px-4 py-6 text-center text-slate-600"
+                          className="border-b border-slate-300 px-4 py-6 text-center text-slate-600"
                         >
                           No bank collections recorded in this period.
                         </td>
@@ -1037,6 +1545,9 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                             ? 'border-t-slate-200'
                             : '';
                         const isPendingEntry = entry.approvalStatus === 'PENDING';
+                        const hasActions = Boolean(
+                          onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit
+                        );
                         const handleLogKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -1050,7 +1561,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         return (
                           <tr key={entry.id} className="bg-white text-slate-950 hover:bg-slate-50">
                             <td
-                              className={`border border-slate-400 ${dateCellTopBorder} px-2.5 py-1 text-center font-mono-num font-semibold whitespace-nowrap`}
+                              className={`border-b border-r border-slate-400 ${dateCellTopBorder} px-2.5 py-1 text-center font-mono-num font-semibold whitespace-nowrap`}
                             >
                               {isEditingRow ? (
                                 <input
@@ -1071,7 +1582,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 ''
                               )}
                             </td>
-                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
+                            <td className={`border-b border-r border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
                               {isEditingRow ? (
                                 <input
                                   type="text"
@@ -1089,11 +1600,11 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 entry.bankAndBranch
                               )}
                             </td>
-                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
+                            <td className={`border-b border-r border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
                               {entry.regionName}
                             </td>
                             <td
-                              className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-right font-mono-num font-semibold whitespace-nowrap ${bandClass}`}
+                              className={`border-b border-r border-slate-400 ${rowTopBorder} px-2.5 py-1 text-right font-mono-num font-semibold whitespace-nowrap ${bandClass}`}
                             >
                               {isEditingRow ? (
                                 <input
@@ -1114,7 +1625,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 fmtNum(entry.amount)
                               )}
                             </td>
-                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-center font-mono-num whitespace-nowrap`}>
+                            <td className={`border-b border-r border-slate-400 ${rowTopBorder} px-2.5 py-1 text-center font-mono-num whitespace-nowrap`}>
                               {isEditingRow ? (
                                 <input
                                   type="text"
@@ -1129,7 +1640,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 entry.code || ''
                               )}
                             </td>
-                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-center whitespace-nowrap`}>
+                            <td className={`border-b border-r border-slate-400 ${rowTopBorder} px-2.5 py-1 text-center whitespace-nowrap`}>
                               {isEditingRow ? (
                                 <input
                                   type="text"
@@ -1154,7 +1665,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 </span>
                               )}
                             </td>
-                            <td className={`border border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
+                            <td className={`border-b ${hasActions ? 'border-r' : ''} border-slate-400 ${rowTopBorder} px-2.5 py-1 text-left whitespace-nowrap`}>
                               {isEditingRow ? (
                                 <input
                                   type="text"
@@ -1173,8 +1684,8 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 entry.remarks
                               )}
                             </td>
-                            {(onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit) && (
-                              <td className={`no-print border border-slate-400 ${rowTopBorder} px-2 py-1 text-center whitespace-nowrap`}>
+                            {hasActions && (
+                              <td className={`no-print border-b border-slate-400 ${rowTopBorder} px-2 py-1 text-center whitespace-nowrap`}>
                                 {isEditingRow ? (
                                   <div className="inline-flex items-center gap-1">
                                     <button
@@ -1246,17 +1757,20 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     )}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-white font-bold text-slate-950">
+                    <tr className="bg-slate-100 font-bold text-slate-950">
                       <td
                         colSpan={3}
-                        className="border-t-2 border border-slate-500 px-3 py-1.5 text-center"
+                        className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-3 py-1.5 text-center whitespace-nowrap shadow-[0_-2px_6px_rgba(15,23,42,0.1)]"
                       >
                         Grand Total Bank Deposit
                       </td>
-                      <td className="border-t-2 border border-slate-500 px-2.5 py-1.5 text-right font-mono-num">
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-2.5 py-1.5 text-right font-mono-num text-red-600 whitespace-nowrap shadow-[0_-2px_6px_rgba(15,23,42,0.1)]">
                         {fmtNum(filteredLogTotal)}
                       </td>
-                      <td colSpan={onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit ? 4 : 3} className="border-t-2 border border-slate-500 px-2.5 py-1.5" />
+                      <td
+                        colSpan={onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit ? 4 : 3}
+                        className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 px-2.5 py-1.5 shadow-[0_-2px_6px_rgba(15,23,42,0.1)]"
+                      />
                     </tr>
                   </tfoot>
                 </table>

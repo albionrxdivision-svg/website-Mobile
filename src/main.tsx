@@ -1,3 +1,4 @@
+import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
@@ -5,7 +6,22 @@ import './index.css';
 declare global {
   interface Window {
     __checkDepotAppUpdate?: () => Promise<'updated' | 'up_to_date' | 'unavailable'>;
+    gm_authFailure?: () => void;
   }
+}
+
+if (typeof window !== 'undefined') {
+  window.gm_authFailure = () => {
+    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+  };
+  const origConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    origConsoleError.apply(console, args);
+    const msg = args.map((a) => String(a)).join(' ');
+    if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+  };
 }
 
 const AUTO_APP_UPDATE_KEY = 'rangpur_depot_auto_app_update_v1';
@@ -24,7 +40,11 @@ function canCheckLiveUpdates(): boolean {
   if (typeof window === 'undefined') return false;
   if (!import.meta.env.PROD) return false;
   if (window.location.hostname === 'appassets.local') return false;
-  return window.location.protocol === 'https:' || window.location.hostname === 'localhost';
+  return (
+    window.location.protocol === 'https:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  );
 }
 
 async function clearRuntimeCaches(): Promise<void> {
@@ -215,4 +235,101 @@ if (canCheckLiveUpdates()) {
   }
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    try {
+      const guardKey = 'rangpur_depot_preload_recover_v1';
+      if (sessionStorage.getItem(guardKey) === '1') return;
+      sessionStorage.setItem(guardKey, '1');
+    } catch {
+      // Ignore storage failures in private browsers
+    }
+    void clearRuntimeCaches().finally(() => {
+      window.location.reload();
+    });
+  });
+}
+
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(err: unknown) {
+    return {
+      hasError: true,
+      message: err instanceof Error ? err.message : 'Unexpected browser rendering error.',
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="min-h-screen bg-[#070E1A] text-[#F8FBFF] flex items-center justify-center p-4"
+          style={{
+            minHeight: '100vh',
+            backgroundColor: '#070E1A',
+            color: '#F8FBFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-6 text-center space-y-4 shadow-2xl"
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              borderRadius: '16px',
+              border: '1px solid #1E3352',
+              backgroundColor: '#0E1B2E',
+              padding: '24px',
+              textAlign: 'center',
+            }}
+          >
+            <h1 className="text-lg font-bold text-[#F8FBFF]">RANGPUR DEPOT</h1>
+            <p className="text-xs text-[#9CB3D1] leading-relaxed" style={{ margin: '12px 0' }}>
+              {this.state.message || 'Please reload to open the app cleanly in this browser.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                void clearRuntimeCaches().finally(() => window.location.reload());
+              }}
+              className="inline-flex items-center justify-center rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] cursor-pointer"
+              style={{
+                backgroundColor: '#00D4FF',
+                color: '#061325',
+                borderRadius: '8px',
+                padding: '10px 16px',
+                fontWeight: 600,
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              Reload Website
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  createRoot(rootEl).render(
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
+  );
+}

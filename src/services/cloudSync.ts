@@ -7,8 +7,10 @@ import {
   GoogleAuthProvider,
   User,
   browserLocalPersistence,
+  browserSessionPersistence,
   getAuth,
   getRedirectResult,
+  inMemoryPersistence,
   onAuthStateChanged,
   setPersistence,
   signInWithCredential,
@@ -31,6 +33,7 @@ import {
   getDocs,
   initializeFirestore,
   limit,
+  memoryLocalCache,
   onSnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
@@ -46,6 +49,7 @@ import {
   DepotAppState,
   HisabTransaction,
   Member,
+  MemberLiveLocation,
   MemberTakaJoma,
   MonthlySalesRecord,
   OnlinePaymentConfig,
@@ -67,6 +71,7 @@ const COL_MEMBERS = 'members';
 const COL_TAKA_JOMA = 'takaJoma';
 const COL_MONTHLY_SALES = 'monthlySales';
 const COL_APP_CONFIG = 'appConfig';
+const COL_MEMBER_LOCATIONS = 'memberLocations';
 
 const MAX_AMOUNT = 1_000_000_000;
 const ISO_DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
@@ -99,9 +104,6 @@ export interface FirestoreErrorInfo {
   };
 }
 
-const DRIVE_ACCESS_TOKEN_KEY = 'rangpur_drive_access_token_v1';
-const DRIVE_TOKEN_EXP_KEY = 'rangpur_drive_token_exp_v1';
-
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
@@ -124,47 +126,15 @@ export function setDriveAccessToken(token: string | null, expiresInSec = 3500): 
   if (!token) {
     cachedDriveAccessToken = null;
     cachedDriveTokenExpiresAtMs = 0;
-    try {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem(DRIVE_ACCESS_TOKEN_KEY);
-        localStorage.removeItem(DRIVE_TOKEN_EXP_KEY);
-      }
-    } catch {
-      // Ignore storage errors
-    }
     return;
   }
   const safeExpiresInSec = Number.isFinite(expiresInSec) && expiresInSec > 60 ? expiresInSec : 3500;
   const expiresAtMs = Date.now() + safeExpiresInSec * 1000;
   cachedDriveAccessToken = token;
   cachedDriveTokenExpiresAtMs = expiresAtMs;
-  try {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(DRIVE_ACCESS_TOKEN_KEY, token);
-      localStorage.setItem(DRIVE_TOKEN_EXP_KEY, String(expiresAtMs));
-    }
-  } catch {
-    // Ignore storage errors
-  }
 }
 
 export function getDriveAccessToken(): string | null {
-  if (!cachedDriveAccessToken && typeof window !== 'undefined') {
-    try {
-      const savedToken = localStorage.getItem(DRIVE_ACCESS_TOKEN_KEY);
-      const savedExp = Number(localStorage.getItem(DRIVE_TOKEN_EXP_KEY) || '0');
-      if (savedToken && (!savedExp || savedExp > Date.now() + 15_000)) {
-        cachedDriveAccessToken = savedToken;
-        cachedDriveTokenExpiresAtMs = savedExp;
-      } else if (savedToken) {
-        localStorage.removeItem(DRIVE_ACCESS_TOKEN_KEY);
-        localStorage.removeItem(DRIVE_TOKEN_EXP_KEY);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
   if (cachedDriveAccessToken) {
     if (!cachedDriveTokenExpiresAtMs || cachedDriveTokenExpiresAtMs > Date.now() + 15_000) {
       return cachedDriveAccessToken;
@@ -185,24 +155,51 @@ function ensureFirebase(): { app: FirebaseApp; auth: Auth; db: Firestore } {
   if (!cachedAuth) {
     cachedAuth = getAuth(cachedApp);
     if (typeof window !== 'undefined') {
-      void setPersistence(cachedAuth, browserLocalPersistence).catch(() => {});
+      void setPersistence(cachedAuth, browserLocalPersistence)
+        .catch(() => setPersistence(cachedAuth!, browserSessionPersistence))
+        .catch(() => setPersistence(cachedAuth!, inMemoryPersistence))
+        .catch(() => {});
     }
   }
   if (!cachedDb) {
-    const firestoreSettings = {
-      experimentalAutoDetectLongPolling: true,
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-      }),
+    const canUseIndexedDb = (() => {
+      try {
+        return typeof window !== 'undefined' && Boolean(window.indexedDB);
+      } catch {
+        return false;
+      }
+    })();
+    const initDbWithMemoryFallback = () => {
+      const memSettings = {
+        experimentalAutoDetectLongPolling: true,
+        localCache: memoryLocalCache(),
+      };
+      try {
+        return RAW_FIRESTORE_DATABASE_ID
+          ? initializeFirestore(cachedApp!, memSettings, RAW_FIRESTORE_DATABASE_ID)
+          : initializeFirestore(cachedApp!, memSettings);
+      } catch {
+        return RAW_FIRESTORE_DATABASE_ID
+          ? getFirestore(cachedApp!, RAW_FIRESTORE_DATABASE_ID)
+          : getFirestore(cachedApp!);
+      }
     };
-    try {
-      cachedDb = RAW_FIRESTORE_DATABASE_ID
-        ? initializeFirestore(cachedApp, firestoreSettings, RAW_FIRESTORE_DATABASE_ID)
-        : initializeFirestore(cachedApp, firestoreSettings);
-    } catch {
-      cachedDb = RAW_FIRESTORE_DATABASE_ID
-        ? getFirestore(cachedApp, RAW_FIRESTORE_DATABASE_ID)
-        : getFirestore(cachedApp);
+    if (canUseIndexedDb) {
+      try {
+        const persistentSettings = {
+          experimentalAutoDetectLongPolling: true,
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager(),
+          }),
+        };
+        cachedDb = RAW_FIRESTORE_DATABASE_ID
+          ? initializeFirestore(cachedApp, persistentSettings, RAW_FIRESTORE_DATABASE_ID)
+          : initializeFirestore(cachedApp, persistentSettings);
+      } catch {
+        cachedDb = initDbWithMemoryFallback();
+      }
+    } else {
+      cachedDb = initDbWithMemoryFallback();
     }
   }
   if (!connectionTested && typeof window !== 'undefined') {
@@ -241,6 +238,7 @@ function handleFirestoreError(
 
 if (typeof window !== 'undefined') {
   ensureFirebase();
+  void loadGoogleGsiScript();
 }
 
 export function sanitizeId(rawId: string): string {
@@ -311,7 +309,12 @@ export function subscribeAuthUser(
 ): () => void {
   const { auth } = ensureFirebase();
   return onAuthStateChanged(auth, (user) => {
-    callback(user, user ? getDriveAccessToken() : null);
+    if (!user) {
+      clearDriveAccessToken();
+      callback(null, null);
+      return;
+    }
+    callback(user, getDriveAccessToken());
   });
 }
 
@@ -356,9 +359,6 @@ export async function consumeGoogleRedirectResult(): Promise<{
 export async function signInWithGoogleForApkBridge(loginHintEmail?: string): Promise<string> {
   const { auth } = ensureFirebase();
   const provider = new GoogleAuthProvider();
-  for (const scope of WORKSPACE_SCOPES) {
-    provider.addScope(scope);
-  }
   const customParams: Record<string, string> = { prompt: 'select_account' };
   const cleanHint = (loginHintEmail || '').trim();
   if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
@@ -443,7 +443,7 @@ function isInsideIframe(): boolean {
 export async function signInWithGoogleCloud(
   overrideWebsiteUrl?: string,
   loginHintEmail?: string,
-  extraScopes: readonly string[] = WORKSPACE_SCOPES,
+  extraScopes: readonly string[] = [],
   allowScopeFallback = true
 ): Promise<User | null> {
   if (isNativeCapacitor()) {
@@ -472,12 +472,16 @@ export async function signInWithGoogleCloud(
     for (const scope of scopes) {
       provider.addScope(scope);
     }
-    const customParams: Record<string, string> = { prompt: 'select_account' };
+    const customParams: Record<string, string> = {};
     const cleanHint = (loginHintEmail || '').trim();
-    if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
+    if (loginHintEmail === '') {
+      customParams.prompt = 'select_account';
+    } else if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
       customParams.login_hint = cleanHint;
     }
-    provider.setCustomParameters(customParams);
+    if (Object.keys(customParams).length > 0) {
+      provider.setCustomParameters(customParams);
+    }
     return provider;
   };
 
@@ -544,19 +548,58 @@ export async function signInWithGoogleCloud(
     }
 
     if (code === 'auth/popup-closed-by-user') {
+      const isDriveFlow = extraScopes.includes(GOOGLE_DRIVE_SCOPE);
+      if (isInsideIframe()) {
+        throw new Error(
+          isDriveFlow
+            ? 'Google Drive popup was closed before finishing inside this embedded preview (or showed Error 403: access_denied). Open App in New Tab or add your Gmail under Google Cloud Test users / Publish App below.'
+            : 'Google Sign-In popup was closed before finishing inside this embedded preview. Click "Open App in New Tab" below to sign in smoothly with any Gmail account.'
+        );
+      }
       throw new Error(
-        'Google Sign-In window was closed before finishing. Click Sign in with Google again and choose any Gmail account.'
+        isDriveFlow
+          ? 'Google Drive popup was closed before finishing. If Google showed Error 403: access_denied (Testing mode), open Google Cloud Audience below to add your Gmail to Test users or click "Publish App".'
+          : 'Google Sign-In popup was closed before finishing. Click Sign in with Google again or use Redirect Sign-In below.'
       );
     }
 
     if (code === 'auth/access-denied' || code === 'auth/unauthorized-client') {
       throw new Error(
-        'Access blocked: Please allow Google Sign-In consent or try signing in with another Gmail account.'
+        'Access blocked: This project is in Google OAuth Testing mode. Open Google Cloud Audience below and click "Publish App" (or add the Gmail under Test users) so any Gmail can sign in.'
       );
     }
 
     throw err;
   }
+}
+
+export async function signInWithGoogleRedirectFallback(
+  loginHintEmail?: string,
+  includeDriveScope = false
+): Promise<void> {
+  if (isInsideIframe()) {
+    throw new Error(
+      'Redirect sign-in cannot run inside an embedded frame. Click "Open App in New Tab" first.'
+    );
+  }
+  const { auth } = ensureFirebase();
+  const provider = new GoogleAuthProvider();
+  if (includeDriveScope) {
+    for (const scope of WORKSPACE_SCOPES) {
+      provider.addScope(scope);
+    }
+  }
+  const customParams: Record<string, string> = {};
+  const cleanHint = (loginHintEmail || '').trim();
+  if (loginHintEmail === '') {
+    customParams.prompt = 'select_account';
+  } else if (cleanHint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanHint)) {
+    customParams.login_hint = cleanHint;
+  }
+  if (Object.keys(customParams).length > 0) {
+    provider.setCustomParameters(customParams);
+  }
+  await signInWithRedirect(auth, provider);
 }
 
 interface GoogleGsiWindow extends Window {
@@ -684,10 +727,162 @@ export async function refreshDriveAccessTokenSilently(
   });
 }
 
+async function requestDriveAccessViaGsi(
+  loginHintEmail?: string
+): Promise<{ user: User; accessToken: string; driveEmail?: string } | null> {
+  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId || '';
+  const oauth2 = (window as GoogleGsiWindow).google?.accounts?.oauth2;
+  if (!clientId || !oauth2?.initTokenClient || isNativeCapacitor() || isLocalEmbeddedAssetHost()) {
+    return null;
+  }
+
+  const { auth } = ensureFirebase();
+  const forceSelectAccount = loginHintEmail === '';
+  const cleanHint = forceSelectAccount
+    ? ''
+    : (loginHintEmail || auth.currentUser?.email || '').trim();
+
+  const accessToken = await new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const finishOk = (token: string) => {
+      if (settled) return;
+      settled = true;
+      resolve(token);
+    };
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    try {
+      const tokenClient = oauth2.initTokenClient({
+        client_id: clientId,
+        scope: `${GOOGLE_DRIVE_SCOPE} openid email profile`,
+        ...(cleanHint ? { hint: cleanHint } : {}),
+        prompt: forceSelectAccount ? 'select_account' : '',
+        callback: (resp) => {
+          if (resp?.access_token && !resp.error) {
+            setDriveAccessToken(resp.access_token, Number(resp.expires_in) || 3500);
+            finishOk(resp.access_token);
+            return;
+          }
+          const errName = String(resp?.error || '');
+          if (errName === 'access_denied') {
+            finishErr(
+              new Error(
+                'Access blocked: This project is in Google OAuth Testing mode. Open Google Cloud Audience below and click "Publish App" (or add the Gmail under Test users) to allow Google Drive access.'
+              )
+            );
+            return;
+          }
+          finishErr(
+            new Error(
+              'Google Drive permission was not granted. Please allow Google Drive file access to continue.'
+            )
+          );
+        },
+        error_callback: (err) => {
+          const errType = String(err?.type || '');
+          if (errType === 'popup_failed_to_open') {
+            if (!isInsideIframe()) {
+              void signInWithGoogleRedirectFallback(
+                forceSelectAccount ? '' : cleanHint,
+                true
+              ).catch(() => {
+                finishErr(
+                  new Error(
+                    'Google Drive popup was blocked. Please allow popups or use Redirect Sign-In below.'
+                  )
+                );
+              });
+              return;
+            }
+            finishErr(
+              new Error(
+                'Google Drive popup was blocked inside this embedded frame. Click "Open App in New Tab" below to connect Google Drive smoothly.'
+              )
+            );
+            return;
+          }
+          if (errType === 'popup_closed') {
+            finishErr(
+              new Error(
+                isInsideIframe()
+                  ? 'Google Drive popup was closed before finishing inside this embedded preview (or showed Error 403: access_denied). Click "Open App in New Tab" or add your Gmail under Google Cloud Test users / Publish App below.'
+                  : 'Google Drive popup was closed before finishing. If Google showed Error 403: access_denied (Testing mode), open Google Cloud Audience below to add your Gmail to Test users or click "Publish App".'
+              )
+            );
+            return;
+          }
+          finishErr(
+            new Error(err?.message || 'Could not authorize Google Drive access. Please try again.')
+          );
+        },
+      });
+
+      tokenClient.requestAccessToken({
+        prompt: forceSelectAccount ? 'select_account' : '',
+        ...(cleanHint ? { hint: cleanHint } : {}),
+      });
+    } catch (err) {
+      finishErr(
+        err instanceof Error ? err : new Error('Could not start Google Drive authorization.')
+      );
+    }
+  });
+
+  let resolvedDriveEmail = cleanHint;
+  try {
+    const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (infoRes.ok) {
+      const info = (await infoRes.json()) as { email?: string };
+      if (info?.email) {
+        resolvedDriveEmail = info.email.trim();
+      }
+    }
+  } catch {
+    // Keep hint fallback
+  }
+
+  if (auth.currentUser) {
+    return {
+      user: auth.currentUser,
+      accessToken,
+      driveEmail: resolvedDriveEmail || auth.currentUser.email || '',
+    };
+  }
+
+  const credential = GoogleAuthProvider.credential(null, accessToken);
+  const res = await signInWithCredential(auth, credential);
+  return {
+    user: res.user,
+    accessToken,
+    driveEmail: resolvedDriveEmail || res.user.email || '',
+  };
+}
+
 export async function connectGoogleDriveOAuth(
   overrideWebsiteUrl?: string,
   loginHintEmail?: string
-): Promise<{ user: User; accessToken: string } | null> {
+): Promise<{ user: User; accessToken: string; driveEmail?: string } | null> {
+  if (
+    !isNativeCapacitor() &&
+    !isLocalEmbeddedAssetHost() &&
+    typeof window !== 'undefined' &&
+    cachedAuth?.currentUser
+  ) {
+    const loaded = await loadGoogleGsiScript();
+    if (loaded && (window as GoogleGsiWindow).google?.accounts?.oauth2?.initTokenClient) {
+      const gsiResult = await requestDriveAccessViaGsi(loginHintEmail);
+      if (gsiResult) {
+        return gsiResult;
+      }
+    }
+  }
+
   const user = await signInWithGoogleCloud(
     overrideWebsiteUrl,
     loginHintEmail,
@@ -701,7 +896,11 @@ export async function connectGoogleDriveOAuth(
       'Google Drive permission was not granted. Please select your Google account and allow Google Drive file access.'
     );
   }
-  return { user, accessToken: activeToken };
+  return {
+    user,
+    accessToken: activeToken,
+    driveEmail: user.email || (loginHintEmail || '').trim() || undefined,
+  };
 }
 
 export async function signOutGoogleCloud(): Promise<void> {
@@ -726,18 +925,19 @@ export async function hasAnyCloudDepotData(uid: string): Promise<boolean> {
   }
 }
 
-export async function pushAllLocalStateToCloud(
+export async function pushAllLocalStateToCloudDetailed(
   uid: string,
   state: DepotAppState
-): Promise<number> {
+): Promise<{ syncedCount: number; failedCount: number }> {
   let syncedCount = 0;
+  let failedCount = 0;
 
   for (const m of state.members) {
     try {
       await writeCloudMember(uid, m);
       syncedCount++;
     } catch {
-      // Skip invalid local record without stopping full sync
+      failedCount++;
     }
   }
 
@@ -746,7 +946,7 @@ export async function pushAllLocalStateToCloud(
       await writeCloudTransaction(uid, tx);
       syncedCount++;
     } catch {
-      // Skip invalid local record
+      failedCount++;
     }
   }
 
@@ -755,7 +955,7 @@ export async function pushAllLocalStateToCloud(
       await writeCloudTakaJoma(uid, dep);
       syncedCount++;
     } catch {
-      // Skip invalid local record
+      failedCount++;
     }
   }
 
@@ -764,7 +964,7 @@ export async function pushAllLocalStateToCloud(
       await writeCloudMonthlySales(uid, rec);
       syncedCount++;
     } catch {
-      // Skip invalid local record
+      failedCount++;
     }
   }
 
@@ -772,7 +972,7 @@ export async function pushAllLocalStateToCloud(
     await writeCloudOnlinePaymentConfig(uid, state.onlinePaymentConfig);
     syncedCount++;
   } catch {
-    // Non-fatal
+    failedCount++;
   }
 
   if (state.adminAuth?.passwordHash && PBKDF2_RE.test(state.adminAuth.passwordHash)) {
@@ -785,7 +985,7 @@ export async function pushAllLocalStateToCloud(
       );
       syncedCount++;
     } catch {
-      // Non-fatal
+      failedCount++;
     }
   }
 
@@ -794,11 +994,19 @@ export async function pushAllLocalStateToCloud(
       await writeCloudMemberAppLink(uid, state.memberAppDownloadUrl);
       syncedCount++;
     } catch {
-      // Non-fatal
+      failedCount++;
     }
   }
 
-  return syncedCount;
+  return { syncedCount, failedCount };
+}
+
+export async function pushAllLocalStateToCloud(
+  uid: string,
+  state: DepotAppState
+): Promise<number> {
+  const result = await pushAllLocalStateToCloudDetailed(uid, state);
+  return result.syncedCount;
 }
 
 export interface AppConfigCloudDoc {
@@ -812,6 +1020,7 @@ export interface DepotCloudHandlers {
   onTakaJoma: (items: MemberTakaJoma[]) => void;
   onMonthlySales: (items: MonthlySalesRecord[]) => void;
   onAppConfig: (docs: AppConfigCloudDoc[]) => void;
+  onMemberLocations?: (items: MemberLiveLocation[]) => void;
   onError: (message: string) => void;
 }
 
@@ -1004,12 +1213,52 @@ export function attachDepotCloudListeners(
       )
   );
 
+  const unsubMemberLocations = handlers.onMemberLocations
+    ? onSnapshot(
+        query(collection(db, 'users', cleanUid, COL_MEMBER_LOCATIONS), limit(300)),
+        (snap) => {
+          const items: MemberLiveLocation[] = [];
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            const lat = Number(d.lat);
+            const lng = Number(d.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            items.push({
+              memberId: String(d.memberId || docSnap.id),
+              name: String(d.name || '').trim(),
+              code: String(d.code || '').trim(),
+              phone: String(d.phone || '').trim(),
+              designation: String(d.designation || '').trim(),
+              area: String(d.area || '').trim(),
+              lat,
+              lng,
+              accuracy: Math.max(0, Number(d.accuracy) || 0),
+              place: String(d.place || '').trim(),
+              road: String(d.road || '').trim(),
+              fullAddress: String(d.fullAddress || '').trim(),
+              sharingEnabled: Boolean(d.sharingEnabled),
+              updatedAtMs: Math.max(0, Number(d.updatedAtMs) || 0),
+            });
+          });
+          items.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+          handlers.onMemberLocations?.(items);
+        },
+        (err) =>
+          reportSnapshotError(
+            err,
+            `users/${cleanUid}/${COL_MEMBER_LOCATIONS}`,
+            'Cloud live location sync error.'
+          )
+      )
+    : () => {};
+
   return () => {
     unsubTx();
     unsubMembers();
     unsubTakaJoma();
     unsubSales();
     unsubConfig();
+    unsubMemberLocations();
   };
 }
 
@@ -1081,9 +1330,10 @@ async function upsertCompliantDoc(
           Object.keys(createPayload)
         )
       ) {
+        // Never auto-delete an existing Firestore document during upsert repair.
+        // Try a non-destructive merge write; if still denied, surface the error safely.
         try {
-          await deleteDoc(docRef);
-          await setDoc(docRef, createPayload);
+          await setDoc(docRef, createPayload, { merge: true });
         } catch (repairErr) {
           handleFirestoreError(repairErr, OperationType.WRITE, docPath);
         }
@@ -1351,4 +1601,80 @@ export async function writeCloudDriveBackupMeta(
     lastBackupSummary: String(meta.lastBackupSummary || '').trim().slice(0, 250),
   });
 }
+
+export async function writeCloudMemberLocation(
+  uid: string,
+  loc: MemberLiveLocation
+): Promise<void> {
+  const { db } = ensureFirebase();
+  const cleanUid = sanitizeId(uid);
+  const memberId = sanitizeId(loc.memberId);
+  const docPath = `users/${cleanUid}/${COL_MEMBER_LOCATIONS}/${memberId}`;
+  const docRef = doc(db, 'users', cleanUid, COL_MEMBER_LOCATIONS, memberId);
+
+  const safeLat = Math.max(-90, Math.min(90, Number(loc.lat) || 0));
+  const safeLng = Math.max(-180, Math.min(180, Number(loc.lng) || 0));
+  const safeAccuracy = Math.max(0, Math.min(50_000, Number(loc.accuracy) || 0));
+  const commonFields = {
+    name: String(loc.name || 'Member').trim().slice(0, 100) || 'Member',
+    code: String(loc.code || '').trim().slice(0, 50),
+    phone: String(loc.phone || '').trim().slice(0, 40),
+    designation: String(loc.designation || '').trim().slice(0, 100),
+    area: String(loc.area || '').trim().slice(0, 100),
+    lat: safeLat,
+    lng: safeLng,
+    accuracy: safeAccuracy,
+    place: String(loc.place || '').trim().slice(0, 160),
+    road: String(loc.road || '').trim().slice(0, 160),
+    fullAddress: String(loc.fullAddress || '').trim().slice(0, 320),
+    sharingEnabled: Boolean(loc.sharingEnabled),
+    updatedAtMs: Math.max(0, Math.round(Number(loc.updatedAtMs) || Date.now())),
+  };
+
+  let existingSnap;
+  try {
+    existingSnap = await getDoc(docRef);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, docPath);
+  }
+
+  if (existingSnap.exists()) {
+    try {
+      await updateDoc(docRef, {
+        ...commonFields,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, docPath);
+    }
+  } else {
+    try {
+      await setDoc(docRef, {
+        userId: cleanUid,
+        memberId,
+        ...commonFields,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, docPath);
+    }
+  }
+}
+
+export async function deleteCloudMemberLocation(
+  uid: string,
+  rawMemberId: string
+): Promise<void> {
+  const { db } = ensureFirebase();
+  const cleanUid = sanitizeId(uid);
+  const memberId = sanitizeId(rawMemberId);
+  const docPath = `users/${cleanUid}/${COL_MEMBER_LOCATIONS}/${memberId}`;
+  try {
+    await deleteDoc(doc(db, 'users', cleanUid, COL_MEMBER_LOCATIONS, memberId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, docPath);
+  }
+}
+
 

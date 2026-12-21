@@ -4,6 +4,7 @@ import {
   Cloud,
   Download,
   FileSpreadsheet,
+  HardDrive,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -17,6 +18,10 @@ interface DesktopSidebarProps {
   onSelectTab: (tab: PortalTab) => void;
   pendingDepositCount: number;
   cloudSynced: boolean;
+  driveConnected?: boolean;
+  driveActive?: boolean;
+  driveBusy?: boolean;
+  onOneClickDrive?: () => void;
   onOpenCloudSync: () => void;
   onExportBackup: () => void;
   onLogout: () => void;
@@ -40,6 +45,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onSelectTab,
   pendingDepositCount,
   cloudSynced,
+  driveConnected = false,
+  driveActive = false,
+  driveBusy = false,
+  onOneClickDrive,
   onOpenCloudSync,
   onExportBackup,
   onLogout,
@@ -53,10 +62,12 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       <div className="flex h-[56px] shrink-0 items-center border-b border-[#1D3252] px-5">
         <button
           type="button"
-          onClick={() => onSelectTab('home')}
-          className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00D4FF]"
+          onClick={() => window.location.reload()}
+          title="Refresh app"
+          aria-label="Refresh RANGPUR DEPOT"
+          className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00D4FF] group"
         >
-          <span className="block text-base font-bold tracking-tight text-[#F8FBFF] whitespace-nowrap">
+          <span className="block text-base font-bold tracking-tight text-[#F8FBFF] group-hover:text-[#00D4FF] transition-colors whitespace-nowrap">
             RANGPUR DEPOT
           </span>
         </button>
@@ -101,6 +112,33 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           <Download className="h-4 w-4 shrink-0 text-[#34F59B]" />
           <span className="truncate">Export Backup</span>
         </button>
+        {onOneClickDrive && (
+          <button
+            type="button"
+            disabled={driveBusy}
+            onClick={onOneClickDrive}
+            className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:bg-[#0F1D33] hover:text-[#F8FBFF] disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            <HardDrive
+              className={`h-4 w-4 shrink-0 ${
+                driveActive
+                  ? 'text-[#34F59B]'
+                  : driveConnected
+                    ? 'text-amber-300'
+                    : 'text-[#00D4FF]'
+              }`}
+            />
+            <span className="truncate">
+              {driveBusy
+                ? 'Connecting Drive...'
+                : driveActive
+                  ? 'Google Drive Ready'
+                  : driveConnected
+                    ? 'Google Drive Saved'
+                    : '1-Click Google Drive'}
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenCloudSync}

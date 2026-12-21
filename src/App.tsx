@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Cloud,
   LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AccountsTab } from './components/AccountsTab';
@@ -23,7 +24,22 @@ import { ReportsPopupModal } from './components/ReportsPopupModal';
 import { ReportsTab } from './components/ReportsTab';
 import { SettingsPopupModal } from './components/SettingsPopupModal';
 import { SettingsTab } from './components/SettingsTab';
+import { PopupPayload, PopupVariant, SuccessPopup } from './components/SuccessPopup';
 import {
+  appendSecurityAuditLog,
+  CyberSecurityConfig,
+  formatRemainingLockout,
+  getLoginLockoutState,
+  loadCyberSecurityConfig,
+  recordLoginFailure,
+  recordLoginSuccess,
+  saveCyberSecurityConfig,
+  validateStrongPasswordPolicy,
+  verifyAndConsumeRecoveryCode,
+  verifyTotpCode,
+} from './utils/cyberSecurity';
+import {
+  cloneDefaultAppState,
   createSampleDepotState,
   DEFAULT_APP_STATE,
   DEFAULT_ONLINE_PAYMENT_CONFIG,
@@ -43,6 +59,7 @@ import {
   getDriveAccessToken,
   hasAnyCloudDepotData,
   pushAllLocalStateToCloud,
+  pushAllLocalStateToCloudDetailed,
   refreshDriveAccessTokenSilently,
   setupCapacitorGoogleAuthListener,
   signInWithGoogleCloud,
@@ -52,8 +69,10 @@ import {
   updateCloudTakaJomaStatus,
   writeCloudAdminAuth,
   writeCloudDriveBackupMeta,
+  deleteCloudMemberLocation,
   writeCloudMember,
   writeCloudMemberAppLink,
+  writeCloudMemberLocation,
   writeCloudMonthlySales,
   writeCloudOnlinePaymentConfig,
   writeCloudTakaJoma,
@@ -71,6 +90,12 @@ import {
   saveDepotBackupToDrive,
 } from './services/googleDriveSync';
 import {
+  backupCorruptRawState,
+  mergeCloudListPreservingLocal,
+  savePreResetSnapshot,
+  shouldClearDirtySyncFlag,
+} from './utils/dataProtection';
+import {
   hashPasswordPbkdf2,
   normalizeMemberCode,
   validateMemberCode,
@@ -82,6 +107,7 @@ import {
   DepotAppState,
   HisabTransaction,
   Member,
+  MemberLiveLocation,
   MemberTakaJoma,
   MonthlySalesRecord,
   OnlinePaymentAccount,
@@ -107,6 +133,193 @@ import {
 import {
   isMobileApkRuntime,
 } from './utils/platformMode';
+
+function numericCodeAlias(raw: string | undefined | null): string {
+  const key = normalizeCodeKey(raw);
+  if (!key || !/^\d+$/.test(key)) return '';
+  return key.replace(/^0+(?=\d)/, '');
+}
+
+function codesMatchNormalized(
+  a: string | undefined | null,
+  b: string | undefined | null
+): boolean {
+  const ka = normalizeCodeKey(a);
+  const kb = normalizeCodeKey(b);
+  if (!ka || !kb) return false;
+  if (ka === kb) return true;
+  const na = numericCodeAlias(ka);
+  const nb = numericCodeAlias(kb);
+  return Boolean(na && nb && na === nb);
+}
+
+function isCodeOnlyName(raw: string | undefined | null): boolean {
+  const s = String(raw || '').trim();
+  return !s || /^(?:code\s*[:#-]?\s*)?\d[\d\s\-_/,]*$/i.test(s);
+}
+
+function pickNonBlank(incoming: string | undefined, existing: string | undefined): string {
+  const inc = (incoming ?? '').trim();
+  if (inc) return inc;
+  return (existing ?? '').trim();
+}
+
+function findMatchingMemberIndex(
+  list: Member[],
+  item: Partial<Member> & { id?: string; code?: string; name?: string }
+): number {
+  const normName = (item.name || '').trim().toLowerCase();
+  const hasCode = Boolean(normalizeCodeKey(item.code));
+  return list.findIndex((m) => {
+    if (item.id && m.id === item.id) return true;
+    if (hasCode && codesMatchNormalized(m.code, item.code)) return true;
+    if (
+      !hasCode &&
+      !normalizeCodeKey(m.code) &&
+      normName &&
+      (m.name || '').trim().toLowerCase() === normName
+    ) {
+      return true;
+    }
+    return false;
+  });
+}
+
+function mergeMemberInPlace(
+  existing: Member,
+  incoming: Partial<Member>,
+  now: number
+): Member {
+  const incomingCode = incoming.code !== undefined ? incoming.code.trim() : '';
+  const mergedCode = incomingCode || existing.code || '';
+  const incomingName = (incoming.name ?? '').trim();
+  const mergedName =
+    incomingName &&
+    !codesMatchNormalized(incomingName, mergedCode) &&
+    !isCodeOnlyName(incomingName)
+      ? incomingName
+      : existing.name || incomingName || '';
+
+  return {
+    ...existing,
+    id: existing.id,
+    name: mergedName,
+    code: mergedCode,
+    designation: pickNonBlank(incoming.designation, existing.designation),
+    role: pickNonBlank(incoming.role, existing.role),
+    area: pickNonBlank(incoming.area, existing.area),
+    market: pickNonBlank(incoming.market, existing.market),
+    zone: pickNonBlank(incoming.zone, existing.zone),
+    depot: pickNonBlank(incoming.depot, existing.depot),
+    phone: pickNonBlank(incoming.phone, existing.phone),
+    email: pickNonBlank(incoming.email, existing.email),
+    memberCategory:
+      pickNonBlank(incoming.memberCategory, existing.memberCategory) || existing.memberCategory,
+    passwordHash:
+      incoming.passwordHash && incoming.passwordHash.trim()
+        ? incoming.passwordHash
+        : existing.passwordHash,
+    isDefaultPassword:
+      incoming.passwordHash && incoming.passwordHash.trim()
+        ? incoming.isDefaultPassword ?? false
+        : existing.isDefaultPassword,
+    active: incoming.active ?? existing.active,
+    isActive: incoming.isActive ?? existing.isActive,
+    salesAmount:
+      incoming.salesAmount !== undefined && Number(incoming.salesAmount) > 0
+        ? incoming.salesAmount
+        : existing.salesAmount,
+    createdAtMs: existing.createdAtMs || now,
+  };
+}
+
+function findMatchingSalesIndex(
+  list: MonthlySalesRecord[],
+  rec: MonthlySalesRecord
+): number {
+  return list.findIndex((s) => {
+    if (s.yearMonth !== rec.yearMonth) return false;
+    if (s.id === rec.id) return true;
+    if (s.code && rec.code && codesMatchNormalized(s.code, rec.code)) return true;
+    if (!normalizeCodeKey(s.code) && !normalizeCodeKey(rec.code)) {
+      const recName = rec.name.trim().toLowerCase();
+      return Boolean(recName) && s.name.trim().toLowerCase() === recName;
+    }
+    return false;
+  });
+}
+
+function mergeSalesInPlace(
+  existing: MonthlySalesRecord,
+  incoming: MonthlySalesRecord,
+  now: number
+): MonthlySalesRecord {
+  const mergedCode = (incoming.code || '').trim() || existing.code || '';
+  const incName = (incoming.name || '').trim();
+  const mergedName =
+    incName && !codesMatchNormalized(incName, mergedCode) && !isCodeOnlyName(incName)
+      ? incName
+      : existing.name || incName || '';
+  return {
+    ...existing,
+    ...incoming,
+    id: existing.id,
+    yearMonth: existing.yearMonth || incoming.yearMonth,
+    code: mergedCode,
+    name: mergedName,
+    designation: pickNonBlank(incoming.designation, existing.designation),
+    zone: pickNonBlank(incoming.zone, existing.zone),
+    area: pickNonBlank(incoming.area, existing.area),
+    market: pickNonBlank(incoming.market, existing.market),
+    tpSales: incoming.tpSales,
+    tpPlusVat: incoming.tpPlusVat,
+    createdAtMs: existing.createdAtMs ?? incoming.createdAtMs ?? now,
+    updatedAtMs: now,
+  };
+}
+
+function findMatchingDepositIndex(
+  list: MemberTakaJoma[],
+  dep: MemberTakaJoma
+): number {
+  const dCode = normalizeCodeKey(dep.code);
+  const dName = (dep.name || '').trim().toLowerCase();
+  const dBank = (dep.bankName || '').trim().toLowerCase();
+  const dDate = (dep.date || '').trim();
+  const dAmt = Number(dep.amount) || 0;
+  return list.findIndex((item) => {
+    if (item.id === dep.id) return true;
+    if ((item.date || '').trim() !== dDate) return false;
+    if ((Number(item.amount) || 0) !== dAmt) return false;
+    if ((item.bankName || '').trim().toLowerCase() !== dBank) return false;
+    if (dCode && codesMatchNormalized(item.code, dep.code)) return true;
+    if (!dCode && !normalizeCodeKey(item.code) && dName && (item.name || '').trim().toLowerCase() === dName) {
+      return true;
+    }
+    return false;
+  });
+}
+
+function findMatchingTxIndex(
+  list: HisabTransaction[],
+  tx: HisabTransaction
+): number {
+  const tDate = (tx.date || '').trim();
+  const tCat = (tx.category || '').trim().toLowerCase();
+  const tNote = (tx.note || '').trim().toLowerCase();
+  const tAmt = Number(tx.amount) || 0;
+  return list.findIndex((item) => {
+    if (item.id === tx.id) return true;
+    return (
+      (item.date || '').trim() === tDate &&
+      item.type === tx.type &&
+      item.account === tx.account &&
+      (Number(item.amount) || 0) === tAmt &&
+      (item.category || '').trim().toLowerCase() === tCat &&
+      (item.note || '').trim().toLowerCase() === tNote
+    );
+  });
+}
 
 interface AndroidHydrationPayload {
   preferMobileLayout?: boolean;
@@ -142,6 +355,9 @@ const DRIVE_PREFS_KEY = 'rangpur_depot_drive_prefs_v1';
 const AUTO_SYNC_KEY = 'rangpur_depot_auto_sync_v1';
 const AUTO_APP_UPDATE_KEY = 'rangpur_depot_auto_app_update_v1';
 const DIRTY_CLOUD_SYNC_KEY = 'rangpur_depot_dirty_cloud_v1';
+const PRE_RESET_BACKUP_KEY = 'rangpur_depot_pre_reset_backup_v1';
+const CORRUPT_STATE_BACKUP_KEY = 'rangpur_depot_corrupt_backup_v1';
+const EXPLICIT_DELETED_IDS_KEY = 'rangpur_depot_explicit_deleted_ids_v1';
 
 function loadBooleanPref(key: string, fallback: boolean): boolean {
   try {
@@ -188,10 +404,13 @@ function loadDrivePrefs(): DriveBackupPrefs {
   }
 }
 
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
 interface SavedAppSession {
   role: 'admin' | 'member';
   memberId?: string;
   memberSnapshot?: Member;
+  expiresAtMs?: number;
 }
 
 function loadSavedSession(isMobileApk: boolean): SavedAppSession | null {
@@ -199,14 +418,19 @@ function loadSavedSession(isMobileApk: boolean): SavedAppSession | null {
     const raw = localStorage.getItem(STORAGE_SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedAppSession>;
+    if (typeof parsed.expiresAtMs === 'number' && Date.now() > parsed.expiresAtMs) {
+      localStorage.removeItem(STORAGE_SESSION_KEY);
+      return null;
+    }
     if (parsed.role === 'admin') {
-      return { role: 'admin' };
+      return { role: 'admin', expiresAtMs: parsed.expiresAtMs };
     }
     if (parsed.role === 'member' && isMobileApk && parsed.memberId) {
       return {
         role: 'member',
         memberId: String(parsed.memberId),
         memberSnapshot: parsed.memberSnapshot,
+        expiresAtMs: parsed.expiresAtMs,
       };
     }
     localStorage.removeItem(STORAGE_SESSION_KEY);
@@ -221,7 +445,13 @@ function saveAppSession(session: SavedAppSession | null) {
     if (!session) {
       localStorage.removeItem(STORAGE_SESSION_KEY);
     } else {
-      localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(session));
+      localStorage.setItem(
+        STORAGE_SESSION_KEY,
+        JSON.stringify({
+          ...session,
+          expiresAtMs: session.expiresAtMs ?? Date.now() + SESSION_TTL_MS,
+        })
+      );
     }
   } catch {
     // Ignore storage errors
@@ -238,12 +468,13 @@ const DEFAULT_VOICE_PREFS: VoiceCallCenterPrefs = {
 };
 
 function loadSavedState(): DepotAppState {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORAGE_STATE_KEY);
-    if (!raw) return structuredClone(DEFAULT_APP_STATE);
+    raw = localStorage.getItem(STORAGE_STATE_KEY);
+    if (!raw) return cloneDefaultAppState();
     const parsed = JSON.parse(raw);
     return {
-      ...structuredClone(DEFAULT_APP_STATE),
+      ...cloneDefaultAppState(),
       ...parsed,
       onlinePaymentConfig: parsed.onlinePaymentConfig || DEFAULT_ONLINE_PAYMENT_CONFIG,
       adminAuth: {
@@ -252,7 +483,10 @@ function loadSavedState(): DepotAppState {
       },
     };
   } catch {
-    return structuredClone(DEFAULT_APP_STATE);
+    if (raw) {
+      backupCorruptRawState(CORRUPT_STATE_BACKUP_KEY, raw);
+    }
+    return cloneDefaultAppState();
   }
 }
 
@@ -280,8 +514,33 @@ function applyViewportLayoutMode(mode: 'website' | 'mobile') {
 export default function App() {
   const [appState, setAppState] = useState<DepotAppState>(loadSavedState);
   const [voicePrefs, setVoicePrefs] = useState<VoiceCallCenterPrefs>(loadVoicePrefs);
-  const [activeTab, setActiveTab] = useState<PortalTab>('home');
-  const [settingsSubPage, setSettingsSubPage] = useState<SettingsSubPage>('member_list');
+  const [cyberSecurityConfig, setCyberSecurityConfig] = useState<CyberSecurityConfig>(
+    loadCyberSecurityConfig
+  );
+  const [pendingAdmin2FALoginId, setPendingAdmin2FALoginId] = useState<string | null>(null);
+  const [privacyBlurred, setPrivacyBlurred] = useState<boolean>(false);
+  const [memberLocations, setMemberLocations] = useState<MemberLiveLocation[]>([]);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState<boolean>(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
+  const [activeTab, setActiveTab] = useState<PortalTab>(() => {
+    if (typeof window !== 'undefined') {
+      const sub = new URLSearchParams(window.location.search).get('open_settings');
+      if (sub === 'google_drive' || sub === 'cloud_sync') return 'settings';
+    }
+    return 'home';
+  });
+  const [settingsSubPage, setSettingsSubPage] = useState<SettingsSubPage>(() => {
+    if (typeof window !== 'undefined') {
+      const sub = new URLSearchParams(window.location.search).get('open_settings');
+      if (sub === 'google_drive' || sub === 'cloud_sync') return sub;
+    }
+    return 'member_list';
+  });
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState<boolean>(false);
   const [reportCategory, setReportCategory] = useState<ReportCategory>('monthly');
   const [isReportsPopupOpen, setIsReportsPopupOpen] = useState<boolean>(false);
@@ -300,11 +559,7 @@ export default function App() {
   const [preferredCloudEmail, setPreferredCloudEmail] = useState<string>(() => {
     try {
       const saved = (localStorage.getItem(CLOUD_EMAIL_HINT_KEY) || '').trim();
-      if (!saved || saved.toLowerCase() === 'albionrxdivision@gmail.com') {
-        localStorage.removeItem(CLOUD_EMAIL_HINT_KEY);
-        return DEFAULT_CLOUD_SYNC_EMAIL;
-      }
-      return saved;
+      return saved || DEFAULT_CLOUD_SYNC_EMAIL;
     } catch {
       return DEFAULT_CLOUD_SYNC_EMAIL;
     }
@@ -318,6 +573,14 @@ export default function App() {
     loadBooleanPref(AUTO_APP_UPDATE_KEY, true)
   );
   const [apkBridgeReturnUrl, setApkBridgeReturnUrl] = useState<string>('');
+  const [sheetAdjResetNonce, setSheetAdjResetNonce] = useState<number>(0);
+  const [hasPreResetBackup, setHasPreResetBackup] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem(PRE_RESET_BACKUP_KEY));
+    } catch {
+      return false;
+    }
+  });
   const isApkAuthBridge = useMemo(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('apk_auth') === '1';
@@ -346,6 +609,15 @@ export default function App() {
     execute: () => Promise<void>;
     resolve: (confirmed: boolean) => void;
   } | null>(null);
+  const [popup, setPopup] = useState<PopupPayload | null>(null);
+  const popupSeqRef = useRef(0);
+  const showPopup = useCallback(
+    (title: string, message?: string, variant: PopupVariant = 'success', durationMs = 1500) => {
+      popupSeqRef.current += 1;
+      setPopup({ id: popupSeqRef.current, title, message, variant, durationMs });
+    },
+    []
+  );
 
   const cloudUserRef = useRef<User | null>(null);
   cloudUserRef.current = cloudUser;
@@ -358,6 +630,35 @@ export default function App() {
   const autoLinkedUidRef = useRef<string | null>(null);
   const lastDriveFingerprintRef = useRef<string>('');
   const driveInitialCheckedRef = useRef<boolean>(false);
+  const explicitlyDeletedIdsRef = useRef<Set<string>>(
+    (() => {
+      try {
+        const raw = localStorage.getItem(EXPLICIT_DELETED_IDS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return new Set<string>(Array.isArray(parsed) ? parsed.map(String) : []);
+      } catch {
+        return new Set<string>();
+      }
+    })()
+  );
+
+  const markExplicitDelete = useCallback((ids: string[]) => {
+    const set = explicitlyDeletedIdsRef.current;
+    let changed = false;
+    for (const id of ids) {
+      if (id && !set.has(id)) {
+        set.add(id);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    try {
+      const trimmed = Array.from(set).slice(-500);
+      localStorage.setItem(EXPLICIT_DELETED_IDS_KEY, JSON.stringify(trimmed));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
 
   const persistState = useCallback(
     (updater: (prev: DepotAppState) => DepotAppState, options?: { fromCloud?: boolean }) => {
@@ -386,8 +687,14 @@ export default function App() {
     []
   );
 
+  const appViewModeRef = useRef(appViewMode);
+  appViewModeRef.current = appViewMode;
+
   const requestAdminDeleteConfirm = useCallback(
     (title: string, description: string, execute: () => Promise<void>): Promise<boolean> => {
+      if (appViewModeRef.current !== 'admin') {
+        return Promise.resolve(false);
+      }
       return new Promise<boolean>((resolve) => {
         setPendingDeleteAction((prev) => {
           if (prev) prev.resolve(false);
@@ -490,26 +797,29 @@ export default function App() {
       if (cloudUserRef.current && !isLocalAssetHost) return;
 
       persistState((prev) => {
-        const nextMembers = Array.isArray(payload.members)
+        const deleted = explicitlyDeletedIdsRef.current;
+        const incomingMembers = Array.isArray(payload.members)
           ? payload.members.map((m) => ({
               ...m,
               zone: m.zone || m.depot || '',
               active: m.active ?? m.isActive ?? true,
               isActive: m.isActive ?? m.active ?? true,
             }))
-          : prev.members;
+          : null;
 
         return {
           ...prev,
           transactions: Array.isArray(payload.transactions)
-            ? payload.transactions
+            ? mergeCloudListPreservingLocal(prev.transactions, payload.transactions, deleted)
             : prev.transactions,
-          members: nextMembers,
+          members: incomingMembers
+            ? mergeCloudListPreservingLocal(prev.members, incomingMembers, deleted)
+            : prev.members,
           memberTakaJoma: Array.isArray(payload.memberTakaJoma)
-            ? payload.memberTakaJoma
+            ? mergeCloudListPreservingLocal(prev.memberTakaJoma, payload.memberTakaJoma, deleted)
             : prev.memberTakaJoma,
           monthlySales: Array.isArray(payload.monthlySales)
-            ? payload.monthlySales
+            ? mergeCloudListPreservingLocal(prev.monthlySales, payload.monthlySales, deleted)
             : prev.monthlySales,
           adminAuth: payload.adminAuth
             ? {
@@ -619,6 +929,13 @@ export default function App() {
           setCloudError(
             `Google Sign-In is blocked on "${window.location.hostname}" because it is not listed under Firebase Authorized domains.`
           );
+        } else if (
+          firebaseErr?.code === 'auth/access-denied' ||
+          firebaseErr?.code === 'auth/unauthorized-client'
+        ) {
+          setCloudError(
+            'Access blocked: This project is in Google OAuth Testing mode. Open Google Cloud Audience below and click "Publish App" (or add the Gmail under Test users) so any Gmail can sign in.'
+          );
         } else {
           setCloudError(
             firebaseErr?.message || 'Google Sign-In redirect failed. Please try again.'
@@ -645,11 +962,16 @@ export default function App() {
         if (cancelled) return;
         const hasDirtyLocal = loadBooleanPref(DIRTY_CLOUD_SYNC_KEY, false);
         if ((!cloudHasData && hasLocalDepotData(appStateRef.current)) || hasDirtyLocal) {
-          await pushAllLocalStateToCloud(cloudUser.uid, appStateRef.current);
-          try {
-            localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
-          } catch {
-            // Ignore
+          const pushResult = await pushAllLocalStateToCloudDetailed(
+            cloudUser.uid,
+            appStateRef.current
+          );
+          if (shouldClearDirtySyncFlag(pushResult.failedCount)) {
+            try {
+              localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
+            } catch {
+              // Ignore
+            }
           }
         }
       } catch {
@@ -661,25 +983,33 @@ export default function App() {
         onTransactions: (transactions) => {
           setCloudError('');
           setLastCloudSyncAtMs(Date.now());
-          persistState((prev) => ({ ...prev, transactions }), { fromCloud: true });
+          persistState(
+            (prev) => ({
+              ...prev,
+              transactions: mergeCloudListPreservingLocal(
+                prev.transactions,
+                transactions,
+                explicitlyDeletedIdsRef.current
+              ),
+            }),
+            { fromCloud: true }
+          );
         },
         onMembers: (members) => {
           setCloudError('');
           setLastCloudSyncAtMs(Date.now());
           persistState(
             (prev) => {
-              const existingById = new Map(prev.members.map((m) => [m.id, m]));
               const existingByCode = new Map(
                 prev.members
                   .filter((m) => m.code && m.code.trim())
                   .map((m) => [m.code.trim().toLowerCase(), m])
               );
-              const mergedMembers = members.map((incoming) => {
-                const localMatch =
-                  existingById.get(incoming.id) ||
-                  (incoming.code ? existingByCode.get(incoming.code.trim().toLowerCase()) : undefined);
-                if (!localMatch) return incoming;
-                return {
+              const mergedMembers = mergeCloudListPreservingLocal(
+                prev.members,
+                members,
+                explicitlyDeletedIdsRef.current,
+                (localMatch, incoming) => ({
                   ...localMatch,
                   ...incoming,
                   market: incoming.market || localMatch.market || '',
@@ -692,8 +1022,11 @@ export default function App() {
                     localMatch.active ??
                     localMatch.isActive ??
                     true,
-                };
-              });
+                }),
+                (prevById, incoming) =>
+                  prevById.get(incoming.id) ||
+                  (incoming.code ? existingByCode.get(incoming.code.trim().toLowerCase()) : undefined)
+              );
               return { ...prev, members: mergedMembers };
             },
             { fromCloud: true }
@@ -702,37 +1035,51 @@ export default function App() {
         onTakaJoma: (memberTakaJoma) => {
           setCloudError('');
           setLastCloudSyncAtMs(Date.now());
-          persistState((prev) => ({ ...prev, memberTakaJoma }), { fromCloud: true });
+          persistState(
+            (prev) => ({
+              ...prev,
+              memberTakaJoma: mergeCloudListPreservingLocal(
+                prev.memberTakaJoma,
+                memberTakaJoma,
+                explicitlyDeletedIdsRef.current
+              ),
+            }),
+            { fromCloud: true }
+          );
+        },
+        onMemberLocations: (items) => {
+          setMemberLocations(items);
         },
         onMonthlySales: (monthlySales) => {
           setCloudError('');
           setLastCloudSyncAtMs(Date.now());
           persistState(
             (prev) => {
-              const prevById = new Map(prev.monthlySales.map((s) => [s.id, s]));
               const prevByCodeMonth = new Map(
                 prev.monthlySales
                   .filter((s) => s.code && s.yearMonth)
                   .map((s) => [`${s.yearMonth}:${s.code.trim().toLowerCase()}`, s])
               );
-              const mergedSales = monthlySales.map((incoming) => {
-                const localMatch =
-                  prevById.get(incoming.id) ||
-                  (incoming.code
-                    ? prevByCodeMonth.get(
-                        `${incoming.yearMonth}:${incoming.code.trim().toLowerCase()}`
-                      )
-                    : undefined);
-                if (!localMatch) return incoming;
-                return {
+              const mergedSales = mergeCloudListPreservingLocal(
+                prev.monthlySales,
+                monthlySales,
+                explicitlyDeletedIdsRef.current,
+                (localMatch, incoming) => ({
                   ...localMatch,
                   ...incoming,
                   designation: incoming.designation || localMatch.designation || '',
                   area: incoming.area || localMatch.area || '',
                   market: incoming.market || localMatch.market || '',
                   zone: incoming.zone || localMatch.zone || '',
-                };
-              });
+                }),
+                (prevById, incoming) =>
+                  prevById.get(incoming.id) ||
+                  (incoming.code
+                    ? prevByCodeMonth.get(
+                        `${incoming.yearMonth}:${incoming.code.trim().toLowerCase()}`
+                      )
+                    : undefined)
+              );
               return { ...prev, monthlySales: mergedSales };
             },
             { fromCloud: true }
@@ -879,12 +1226,14 @@ export default function App() {
         setCloudRefreshNonce((n) => n + 1);
       }
       if (autoSyncEnabled && cloudUserRef.current && loadBooleanPref(DIRTY_CLOUD_SYNC_KEY, false)) {
-        void pushAllLocalStateToCloud(cloudUserRef.current.uid, appStateRef.current)
-          .then(() => {
-            try {
-              localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
-            } catch {
-              // Ignore
+        void pushAllLocalStateToCloudDetailed(cloudUserRef.current.uid, appStateRef.current)
+          .then((pushResult) => {
+            if (shouldClearDirtySyncFlag(pushResult.failedCount)) {
+              try {
+                localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
+              } catch {
+                // Ignore
+              }
             }
             setLastCloudSyncAtMs(Date.now());
           })
@@ -1062,19 +1411,28 @@ export default function App() {
         };
       });
 
-      if (cloudUser && updatedMember) {
-        try {
-          await writeCloudMember(cloudUser.uid, updatedMember);
-          for (const rec of updatedSalesRecords) {
-            await writeCloudMonthlySales(cloudUser.uid, rec).catch(() => {});
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid && updatedMember) {
+        const memberToSync = updatedMember;
+        const salesToSync = [...updatedSalesRecords];
+        const depsToSync = [...updatedDeposits];
+        void (async () => {
+          try {
+            await writeCloudMember(activeUid, memberToSync);
+            await Promise.allSettled([
+              ...salesToSync.map((rec) => writeCloudMonthlySales(activeUid, rec)),
+              ...depsToSync.map((dep) => writeCloudTakaJoma(activeUid, dep)),
+            ]);
+          } catch (err) {
+            setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
           }
-          for (const dep of updatedDeposits) {
-            await writeCloudTakaJoma(cloudUser.uid, dep).catch(() => {});
-          }
-        } catch (err) {
-          setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
-        }
+        })();
       }
+      showPopup(
+        'Updated Successfully!',
+        `${updatedMember?.name || memberInput.name || 'Member'} info has been updated.`,
+        'edit'
+      );
       return;
     }
 
@@ -1088,61 +1446,66 @@ export default function App() {
       createdAtMs: Date.now(),
     };
     persistState((prev) => ({ ...prev, members: [...prev.members, newMember] }));
-    if (cloudUser) {
-      try {
-        await writeCloudMember(cloudUser.uid, newMember);
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
-      }
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid) {
+      void (async () => {
+        try {
+          await writeCloudMember(activeUid, newMember);
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
+        }
+      })();
     }
+    showPopup(
+      'Member Added!',
+      `${newMember.name || 'Member'}${newMember.code ? ` (${newMember.code})` : ''} saved successfully.`,
+      'success'
+    );
   };
 
   const handleBulkSaveMembers = async (importedMembers: Array<Omit<Member, 'id'>>) => {
-    const syncedList: Member[] = [];
+    const syncedById = new Map<string, Member>();
+    let addedCount = 0;
+    let replacedCount = 0;
     const now = Date.now();
     persistState((prev) => {
       const next = [...prev.members];
       importedMembers.forEach((item, idx) => {
-        const normCode = (item.code || '').trim().toLowerCase();
-        const normName = (item.name || '').trim().toLowerCase();
-        const existingIdx = next.findIndex((m) => {
-          if (normCode && (m.code || '').trim().toLowerCase() === normCode) return true;
-          if (!normCode && normName && (m.name || '').trim().toLowerCase() === normName) return true;
-          return false;
-        });
-
+        const existingIdx = findMatchingMemberIndex(next, item);
         if (existingIdx >= 0) {
           const existing = next[existingIdx];
-          const updated: Member = {
-            ...existing,
-            ...item,
-            id: existing.id,
-            createdAtMs: existing.createdAtMs || now,
-          };
+          const updated = mergeMemberInPlace(existing, item, now);
           next[existingIdx] = updated;
-          syncedList.push(updated);
+          if (!syncedById.has(updated.id)) replacedCount += 1;
+          syncedById.set(updated.id, updated);
         } else {
           const created: Member = {
             ...item,
+            code: (item.code || '').trim(),
+            name: (item.name || '').trim(),
             id: `web_m_${now}_${idx}`,
             createdAtMs: now + idx,
           };
           next.push(created);
-          syncedList.push(created);
+          addedCount += 1;
+          syncedById.set(created.id, created);
         }
       });
       return { ...prev, members: next };
     });
 
-    if (cloudUser) {
-      for (const m of syncedList) {
-        try {
-          await writeCloudMember(cloudUser.uid, m);
-        } catch {
-          // Continue bulk member sync
-        }
-      }
+    const syncedList = Array.from(syncedById.values());
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid && syncedList.length > 0) {
+      void Promise.allSettled(
+        syncedList.map((m) => writeCloudMember(activeUid, m))
+      );
     }
+    showPopup(
+      'Import Successful!',
+      `${replacedCount} replaced, ${addedCount} added (previous records preserved).`,
+      'success'
+    );
   };
 
   const handleToggleMemberActive = async (id: string) => {
@@ -1156,12 +1519,23 @@ export default function App() {
         return updated;
       }),
     }));
-    if (cloudUser && updated) {
-      try {
-        await writeCloudMember(cloudUser.uid, updated);
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Cloud member update failed.'));
-      }
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid && updated) {
+      const memberToSync = updated;
+      void (async () => {
+        try {
+          await writeCloudMember(activeUid, memberToSync);
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Cloud member update failed.'));
+        }
+      })();
+    }
+    if (updated) {
+      showPopup(
+        updated.active ? 'Member Activated!' : 'Member Deactivated!',
+        `${updated.name || 'Member'} status updated.`,
+        'edit'
+      );
     }
   };
 
@@ -1174,16 +1548,21 @@ export default function App() {
       'Delete Member',
       `Are you sure you want to delete ${label}?`,
       async () => {
+        markExplicitDelete([id]);
         persistState((prev) => ({
           ...prev,
           members: prev.members.filter((m) => m.id !== id),
         }));
-        if (cloudUser) {
-          try {
-            await deleteCloudMember(cloudUser.uid, id);
-          } catch (err) {
-            setCloudError(extractCloudErrorMessage(err, 'Cloud delete member failed.'));
-          }
+        showPopup('Deleted Successfully!', `${label} has been deleted.`, 'delete');
+        const activeUid = cloudUserRef.current?.uid;
+        if (activeUid) {
+          void (async () => {
+            try {
+              await deleteCloudMember(activeUid, id);
+            } catch (err) {
+              setCloudError(extractCloudErrorMessage(err, 'Cloud delete member failed.'));
+            }
+          })();
         }
       }
     );
@@ -1197,12 +1576,20 @@ export default function App() {
       createdAtMs: Date.now(),
     };
     persistState((prev) => ({ ...prev, transactions: [newTx, ...prev.transactions] }));
-    if (cloudUser) {
-      try {
-        await writeCloudTransaction(cloudUser.uid, newTx);
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
-      }
+    showPopup(
+      'Submitted Successfully!',
+      `${newTx.type === 'expense' ? 'Expense' : 'Income'} entry of ৳${(Number(newTx.amount) || 0).toLocaleString('en-IN')} added.`,
+      'success'
+    );
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid) {
+      void (async () => {
+        try {
+          await writeCloudTransaction(activeUid, newTx);
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
+        }
+      })();
     }
   };
 
@@ -1213,16 +1600,21 @@ export default function App() {
       ? `Delete ledger entry: ${target.category || target.note || 'Transaction'}${amountLabel ? ` (${amountLabel})` : ''}?`
       : 'Delete this ledger entry?';
     await requestAdminDeleteConfirm('Delete Ledger Entry', desc, async () => {
+      markExplicitDelete([id]);
       persistState((prev) => ({
         ...prev,
         transactions: prev.transactions.filter((t) => t.id !== id),
       }));
-      if (cloudUser) {
-        try {
-          await deleteCloudTransaction(cloudUser.uid, id);
-        } catch (err) {
-          setCloudError(extractCloudErrorMessage(err, 'Cloud transaction delete failed.'));
-        }
+      showPopup('Deleted Successfully!', 'Ledger entry removed.', 'delete');
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        void (async () => {
+          try {
+            await deleteCloudTransaction(activeUid, id);
+          } catch (err) {
+            setCloudError(extractCloudErrorMessage(err, 'Cloud transaction delete failed.'));
+          }
+        })();
       }
     });
   };
@@ -1243,16 +1635,25 @@ export default function App() {
         ? [validLinkedTx, ...prev.transactions.filter((t) => t.id !== validLinkedTx.id)]
         : prev.transactions,
     }));
-    if (cloudUser) {
-      try {
-        await writeCloudTakaJoma(cloudUser.uid, newDep);
-        if (validLinkedTx) {
-          await writeCloudTransaction(cloudUser.uid, validLinkedTx);
+
+    const activeCloudUser = cloudUserRef.current;
+    if (activeCloudUser) {
+      void (async () => {
+        try {
+          await writeCloudTakaJoma(activeCloudUser.uid, newDep);
+          if (validLinkedTx) {
+            await writeCloudTransaction(activeCloudUser.uid, validLinkedTx);
+          }
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud deposit failed.'));
         }
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud deposit failed.'));
-      }
+      })();
     }
+    showPopup(
+      'Submitted Successfully!',
+      `${newDep.name || 'Deposit'} — ৳${(Number(newDep.amount) || 0).toLocaleString('en-IN')} submitted.`,
+      'success'
+    );
   };
 
   const handleUpdateDepositStatus = async (id: string, nextStatus: TakaJomaStatus) => {
@@ -1269,38 +1670,66 @@ export default function App() {
         : null;
     const validLinkedTx = linkedTx && linkedTx.amount > 0 ? linkedTx : null;
 
-    persistState((prev) => {
-      const nextDeposits = prev.memberTakaJoma.map((d) =>
-        d.id === id ? { ...d, approvalStatus: nextStatus, reviewedAtMs: Date.now() } : d
-      );
-      let nextTransactions = prev.transactions;
-      if (nextStatus === 'APPROVED' && validLinkedTx) {
-        nextTransactions = [
-          validLinkedTx,
-          ...prev.transactions.filter((t) => t.id !== linkedTxId),
-        ];
-      } else if (nextStatus === 'REJECTED') {
-        nextTransactions = prev.transactions.filter((t) => t.id !== linkedTxId);
+    const executeStatusChange = async () => {
+      if (nextStatus === 'REJECTED' && hadLinkedTx) {
+        markExplicitDelete([linkedTxId]);
       }
-      return {
-        ...prev,
-        memberTakaJoma: nextDeposits,
-        transactions: nextTransactions,
-      };
-    });
-
-    if (cloudUser) {
-      try {
-        await updateCloudTakaJomaStatus(cloudUser.uid, id, nextStatus);
+      persistState((prev) => {
+        const nextDeposits = prev.memberTakaJoma.map((d) =>
+          d.id === id ? { ...d, approvalStatus: nextStatus, reviewedAtMs: Date.now() } : d
+        );
+        let nextTransactions = prev.transactions;
         if (nextStatus === 'APPROVED' && validLinkedTx) {
-          await writeCloudTransaction(cloudUser.uid, validLinkedTx);
-        } else if (nextStatus === 'REJECTED' && hadLinkedTx) {
-          await deleteCloudTransaction(cloudUser.uid, linkedTxId);
+          nextTransactions = [
+            validLinkedTx,
+            ...prev.transactions.filter((t) => t.id !== linkedTxId),
+          ];
+        } else if (nextStatus === 'REJECTED') {
+          nextTransactions = prev.transactions.filter((t) => t.id !== linkedTxId);
         }
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Could not update deposit status in cloud.'));
+        return {
+          ...prev,
+          memberTakaJoma: nextDeposits,
+          transactions: nextTransactions,
+        };
+      });
+
+      showPopup(
+        nextStatus === 'APPROVED'
+          ? 'Approved!'
+          : nextStatus === 'REJECTED'
+            ? 'Rejected!'
+            : 'Status Updated!',
+        `${currentDep?.name || 'Deposit'} marked as ${nextStatus.toLowerCase()}.`,
+        nextStatus === 'APPROVED' ? 'success' : nextStatus === 'REJECTED' ? 'delete' : 'edit'
+      );
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        void (async () => {
+          try {
+            await updateCloudTakaJomaStatus(activeUid, id, nextStatus);
+            if (nextStatus === 'APPROVED' && validLinkedTx) {
+              await writeCloudTransaction(activeUid, validLinkedTx);
+            } else if (nextStatus === 'REJECTED' && hadLinkedTx) {
+              await deleteCloudTransaction(activeUid, linkedTxId);
+            }
+          } catch (err) {
+            setCloudError(extractCloudErrorMessage(err, 'Could not update deposit status in cloud.'));
+          }
+        })();
       }
+    };
+
+    if (nextStatus === 'REJECTED' && hadLinkedTx) {
+      await requestAdminDeleteConfirm(
+        'Reject Approved Deposit',
+        `Rejecting ${currentDep?.name || 'this deposit'} (৳${(Number(currentDep?.amount) || 0).toLocaleString('en-IN')}) will remove its linked ledger income entry. Enter Admin password to confirm.`,
+        executeStatusChange
+      );
+      return;
     }
+
+    await executeStatusChange();
   };
 
   const handleUpdateDeposit = async (
@@ -1366,33 +1795,58 @@ export default function App() {
 
     const isApproved = (updatedDep.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED';
     const linkedTxId = `taka_joma_${id}`;
+    const hadLinkedTx = appStateRef.current.transactions.some((t) => t.id === linkedTxId);
     const linkedTx = isApproved ? buildTransactionFromDeposit(updatedDep) : null;
     const validLinkedTx = linkedTx && linkedTx.amount > 0 ? linkedTx : null;
 
-    persistState((prev) => ({
-      ...prev,
-      memberTakaJoma: prev.memberTakaJoma.map((d) => (d.id === id ? updatedDep : d)),
-      transactions: validLinkedTx
-        ? prev.transactions.some((t) => t.id === linkedTxId)
-          ? prev.transactions.map((t) => (t.id === linkedTxId ? validLinkedTx : t))
-          : [validLinkedTx, ...prev.transactions]
-        : prev.transactions.filter((t) => t.id !== linkedTxId),
-    }));
-
-    if (cloudUser) {
-      try {
-        await writeCloudTakaJoma(cloudUser.uid, updatedDep);
-        if (validLinkedTx) {
-          await writeCloudTransaction(cloudUser.uid, validLinkedTx);
-        } else {
-          await deleteCloudTransaction(cloudUser.uid, linkedTxId).catch(() => {});
-        }
-      } catch (err) {
-        setCloudError(
-          extractCloudErrorMessage(err, 'Saved locally; cloud deposit update failed.')
-        );
+    const executeUpdate = async () => {
+      if (hadLinkedTx && !validLinkedTx) {
+        markExplicitDelete([linkedTxId]);
       }
+      persistState((prev) => ({
+        ...prev,
+        memberTakaJoma: prev.memberTakaJoma.map((d) => (d.id === id ? updatedDep : d)),
+        transactions: validLinkedTx
+          ? prev.transactions.some((t) => t.id === linkedTxId)
+            ? prev.transactions.map((t) => (t.id === linkedTxId ? validLinkedTx : t))
+            : [validLinkedTx, ...prev.transactions]
+          : prev.transactions.filter((t) => t.id !== linkedTxId),
+      }));
+
+      showPopup(
+        'Updated Successfully!',
+        `${updatedDep.name || 'Deposit'} — ৳${(Number(updatedDep.amount) || 0).toLocaleString('en-IN')} updated.`,
+        'edit'
+      );
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        void (async () => {
+          try {
+            await writeCloudTakaJoma(activeUid, updatedDep);
+            if (validLinkedTx) {
+              await writeCloudTransaction(activeUid, validLinkedTx);
+            } else if (hadLinkedTx) {
+              await deleteCloudTransaction(activeUid, linkedTxId).catch(() => {});
+            }
+          } catch (err) {
+            setCloudError(
+              extractCloudErrorMessage(err, 'Saved locally; cloud deposit update failed.')
+            );
+          }
+        })();
+      }
+    };
+
+    if (hadLinkedTx && !validLinkedTx) {
+      await requestAdminDeleteConfirm(
+        'Remove Linked Ledger Entry',
+        `Saving this edit for ${updatedDep.name || 'this deposit'} will remove its linked ledger income entry. Enter Admin password to confirm.`,
+        executeUpdate
+      );
+      return;
     }
+
+    await executeUpdate();
   };
 
   const handleDeleteDeposit = async (id: string) => {
@@ -1404,113 +1858,112 @@ export default function App() {
     await requestAdminDeleteConfirm('Delete Deposit Entry', desc, async () => {
       const linkedTxId = `taka_joma_${id}`;
       const hadLinkedTx = appStateRef.current.transactions.some((t) => t.id === linkedTxId);
+      markExplicitDelete(hadLinkedTx ? [id, linkedTxId] : [id]);
       persistState((prev) => ({
         ...prev,
         memberTakaJoma: prev.memberTakaJoma.filter((d) => d.id !== id),
         transactions: prev.transactions.filter((t) => t.id !== linkedTxId),
       }));
-      if (cloudUser) {
-        try {
-          await deleteCloudTakaJoma(cloudUser.uid, id);
-          if (hadLinkedTx) {
-            await deleteCloudTransaction(cloudUser.uid, linkedTxId);
+      showPopup('Deleted Successfully!', `${target?.name || 'Deposit'} entry deleted.`, 'delete');
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        void (async () => {
+          try {
+            await deleteCloudTakaJoma(activeUid, id);
+            if (hadLinkedTx) {
+              await deleteCloudTransaction(activeUid, linkedTxId);
+            }
+          } catch (err) {
+            setCloudError(extractCloudErrorMessage(err, 'Cloud deposit delete failed.'));
           }
-        } catch (err) {
-          setCloudError(extractCloudErrorMessage(err, 'Cloud deposit delete failed.'));
-        }
+        })();
       }
     });
   };
 
   const handleSaveSalesRecord = async (record: MonthlySalesRecord) => {
+    const now = Date.now();
+    let finalRecord = record;
     persistState((prev) => {
-      const idx = prev.monthlySales.findIndex(
-        (s) =>
-          s.yearMonth === record.yearMonth &&
-          (s.id === record.id ||
-            (s.code && record.code && s.code.toLowerCase() === record.code.toLowerCase()))
-      );
+      const idx = findMatchingSalesIndex(prev.monthlySales, record);
       const next = [...prev.monthlySales];
-      if (idx >= 0) next[idx] = record;
-      else next.push(record);
+      if (idx >= 0) {
+        finalRecord = mergeSalesInPlace(next[idx], record, now);
+        next[idx] = finalRecord;
+      } else {
+        finalRecord = {
+          ...record,
+          createdAtMs: record.createdAtMs ?? now,
+          updatedAtMs: now,
+        };
+        next.push(finalRecord);
+      }
       return { ...prev, monthlySales: next };
     });
-    if (cloudUser) {
-      try {
-        await writeCloudMonthlySales(cloudUser.uid, record);
-      } catch (err) {
-        setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sales write failed.'));
-      }
+    showPopup(
+      'Saved Successfully!',
+      `${finalRecord.name || 'Sales record'} (${formatDisplayMonth(finalRecord.yearMonth)}) saved.`,
+      'success'
+    );
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid) {
+      const toSync = finalRecord;
+      void (async () => {
+        try {
+          await writeCloudMonthlySales(activeUid, toSync);
+        } catch (err) {
+          setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sales write failed.'));
+        }
+      })();
     }
   };
 
   const handleBulkSaveSales = async (
     records: MonthlySalesRecord[],
-    replaceMonth = false
+    _replaceMonth = false
   ) => {
-    const targetMonths = new Set(records.map((r) => r.yearMonth));
-    const existingToRemove = appStateRef.current.monthlySales.filter((s) =>
-      targetMonths.has(s.yearMonth)
-    );
-    if (replaceMonth && existingToRemove.length > 0) {
-      const monthLabels = Array.from(targetMonths).map(formatDisplayMonth).join(', ');
-      const confirmed = await requestAdminDeleteConfirm(
-        'Replace Existing Monthly Sales',
-        `This will delete ${existingToRemove.length} existing sales rows for ${monthLabels} before uploading the new sheet.`,
-        async () => {}
-      );
-      if (!confirmed) {
-        throw new Error('Cancelled — Admin password is required to replace existing sales.');
-      }
-    }
+    const now = Date.now();
+    const syncedById = new Map<string, MonthlySalesRecord>();
+    let addedCount = 0;
+    let replacedCount = 0;
 
-    const removedIds: string[] = [];
-
+    // Always keep unrelated previous rows untouched, deduplicate by month + normalized code/name,
+    // and replace matching rows in-place preserving their existing IDs so zero duplicates occur locally or in cloud.
     persistState((prev) => {
-      const base = replaceMonth
-        ? prev.monthlySales.filter((s) => {
-            const remove = targetMonths.has(s.yearMonth);
-            if (remove) removedIds.push(s.id);
-            return !remove;
-          })
-        : [...prev.monthlySales];
-      const next = [...base];
+      const next = [...prev.monthlySales];
       for (const rec of records) {
-        const idx = next.findIndex(
-          (s) =>
-            s.yearMonth === rec.yearMonth &&
-            (s.id === rec.id ||
-              (s.code &&
-                rec.code &&
-                s.code.trim().toLowerCase() === rec.code.trim().toLowerCase()) ||
-              (!s.code &&
-                !rec.code &&
-                s.name.trim().toLowerCase() === rec.name.trim().toLowerCase()))
-        );
-        if (idx >= 0) next[idx] = rec;
-        else next.push(rec);
+        const idx = findMatchingSalesIndex(next, rec);
+        if (idx >= 0) {
+          const updated = mergeSalesInPlace(next[idx], rec, now);
+          next[idx] = updated;
+          if (!syncedById.has(updated.id)) replacedCount += 1;
+          syncedById.set(updated.id, updated);
+        } else {
+          const created: MonthlySalesRecord = {
+            ...rec,
+            createdAtMs: rec.createdAtMs ?? now,
+            updatedAtMs: now,
+          };
+          next.push(created);
+          addedCount += 1;
+          syncedById.set(created.id, created);
+        }
       }
       return { ...prev, monthlySales: next };
     });
 
-    if (cloudUser) {
-      for (const delId of removedIds) {
-        if (!records.some((r) => r.id === delId)) {
-          try {
-            await deleteCloudMonthlySales(cloudUser.uid, delId);
-          } catch {
-            // Continue cleanup
-          }
-        }
-      }
-      for (const rec of records) {
-        try {
-          await writeCloudMonthlySales(cloudUser.uid, rec);
-        } catch {
-          // Continue bulk write
-        }
-      }
+    const syncedList = Array.from(syncedById.values());
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid && syncedList.length > 0) {
+      void Promise.allSettled(
+        syncedList.map((rec) => writeCloudMonthlySales(activeUid, rec))
+      );
     }
+    showPopup(
+      'Sales Imported!',
+      `${replacedCount} replaced, ${addedCount} added (previous records preserved).`,
+      'success'
+    );
   };
 
   const handleClearSalesMonth = async (yearMonth: string) => {
@@ -1523,18 +1976,28 @@ export default function App() {
       'Clear Monthly Sales',
       `Delete all ${targetIds.length} sales records for ${formatDisplayMonth(yearMonth)}?`,
       async () => {
+        markExplicitDelete(targetIds);
         persistState((prev) => ({
           ...prev,
           monthlySales: prev.monthlySales.filter((s) => s.yearMonth !== yearMonth),
         }));
-        if (cloudUser) {
-          for (const id of targetIds) {
-            try {
-              await deleteCloudMonthlySales(cloudUser.uid, id);
-            } catch (err) {
-              setCloudError(extractCloudErrorMessage(err, 'Cloud sales delete failed.'));
+        showPopup(
+          'Deleted Successfully!',
+          `Cleared ${targetIds.length} sales records for ${formatDisplayMonth(yearMonth)}.`,
+          'delete'
+        );
+        const activeUid = cloudUserRef.current?.uid;
+        if (activeUid) {
+          void Promise.allSettled(
+            targetIds.map((id) => deleteCloudMonthlySales(activeUid, id))
+          ).then((results) => {
+            const firstErr = results.find((r) => r.status === 'rejected');
+            if (firstErr && firstErr.status === 'rejected') {
+              setCloudError(
+                extractCloudErrorMessage(firstErr.reason, 'Cloud sales delete failed.')
+              );
             }
-          }
+          });
         }
       }
     );
@@ -1546,16 +2009,21 @@ export default function App() {
       ? `Delete sales row: ${target.name || 'Employee'}${target.code ? ` (${target.code})` : ''} — ${formatDisplayMonth(target.yearMonth)}?`
       : 'Delete this monthly sales record?';
     await requestAdminDeleteConfirm('Delete Sales Row', desc, async () => {
+      markExplicitDelete([id]);
       persistState((prev) => ({
         ...prev,
         monthlySales: prev.monthlySales.filter((s) => s.id !== id),
       }));
-      if (cloudUser) {
-        try {
-          await deleteCloudMonthlySales(cloudUser.uid, id);
-        } catch (err) {
-          setCloudError(extractCloudErrorMessage(err, 'Cloud sales delete failed.'));
-        }
+      showPopup('Deleted Successfully!', `${target?.name || 'Sales row'} deleted.`, 'delete');
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        void (async () => {
+          try {
+            await deleteCloudMonthlySales(activeUid, id);
+          } catch (err) {
+            setCloudError(extractCloudErrorMessage(err, 'Cloud sales delete failed.'));
+          }
+        })();
       }
     });
   };
@@ -1585,7 +2053,12 @@ export default function App() {
       const user = await signInWithGoogleCloud(appState.memberAppDownloadUrl, hint);
       if (user) {
         setCloudUser(user);
-        const token = getDriveAccessToken();
+        let token = getDriveAccessToken();
+        if (!token) {
+          token = await refreshDriveAccessTokenSilently(user.email || hint || undefined).catch(
+            () => null
+          );
+        }
         setDriveAccessToken(token);
         if (token) {
           driveInitialCheckedRef.current = false;
@@ -1653,7 +2126,7 @@ export default function App() {
   useEffect(() => {
     if (!drivePrefs.driveConnected || driveAccessToken) return;
     void ensureValidDriveToken();
-  }, [drivePrefs.driveConnected, driveAccessToken, ensureValidDriveToken]);
+  }, [drivePrefs.driveConnected, driveAccessToken, cloudUser?.email, ensureValidDriveToken]);
 
   const handleApplyDriveRestore = useCallback(
     async (payload: DriveBackupPayload) => {
@@ -1683,23 +2156,50 @@ export default function App() {
       };
       lastDriveFingerprintRef.current = computeDepotDataFingerprint(restoredSnapshot);
 
+      const restoredIds = [
+        ...(nextTransactions || []).map((x) => x.id),
+        ...(nextMembers || []).map((x) => x.id),
+        ...(nextDeposits || []).map((x) => x.id),
+        ...(nextSales || []).map((x) => x.id),
+      ];
+      if (restoredIds.length > 0 && explicitlyDeletedIdsRef.current.size > 0) {
+        let removedAny = false;
+        for (const id of restoredIds) {
+          if (explicitlyDeletedIdsRef.current.delete(id)) removedAny = true;
+        }
+        if (removedAny) {
+          try {
+            localStorage.setItem(
+              EXPLICIT_DELETED_IDS_KEY,
+              JSON.stringify(Array.from(explicitlyDeletedIdsRef.current).slice(-500))
+            );
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
+      }
+
       persistState(() => restoredSnapshot);
 
       const activeCloud = cloudUserRef.current;
       if (activeCloud) {
+        const runInBatches = async <T,>(items: T[], fn: (item: T) => Promise<void>) => {
+          const batchSize = 10;
+          for (let i = 0; i < items.length; i += batchSize) {
+            await Promise.all(items.slice(i, i + batchSize).map((item) => fn(item).catch(() => {})));
+          }
+        };
         if (nextMembers) {
-          for (const m of nextMembers) await writeCloudMember(activeCloud.uid, m).catch(() => {});
+          await runInBatches(nextMembers, (m) => writeCloudMember(activeCloud.uid, m));
         }
         if (nextTransactions) {
-          for (const tx of nextTransactions)
-            await writeCloudTransaction(activeCloud.uid, tx).catch(() => {});
+          await runInBatches(nextTransactions, (tx) => writeCloudTransaction(activeCloud.uid, tx));
         }
         if (nextDeposits) {
-          for (const d of nextDeposits) await writeCloudTakaJoma(activeCloud.uid, d).catch(() => {});
+          await runInBatches(nextDeposits, (d) => writeCloudTakaJoma(activeCloud.uid, d));
         }
         if (nextSales) {
-          for (const s of nextSales)
-            await writeCloudMonthlySales(activeCloud.uid, s).catch(() => {});
+          await runInBatches(nextSales, (s) => writeCloudMonthlySales(activeCloud.uid, s));
         }
         if (nextPayConfig) {
           await writeCloudOnlinePaymentConfig(activeCloud.uid, nextPayConfig).catch(() => {});
@@ -1708,6 +2208,39 @@ export default function App() {
     },
     [persistState]
   );
+
+  const handleRestorePreResetBackup = useCallback(async (): Promise<string> => {
+    try {
+      const raw = localStorage.getItem(PRE_RESET_BACKUP_KEY);
+      if (!raw) {
+        return 'No pre-reset safety backup found on this browser.';
+      }
+      const parsed = JSON.parse(raw) as DriveBackupPayload & {
+        sheetAdjustments?: Record<string, string>;
+      };
+      if (parsed.sheetAdjustments && typeof parsed.sheetAdjustments === 'object') {
+        Object.entries(parsed.sheetAdjustments).forEach(([k, v]) => {
+          if (k.startsWith('rangpur_depot_sheet_adj_v1:') && typeof v === 'string') {
+            try {
+              localStorage.setItem(k, v);
+            } catch {
+              // Ignore storage quota errors
+            }
+          }
+        });
+        setSheetAdjResetNonce((n) => n + 1);
+      }
+      await handleApplyDriveRestore(parsed);
+      const msg = `Restored pre-reset backup (${Array.isArray(parsed.members) ? parsed.members.length : 0} members · ${
+        Array.isArray(parsed.memberTakaJoma) ? parsed.memberTakaJoma.length : 0
+      } deposits · ${Array.isArray(parsed.monthlySales) ? parsed.monthlySales.length : 0} sales).`;
+      showPopup('Backup Restored!', msg, 'success', 2600);
+      return msg;
+    } catch {
+      showPopup('Restore Failed', 'Could not read the pre-reset backup snapshot.', 'error');
+      return 'Could not read the pre-reset backup snapshot.';
+    }
+  }, [handleApplyDriveRestore, showPopup]);
 
   // Automatic two-way / continuous Google Drive Storage Sync when Drive login is active
   useEffect(() => {
@@ -1768,21 +2301,21 @@ export default function App() {
             targetFileId = matchedFile.id;
             targetFileName = matchedFile.name;
 
+            const payload = await runWithRetry((t) =>
+              downloadDepotBackupFromDrive(t, matchedFile.id)
+            );
+            if (cancelled) return;
+
+            const remoteMembers = Array.isArray(payload.members) ? payload.members.length : 0;
+            const remoteTx = Array.isArray(payload.transactions) ? payload.transactions.length : 0;
+            const remoteDeposits = Array.isArray(payload.memberTakaJoma)
+              ? payload.memberTakaJoma.length
+              : 0;
+            const remoteSales = Array.isArray(payload.monthlySales) ? payload.monthlySales.length : 0;
+
             if (!hasLocalDepotData(appStateRef.current)) {
-              const payload = await runWithRetry((t) =>
-                downloadDepotBackupFromDrive(t, matchedFile.id)
-              );
-              if (cancelled) return;
               await handleApplyDriveRestore(payload);
-              const restoredSummary = `${
-                Array.isArray(payload.members) ? payload.members.length : 0
-              } members · ${
-                Array.isArray(payload.transactions) ? payload.transactions.length : 0
-              } ledger · ${
-                Array.isArray(payload.memberTakaJoma) ? payload.memberTakaJoma.length : 0
-              } deposits · ${
-                Array.isArray(payload.monthlySales) ? payload.monthlySales.length : 0
-              } sales`;
+              const restoredSummary = `${remoteMembers} members · ${remoteTx} ledger · ${remoteDeposits} deposits · ${remoteSales} sales`;
               handleUpdateDrivePrefs({
                 driveConnected: true,
                 autoBackupEnabled: true,
@@ -1792,6 +2325,27 @@ export default function App() {
                 lastBackupSummary: restoredSummary,
               });
               setDriveError('');
+              return;
+            }
+
+            const local = appStateRef.current;
+            const driveHasMoreData =
+              remoteDeposits > local.memberTakaJoma.length ||
+              remoteSales > local.monthlySales.length ||
+              remoteTx > local.transactions.length ||
+              remoteMembers > local.members.length;
+
+            if (driveHasMoreData) {
+              // Protect existing Drive backup from being silently overwritten by reset/smaller local data
+              lastDriveFingerprintRef.current = currentFingerprint;
+              handleUpdateDrivePrefs({
+                driveConnected: true,
+                lastFileId: matchedFile.id,
+                lastFileName: matchedFile.name,
+              });
+              setDriveError(
+                `Protected Google Drive backup "${matchedFile.name}" (${remoteMembers} members · ${remoteDeposits} deposits · ${remoteSales} sales · ${remoteTx} ledger). Auto-overwrite paused because Drive has more records than this device — open Settings → Google Drive Storage to Restore.`
+              );
               return;
             }
           }
@@ -1883,7 +2437,7 @@ export default function App() {
         handleUpdateDrivePrefs({
           driveConnected: true,
           autoBackupEnabled: drivePrefsRef.current.autoBackupEnabled !== false,
-          driveEmail: result.user.email || hint || preferredCloudEmail,
+          driveEmail: result.driveEmail || result.user.email || hint || preferredCloudEmail,
         });
       }
     } catch (err: unknown) {
@@ -1946,14 +2500,23 @@ export default function App() {
     setCloudError('');
     setCloudBusy(true);
     try {
-      const count = await pushAllLocalStateToCloud(cloudUser.uid, appState);
-      try {
-        localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
-      } catch {
-        // Ignore
+      const { syncedCount, failedCount } = await pushAllLocalStateToCloudDetailed(
+        cloudUser.uid,
+        appState
+      );
+      if (shouldClearDirtySyncFlag(failedCount)) {
+        try {
+          localStorage.removeItem(DIRTY_CLOUD_SYNC_KEY);
+        } catch {
+          // Ignore
+        }
+      } else {
+        setCloudError(
+          `${syncedCount} synced; ${failedCount} record(s) stayed safe locally and will retry automatically.`
+        );
       }
       setCloudRefreshNonce((n) => n + 1);
-      return count;
+      return syncedCount;
     } catch (err) {
       setCloudError(extractCloudErrorMessage(err, 'Failed to push local data to Google Cloud.'));
       return 0;
@@ -1981,60 +2544,130 @@ export default function App() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (Array.isArray(parsed)) {
-        persistState((prev) => ({ ...prev, transactions: parsed }));
-        if (cloudUser) {
-          for (const tx of parsed) {
-            await writeCloudTransaction(cloudUser.uid, tx).catch(() => {});
+      const now = Date.now();
+      const syncedMembers = new Map<string, Member>();
+      const syncedTxs = new Map<string, HisabTransaction>();
+      const syncedDeps = new Map<string, MemberTakaJoma>();
+      const syncedSales = new Map<string, MonthlySalesRecord>();
+      let payConfigToSync: OnlinePaymentConfig | undefined;
+
+      const mergeTxList = (existing: HisabTransaction[], incoming: HisabTransaction[]) => {
+        const next = [...existing];
+        for (const tx of incoming) {
+          if (!tx || typeof tx !== 'object') continue;
+          const idx = findMatchingTxIndex(next, tx);
+          if (idx >= 0) {
+            const merged = { ...next[idx], ...tx, id: next[idx].id };
+            next[idx] = merged;
+            syncedTxs.set(merged.id, merged);
+          } else {
+            next.push(tx);
+            syncedTxs.set(tx.id, tx);
           }
         }
-      } else if (parsed && typeof parsed === 'object') {
-        const nextTransactions: HisabTransaction[] | undefined = Array.isArray(parsed.transactions)
-          ? parsed.transactions
-          : undefined;
-        const nextMembers: Member[] | undefined = Array.isArray(parsed.members)
-          ? parsed.members
-          : undefined;
-        const nextDeposits: MemberTakaJoma[] | undefined = Array.isArray(parsed.memberTakaJoma)
-          ? parsed.memberTakaJoma
-          : undefined;
-        const nextSales: MonthlySalesRecord[] | undefined = Array.isArray(parsed.monthlySales)
-          ? parsed.monthlySales
-          : undefined;
-        const nextPayConfig: OnlinePaymentConfig | undefined = parsed.onlinePaymentConfig;
+        return next;
+      };
 
+      if (Array.isArray(parsed)) {
         persistState((prev) => ({
           ...prev,
-          transactions: nextTransactions || prev.transactions,
-          members: nextMembers || prev.members,
-          memberTakaJoma: nextDeposits || prev.memberTakaJoma,
-          monthlySales: nextSales || prev.monthlySales,
-          onlinePaymentConfig: nextPayConfig || prev.onlinePaymentConfig,
-          memberAppDownloadUrl: parsed.memberAppDownloadUrl || prev.memberAppDownloadUrl,
+          transactions: mergeTxList(prev.transactions, parsed),
         }));
+      } else if (parsed && typeof parsed === 'object') {
+        const incTxs: HisabTransaction[] = Array.isArray(parsed.transactions)
+          ? parsed.transactions
+          : [];
+        const incMembers: Member[] = Array.isArray(parsed.members) ? parsed.members : [];
+        const incDeps: MemberTakaJoma[] = Array.isArray(parsed.memberTakaJoma)
+          ? parsed.memberTakaJoma
+          : [];
+        const incSales: MonthlySalesRecord[] = Array.isArray(parsed.monthlySales)
+          ? parsed.monthlySales
+          : [];
+        const nextPayConfig: OnlinePaymentConfig | undefined = parsed.onlinePaymentConfig;
+        payConfigToSync = nextPayConfig;
 
-        if (cloudUser) {
-          if (nextMembers) {
-            for (const m of nextMembers) await writeCloudMember(cloudUser.uid, m).catch(() => {});
+        persistState((prev) => {
+          const nextMembers = [...prev.members];
+          for (const m of incMembers) {
+            if (!m || typeof m !== 'object') continue;
+            const idx = findMatchingMemberIndex(nextMembers, m);
+            if (idx >= 0) {
+              const merged = mergeMemberInPlace(nextMembers[idx], m, now);
+              nextMembers[idx] = merged;
+              syncedMembers.set(merged.id, merged);
+            } else {
+              nextMembers.push(m);
+              syncedMembers.set(m.id, m);
+            }
           }
-          if (nextTransactions) {
-            for (const tx of nextTransactions) await writeCloudTransaction(cloudUser.uid, tx).catch(() => {});
+
+          const nextSales = [...prev.monthlySales];
+          for (const s of incSales) {
+            if (!s || typeof s !== 'object') continue;
+            const idx = findMatchingSalesIndex(nextSales, s);
+            if (idx >= 0) {
+              const merged = mergeSalesInPlace(nextSales[idx], s, now);
+              nextSales[idx] = merged;
+              syncedSales.set(merged.id, merged);
+            } else {
+              nextSales.push(s);
+              syncedSales.set(s.id, s);
+            }
           }
-          if (nextDeposits) {
-            for (const d of nextDeposits) await writeCloudTakaJoma(cloudUser.uid, d).catch(() => {});
+
+          const nextDeposits = [...prev.memberTakaJoma];
+          for (const d of incDeps) {
+            if (!d || typeof d !== 'object') continue;
+            const idx = findMatchingDepositIndex(nextDeposits, d);
+            if (idx >= 0) {
+              const merged = { ...nextDeposits[idx], ...d, id: nextDeposits[idx].id };
+              nextDeposits[idx] = merged;
+              syncedDeps.set(merged.id, merged);
+            } else {
+              nextDeposits.push(d);
+              syncedDeps.set(d.id, d);
+            }
           }
-          if (nextSales) {
-            for (const s of nextSales) await writeCloudMonthlySales(cloudUser.uid, s).catch(() => {});
-          }
-          if (nextPayConfig) {
-            await writeCloudOnlinePaymentConfig(cloudUser.uid, nextPayConfig).catch(() => {});
-          }
-        }
+
+          return {
+            ...prev,
+            members: nextMembers,
+            monthlySales: nextSales,
+            memberTakaJoma: nextDeposits,
+            transactions: mergeTxList(prev.transactions, incTxs),
+            onlinePaymentConfig: nextPayConfig || prev.onlinePaymentConfig,
+            memberAppDownloadUrl: parsed.memberAppDownloadUrl || prev.memberAppDownloadUrl,
+          };
+        });
       }
+
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        void Promise.allSettled([
+          ...Array.from(syncedMembers.values()).map((m) => writeCloudMember(activeUid, m)),
+          ...Array.from(syncedTxs.values()).map((tx) => writeCloudTransaction(activeUid, tx)),
+          ...Array.from(syncedDeps.values()).map((d) => writeCloudTakaJoma(activeUid, d)),
+          ...Array.from(syncedSales.values()).map((s) => writeCloudMonthlySales(activeUid, s)),
+          ...(payConfigToSync ? [writeCloudOnlinePaymentConfig(activeUid, payConfigToSync)] : []),
+        ]);
+      }
+
+      void appendSecurityAuditLog(
+        'BACKUP_IMPORTED',
+        'warning',
+        'JSON backup file imported and merged into depot data.'
+      );
+      showPopup(
+        'Backup Merged!',
+        'Matching records replaced in-place; all previous data preserved.',
+        'success'
+      );
     } catch {
       setCloudError(
         'Could not parse backup JSON. Please choose a valid rangpur-depot-full-backup.json file.'
       );
+      showPopup('Import Failed', 'Invalid backup JSON file.', 'error');
     }
   };
 
@@ -2055,50 +2688,70 @@ export default function App() {
     a.download = 'rangpur-depot-full-backup.json';
     a.click();
     URL.revokeObjectURL(a.href);
+    void appendSecurityAuditLog(
+      'BACKUP_EXPORTED',
+      'info',
+      'Full JSON depot backup exported by admin.'
+    );
+    showPopup('Backup Downloaded!', 'Full JSON backup file exported successfully.', 'success');
   };
 
-  const handleLoadSampleData = () => {
-    const sample = createSampleDepotState(selectedMonth, todayIso());
-    persistState(() => sample);
-    if (cloudUser && autoSyncEnabled) {
-      void pushAllLocalStateToCloud(cloudUser.uid, sample).catch(() => {});
+  const handleLoadSampleData = async () => {
+    const applySample = async () => {
+      if (hasLocalDepotData(appStateRef.current)) {
+        if (savePreResetSnapshot(PRE_RESET_BACKUP_KEY, appStateRef.current)) {
+          setHasPreResetBackup(true);
+        }
+      }
+      const sample = createSampleDepotState(selectedMonth, todayIso());
+      persistState(() => sample);
+      if (cloudUser && autoSyncEnabled) {
+        void pushAllLocalStateToCloud(cloudUser.uid, sample).catch(() => {});
+      }
+      showPopup('Sample Data Loaded!', 'Demo records added for preview.', 'success');
+    };
+
+    if (hasLocalDepotData(appStateRef.current)) {
+      await requestAdminDeleteConfirm(
+        'Replace Data with Sample Data',
+        'Loading sample data will replace your existing local records (a safety backup will be saved first). Enter Admin password to continue.',
+        applySample
+      );
+      return;
     }
+    await applySample();
   };
 
   const handleResetLocalData = async () => {
     await requestAdminDeleteConfirm(
       'Clear Local Data',
-      'This will delete all locally stored members, deposits, ledger entries, and monthly sales in this browser.',
+      'This will delete all locally stored members, deposits, ledger entries, and monthly sales in this browser. A safety backup will be saved first so you can restore it.',
       async () => {
-        persistState(() => structuredClone(DEFAULT_APP_STATE));
+        if (hasLocalDepotData(appStateRef.current)) {
+          if (savePreResetSnapshot(PRE_RESET_BACKUP_KEY, appStateRef.current)) {
+            setHasPreResetBackup(true);
+          }
+        }
+        persistState(() => cloneDefaultAppState());
+        showPopup('Cleared!', 'Local data removed. Safety backup saved for restore.', 'delete');
       }
     );
   };
 
   const handleUpdateOnlinePayment = async (onlinePaymentConfig: OnlinePaymentConfig) => {
     persistState((prev) => ({ ...prev, onlinePaymentConfig }));
-    if (cloudUser) {
-      try {
-        await writeCloudOnlinePaymentConfig(cloudUser.uid, onlinePaymentConfig);
-      } catch (err) {
-        setCloudError(
-          extractCloudErrorMessage(err, 'Saved locally; online payment cloud sync failed.')
-        );
-      }
-    }
-  };
-
-  const handleUpdateMemberAppUrl = async (rawUrl: string) => {
-    const cleanUrl = rawUrl.trim() || getLiveWebsiteBaseUrl();
-    persistState((prev) => ({ ...prev, memberAppDownloadUrl: cleanUrl }));
-    if (cloudUser) {
-      try {
-        await writeCloudMemberAppLink(cloudUser.uid, cleanUrl);
-      } catch (err) {
-        setCloudError(
-          extractCloudErrorMessage(err, 'Saved locally; website link cloud sync failed.')
-        );
-      }
+    showPopup('Settings Saved!', 'Online payment details updated successfully.', 'edit');
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid) {
+      void (async () => {
+        try {
+          await writeCloudOnlinePaymentConfig(activeUid, onlinePaymentConfig);
+        } catch (err) {
+          setCloudError(
+            extractCloudErrorMessage(err, 'Saved locally; online payment cloud sync failed.')
+          );
+        }
+      })();
     }
   };
 
@@ -2130,7 +2783,14 @@ export default function App() {
       nextHash = await hashPasswordPbkdf2('rangpur', 4);
       nextDefault = true;
     } else if (options.newPassword && options.newPassword.trim().length > 0) {
-      nextHash = await hashPasswordPbkdf2(options.newPassword.trim(), 4);
+      const candidatePassword = options.newPassword.trim();
+      if (cyberSecurityConfig.strongPasswordPolicyEnabled) {
+        const policyErr = validateStrongPasswordPolicy(candidatePassword);
+        if (policyErr) {
+          throw new Error(policyErr);
+        }
+      }
+      nextHash = await hashPasswordPbkdf2(candidatePassword, 4);
       nextDefault = false;
     } else if (!nextHash) {
       nextHash = await hashPasswordPbkdf2('rangpur', 4);
@@ -2147,14 +2807,28 @@ export default function App() {
       },
     }));
 
-    if (cloudUser) {
-      try {
-        await writeCloudAdminAuth(cloudUser.uid, rawLoginId, nextHash, nextDefault);
-      } catch (err) {
-        setCloudError(
-          extractCloudErrorMessage(err, 'Saved locally; cloud auth sync failed.')
-        );
-      }
+    void appendSecurityAuditLog(
+      'PASSWORD_CHANGED',
+      options.resetPassword ? 'warning' : 'info',
+      options.resetPassword
+        ? `Admin password reset to default (Login ID: ${rawLoginId}).`
+        : options.newPassword
+          ? `Admin password updated (Login ID: ${rawLoginId}).`
+          : `Admin Login ID updated to ${rawLoginId}.`
+    );
+
+    showPopup('Credentials Updated!', 'Admin login settings saved successfully.', 'edit');
+    const activeUid = cloudUserRef.current?.uid;
+    if (activeUid) {
+      void (async () => {
+        try {
+          await writeCloudAdminAuth(activeUid, rawLoginId, nextHash, nextDefault);
+        } catch (err) {
+          setCloudError(
+            extractCloudErrorMessage(err, 'Saved locally; cloud auth sync failed.')
+          );
+        }
+      })();
     }
   };
 
@@ -2202,31 +2876,158 @@ export default function App() {
     );
   };
 
-  const handleAppLogout = () => {
+  const handleUpdateCyberSecurityConfig = useCallback((next: CyberSecurityConfig) => {
+    setCyberSecurityConfig(next);
+    saveCyberSecurityConfig(next);
+  }, []);
+
+  const handleAppLogout = useCallback((reason: 'manual' | 'auto_lock' = 'manual') => {
     saveAppSession(null);
+    setPendingAdmin2FALoginId(null);
     setActiveMemberId(null);
     setSavedMemberSnapshot(null);
     setShowApkAdminSwitch(false);
     setAppViewMode('login');
+    void appendSecurityAuditLog(
+      reason === 'auto_lock' ? 'SESSION_AUTO_LOCKED' : 'SESSION_LOGOUT',
+      'info',
+      reason === 'auto_lock'
+        ? 'Session automatically locked due to inactivity.'
+        : 'User signed out and locked session.'
+    );
+  }, []);
+
+  // Inactivity auto-lock effect
+  useEffect(() => {
+    const minutes = cyberSecurityConfig.autoLockMinutes;
+    if (minutes <= 0 || appViewMode === 'login') return;
+    let lastActivityMs = Date.now();
+    const markActive = () => {
+      lastActivityMs = Date.now();
+    };
+    const events: Array<keyof WindowEventMap> = [
+      'mousedown',
+      'keydown',
+      'touchstart',
+      'scroll',
+      'pointerdown',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+    const checker = window.setInterval(() => {
+      if (Date.now() - lastActivityMs >= minutes * 60_000) {
+        handleAppLogout('auto_lock');
+      }
+    }, 15_000);
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, markActive));
+      window.clearInterval(checker);
+    };
+  }, [cyberSecurityConfig.autoLockMinutes, appViewMode, handleAppLogout]);
+
+  // Privacy Blur Shield when switching tabs or minimizing window
+  useEffect(() => {
+    if (!cyberSecurityConfig.privacyBlurEnabled || appViewMode === 'login') {
+      setPrivacyBlurred(false);
+      return;
+    }
+    const onBlur = () => setPrivacyBlurred(true);
+    const onFocus = () => setPrivacyBlurred(false);
+    const onVisibility = () => setPrivacyBlurred(document.hidden);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [cyberSecurityConfig.privacyBlurEnabled, appViewMode]);
+
+  const completeAdminSignIn = useCallback((loginId: string) => {
+    recordLoginSuccess(loginId, 'admin');
+    saveAppSession({ role: 'admin' });
+    setPendingAdmin2FALoginId(null);
+    setActiveMemberId(null);
+    setSavedMemberSnapshot(null);
+    setShowApkAdminSwitch(false);
+    setAppViewMode('admin');
+  }, []);
+
+  const handleVerifyAdmin2FA = async (
+    code: string,
+    isRecoveryCode: boolean
+  ): Promise<string | null> => {
+    const lock = getLoginLockoutState();
+    if (lock.isLocked) {
+      return `Too many failed attempts. Try again in ${formatRemainingLockout(lock.remainingMs)}.`;
+    }
+    const loginId = pendingAdmin2FALoginId || appState.adminAuth.loginId || 'rangpur';
+
+    if (isRecoveryCode) {
+      const res = await verifyAndConsumeRecoveryCode(
+        code,
+        cyberSecurityConfig.recoveryCodeHashes
+      );
+      if (res.matched) {
+        const nextCfg: CyberSecurityConfig = {
+          ...cyberSecurityConfig,
+          recoveryCodeHashes: res.remainingHashes,
+          updatedAtMs: Date.now(),
+        };
+        handleUpdateCyberSecurityConfig(nextCfg);
+        void appendSecurityAuditLog(
+          'RECOVERY_CODE_USED',
+          'warning',
+          `One-time backup recovery code used to sign in (${res.remainingHashes.length} remaining).`
+        );
+        completeAdminSignIn(loginId);
+        return null;
+      }
+    } else if (
+      cyberSecurityConfig.totpSecretBase32 &&
+      verifyTotpCode(cyberSecurityConfig.totpSecretBase32, code, 1)
+    ) {
+      completeAdminSignIn(loginId);
+      return null;
+    }
+
+    const failed = recordLoginFailure(
+      cyberSecurityConfig,
+      loginId,
+      isRecoveryCode ? 'Invalid recovery code' : 'Invalid 2FA code'
+    );
+    if (failed.isLocked) {
+      setPendingAdmin2FALoginId(null);
+      return `Too many failed attempts. Login locked for ${formatRemainingLockout(failed.remainingMs)}.`;
+    }
+    return isRecoveryCode
+      ? 'Invalid or already used backup recovery code.'
+      : 'Invalid 6-digit Authenticator code. Please try again.';
   };
 
   const handleAppLoginAttempt = async (
     loginId: string,
     password: string
   ): Promise<string | null> => {
+    const lock = getLoginLockoutState();
+    if (lock.isLocked) {
+      return `Too many failed attempts. Please wait ${formatRemainingLockout(lock.remainingMs)}.`;
+    }
+
     if (isMobileApk) {
       const isAdminAttempt = await verifyAdminCredentials(loginId, password, appState.adminAuth);
       if (isAdminAttempt) {
-        saveAppSession({ role: 'admin' });
-        setActiveMemberId(null);
-        setSavedMemberSnapshot(null);
-        setShowApkAdminSwitch(false);
-        setAppViewMode('admin');
+        if (cyberSecurityConfig.twoFactorEnabled && cyberSecurityConfig.totpSecretBase32) {
+          setPendingAdmin2FALoginId(loginId.trim());
+          return null;
+        }
+        completeAdminSignIn(loginId);
         return null;
       }
 
       const memberRes = await verifyMemberCredentials(loginId, password, appState.members);
       if (memberRes.status === 'success') {
+        recordLoginSuccess(memberRes.member.code || loginId, 'member');
         saveAppSession({
           role: 'member',
           memberId: memberRes.member.id,
@@ -2239,10 +3040,15 @@ export default function App() {
         return null;
       }
       if (memberRes.status === 'inactive') {
+        recordLoginFailure(cyberSecurityConfig, loginId, 'Inactive member account');
         return 'Your member account is inactive. Please contact the admin.';
       }
       if (memberRes.status === 'not_found' && appState.members.length === 0) {
         return 'No member accounts loaded yet. Connect Google Sync above first, or sign in with your Admin ID.';
+      }
+      const failed = recordLoginFailure(cyberSecurityConfig, loginId, 'Invalid credentials');
+      if (failed.isLocked) {
+        return `Too many failed attempts. Login locked for ${formatRemainingLockout(failed.remainingMs)}.`;
       }
       return 'Invalid Login ID or password.';
     }
@@ -2250,17 +3056,22 @@ export default function App() {
     // Website: Admin ONLY
     const isAdmin = await verifyAdminCredentials(loginId, password, appState.adminAuth);
     if (isAdmin) {
-      saveAppSession({ role: 'admin' });
-      setActiveMemberId(null);
-      setSavedMemberSnapshot(null);
-      setShowApkAdminSwitch(false);
-      setAppViewMode('admin');
+      if (cyberSecurityConfig.twoFactorEnabled && cyberSecurityConfig.totpSecretBase32) {
+        setPendingAdmin2FALoginId(loginId.trim());
+        return null;
+      }
+      completeAdminSignIn(loginId);
       return null;
     }
 
     const memberAttempt = await verifyMemberCredentials(loginId, password, appState.members);
     if (memberAttempt.status === 'success' || memberAttempt.status === 'inactive') {
+      recordLoginFailure(cyberSecurityConfig, loginId, 'Member attempted website login');
       return 'Member accounts can only sign in from the Mobile APK. This Website is for Admin only.';
+    }
+    const failed = recordLoginFailure(cyberSecurityConfig, loginId, 'Invalid admin credentials');
+    if (failed.isLocked) {
+      return `Too many failed attempts. Login locked for ${formatRemainingLockout(failed.remainingMs)}.`;
     }
     return 'Invalid Admin Login ID or password.';
   };
@@ -2365,6 +3176,9 @@ export default function App() {
         onDismiss={canReturnToMember ? () => setShowApkAdminSwitch(false) : undefined}
         onGoogleSignIn={handleGoogleSignIn}
         onLoginAttempt={handleAppLoginAttempt}
+        twoFactorRequired={Boolean(pendingAdmin2FALoginId)}
+        onVerifyTwoFactor={handleVerifyAdmin2FA}
+        onCancelTwoFactor={() => setPendingAdmin2FALoginId(null)}
       />
     );
   }
@@ -2382,42 +3196,84 @@ export default function App() {
           canDismiss={false}
           onGoogleSignIn={handleGoogleSignIn}
           onLoginAttempt={handleAppLoginAttempt}
+          twoFactorRequired={Boolean(pendingAdmin2FALoginId)}
+          onVerifyTwoFactor={handleVerifyAdmin2FA}
+          onCancelTwoFactor={() => setPendingAdmin2FALoginId(null)}
         />
       );
     }
 
     return (
-      <MemberPortalApp
-        member={activeMember}
-        appState={appState}
-        cloudUser={cloudUser}
-        cloudBusy={cloudBusy}
-        cloudError={cloudError}
-        autoSyncEnabled={autoSyncEnabled}
-        autoAppUpdateEnabled={autoAppUpdateEnabled}
-        lastCloudSyncAtMs={lastCloudSyncAtMs}
-        onToggleAutoSync={handleToggleAutoSync}
-        onToggleAutoAppUpdate={handleToggleAutoAppUpdate}
-        onConnectCloudSync={() => handleGoogleSignIn()}
-        onSyncNow={() => setCloudRefreshNonce((n) => n + 1)}
-        onCheckAppUpdate={handleCheckAppUpdate}
-        onUpdateMemberCredentials={(payload) =>
-          handleUpdateMemberCredentials(activeMember.id, payload)
-        }
-        onSubmitDeposit={handleSubmitDeposit}
-        onOpenAdminLogin={() => setShowApkAdminSwitch(true)}
-        onLogout={handleAppLogout}
-      />
+      <>
+        <MemberPortalApp
+          member={activeMember}
+          appState={appState}
+          cloudUser={cloudUser}
+          cloudBusy={cloudBusy}
+          cloudError={cloudError}
+          autoSyncEnabled={autoSyncEnabled}
+          autoAppUpdateEnabled={autoAppUpdateEnabled}
+          lastCloudSyncAtMs={lastCloudSyncAtMs}
+          onToggleAutoSync={handleToggleAutoSync}
+          onToggleAutoAppUpdate={handleToggleAutoAppUpdate}
+          onConnectCloudSync={() => handleGoogleSignIn()}
+          onSyncNow={() => setCloudRefreshNonce((n) => n + 1)}
+          onCheckAppUpdate={handleCheckAppUpdate}
+          onUpdateMemberCredentials={(payload) =>
+            handleUpdateMemberCredentials(activeMember.id, payload)
+          }
+          onSubmitDeposit={handleSubmitDeposit}
+          onPublishLiveLocation={async (loc) => {
+            setMemberLocations((prev) => {
+              const filtered = prev.filter((item) => item.memberId !== loc.memberId);
+              return [loc, ...filtered].sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+            });
+            const activeUid = cloudUserRef.current?.uid;
+            if (activeUid) {
+              await writeCloudMemberLocation(activeUid, loc);
+            }
+          }}
+          onOpenAdminLogin={() => setShowApkAdminSwitch(true)}
+          onLogout={handleAppLogout}
+        />
+        <SuccessPopup popup={popup} onClose={() => setPopup(null)} />
+      </>
     );
   }
 
   return (
     <div className="min-h-dvh bg-[#070E1A] text-[#F8FBFF]">
+      {gmpQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
       <DesktopSidebar
         activeTab={activeTab}
         onSelectTab={(tab) => handleNavigate(tab)}
         pendingDepositCount={pendingDepositCount}
         cloudSynced={Boolean(cloudUser)}
+        driveConnected={Boolean(drivePrefs.driveConnected || driveAccessToken)}
+        driveActive={Boolean(driveAccessToken)}
+        driveBusy={driveBusy}
+        onOneClickDrive={() => {
+          if (driveAccessToken || drivePrefs.driveConnected) {
+            handleNavigate('settings', 'google_drive');
+          } else {
+            void handleConnectDrive(cloudUser?.email || preferredCloudEmail || undefined);
+          }
+        }}
         onOpenCloudSync={() => handleNavigate('settings', 'cloud_sync')}
         onExportBackup={handleExportBackupJson}
         onLogout={handleAppLogout}
@@ -2486,26 +3342,31 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex md:hidden items-center justify-end">
               <button
                 type="button"
-                onClick={() => handleNavigate('settings', 'cloud_sync')}
-                className="inline-flex items-center gap-1.5 text-xs text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
-              >
-                <Cloud className={`h-3.5 w-3.5 ${cloudUser ? 'text-[#34F59B]' : 'text-[#738BA8]'}`} />
-                <span>{cloudUser ? 'Cloud Synced' : 'Local Mode'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleAppLogout}
+                onClick={() => handleAppLogout('manual')}
                 title="Logout"
-                className="md:hidden inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 px-2.5 py-1 text-[11px] font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 px-2.5 py-1 text-[11px] font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 cursor-pointer"
               >
                 <LogOut className="h-3 w-3" />
                 <span>Logout</span>
               </button>
             </div>
           </section>
+
+          {driveError && !(activeTab === 'settings' && settingsSubPage === 'google_drive') && (
+            <div className="no-print mb-2.5 relative">
+              <AuthorizedDomainAlert error={driveError} className="pr-16" />
+              <button
+                type="button"
+                onClick={() => setDriveError('')}
+                className="absolute right-2.5 top-2.5 rounded border border-[#FB7185]/40 bg-[#091322] px-2 py-0.5 text-[11px] font-medium text-[#FDA4AF] hover:bg-[#13243C] cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
 
           {/* Active Tab View matching Mobile 5 Tabs: Home, Ledger, Reports, Accounts, Settings */}
           {activeTab === 'home' && (
@@ -2532,6 +3393,9 @@ export default function App() {
               submissions={appState.memberTakaJoma}
               selectedMonth={selectedMonth}
               scope={reportScope}
+              onSelectMonth={(nextMonth) => setSelectedMonth(nextMonth || currentYearMonth())}
+              onChangeScope={setReportScope}
+              adjResetNonce={sheetAdjResetNonce}
               onNavigateToDeposits={() => handleNavigate('settings', 'member_taka_joma')}
               onUpdateDeposit={handleUpdateDeposit}
               onUpdateDepositStatus={handleUpdateDepositStatus}
@@ -2630,6 +3494,8 @@ export default function App() {
               onUpdateDepositStatus={handleUpdateDepositStatus}
               onUpdateDeposit={handleUpdateDeposit}
               onDeleteDeposit={handleDeleteDeposit}
+              hasPreResetBackup={hasPreResetBackup}
+              onRestorePreResetBackup={handleRestorePreResetBackup}
               onSaveSalesRecord={handleSaveSalesRecord}
               onBulkSaveSales={handleBulkSaveSales}
               onDeleteSalesRecord={handleDeleteSalesRecord}
@@ -2637,8 +3503,28 @@ export default function App() {
               onSetAdminPin={handleSetAdminPin}
               onUpdateAdminAuth={handleUpdateAdminAuth}
               onUpdateMemberCredentials={handleUpdateMemberCredentials}
-              onUpdateMemberAppUrl={handleUpdateMemberAppUrl}
-              onLockSession={handleAppLogout}
+              cyberSecurityConfig={cyberSecurityConfig}
+              onUpdateCyberSecurityConfig={handleUpdateCyberSecurityConfig}
+              memberLocations={memberLocations}
+              onDeleteMemberLocation={async (memberId) => {
+                const targetLoc = memberLocations.find((item) => item.memberId === memberId);
+                const label = targetLoc?.name || 'this member';
+                await requestAdminDeleteConfirm(
+                  'Delete Live Location Record',
+                  `Remove the saved GPS location record for ${label}? Enter Admin password to confirm.`,
+                  async () => {
+                    setMemberLocations((prev) =>
+                      prev.filter((item) => item.memberId !== memberId)
+                    );
+                    const activeUid = cloudUserRef.current?.uid;
+                    if (activeUid) {
+                      await deleteCloudMemberLocation(activeUid, memberId);
+                    }
+                    showPopup('Deleted Successfully!', `Location removed for ${label}.`, 'delete');
+                  }
+                );
+              }}
+              onLockSession={() => handleAppLogout('manual')}
               onLoadSampleData={handleLoadSampleData}
               onResetLocalData={handleResetLocalData}
               onRequireAdminDelete={requestAdminDeleteConfirm}
@@ -2662,6 +3548,8 @@ export default function App() {
         appState={appState}
         cloudUser={cloudUser}
         driveConnected={Boolean(drivePrefs.driveConnected || driveAccessToken)}
+        cyberSecurityConfig={cyberSecurityConfig}
+        memberLocations={memberLocations}
         activeSubPage={settingsSubPage}
         isSettingsTabActive={activeTab === 'settings'}
         onSelectSubPage={(sub) => handleNavigate('settings', sub)}
@@ -2690,8 +3578,8 @@ export default function App() {
         onConfirm={async () => {
           const current = pendingDeleteAction;
           if (!current) return;
-          await current.execute();
           setPendingDeleteAction(null);
+          void current.execute();
           current.resolve(true);
         }}
         onCancel={() => {
@@ -2701,7 +3589,21 @@ export default function App() {
         }}
       />
 
+      {privacyBlurred && (
+        <div
+          className="no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#070E1A]/90 backdrop-blur-xl text-center p-6"
+          onClick={() => setPrivacyBlurred(false)}
+        >
+          <ShieldCheck className="h-12 w-12 text-[#00D4FF] mb-3" />
+          <p className="text-base font-bold text-[#F8FBFF]">Privacy Shield Active</p>
+          <p className="text-xs text-[#9CB3D1] mt-1">
+            Click anywhere or return to this tab to continue.
+          </p>
+        </div>
+      )}
+
       <OfflineIndicator />
+      <SuccessPopup popup={popup} onClose={() => setPopup(null)} />
     </div>
   );
 }
