@@ -61,6 +61,7 @@ import {
   hasAnyCloudDepotData,
   pushAllLocalStateToCloud,
   pushAllLocalStateToCloudDetailed,
+  readLocalSheetPrefs,
   refreshDriveAccessTokenSilently,
   WEB_AUTH_MSG_TYPE,
   isAllowedWebAuthReturnOrigin,
@@ -79,6 +80,7 @@ import {
   writeCloudMemberLocation,
   writeCloudMonthlySales,
   writeCloudOnlinePaymentConfig,
+  writeCloudSheetPrefs,
   writeCloudTakaJoma,
   writeCloudTransaction,
 } from './services/cloudSync';
@@ -578,6 +580,24 @@ export default function App() {
   );
   const [apkBridgeReturnUrl, setApkBridgeReturnUrl] = useState<string>('');
   const [sheetAdjResetNonce, setSheetAdjResetNonce] = useState<number>(0);
+  const sheetPrefsSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleSheetPrefsCloudSync = useCallback(() => {
+    if (sheetPrefsSyncTimerRef.current) {
+      clearTimeout(sheetPrefsSyncTimerRef.current);
+    }
+    sheetPrefsSyncTimerRef.current = setTimeout(() => {
+      const activeUid = cloudUserRef.current?.uid;
+      if (!activeUid) return;
+      void writeCloudSheetPrefs(activeUid, readLocalSheetPrefs()).catch(() => {
+        // Retry automatically on next dirty cloud sync
+        try {
+          localStorage.setItem(DIRTY_CLOUD_SYNC_KEY, '1');
+        } catch {
+          // Ignore storage errors
+        }
+      });
+    }, 1200);
+  }, []);
   const [hasPreResetBackup, setHasPreResetBackup] = useState<boolean>(() => {
     try {
       return Boolean(localStorage.getItem(PRE_RESET_BACKUP_KEY));
@@ -1112,6 +1132,60 @@ export default function App() {
           const linkDoc = docs.find((d) => d.id === 'member_app_link');
           const payDoc = docs.find((d) => d.id === 'online_payment');
           const driveDoc = docs.find((d) => d.id === 'drive_backup');
+          const sheetPrefsDoc = docs.find((d) => d.id === 'sheet_prefs');
+
+          if (sheetPrefsDoc) {
+            try {
+              let changedLocalSheetPrefs = false;
+              const remoteLabel =
+                typeof sheetPrefsDoc.salaryColLabel === 'string'
+                  ? sheetPrefsDoc.salaryColLabel.trim().slice(0, 40)
+                  : '';
+              if (remoteLabel) {
+                const currentLabel = (
+                  localStorage.getItem('rangpur_depot_salary_col_label_v1') || ''
+                ).trim();
+                if (remoteLabel === 'Salary' && currentLabel) {
+                  localStorage.removeItem('rangpur_depot_salary_col_label_v1');
+                  changedLocalSheetPrefs = true;
+                } else if (remoteLabel !== 'Salary' && remoteLabel !== currentLabel) {
+                  localStorage.setItem('rangpur_depot_salary_col_label_v1', remoteLabel);
+                  changedLocalSheetPrefs = true;
+                }
+              }
+
+              if (
+                typeof sheetPrefsDoc.sheetAdjustmentsJson === 'string' &&
+                sheetPrefsDoc.sheetAdjustmentsJson.trim()
+              ) {
+                const parsedAdj = JSON.parse(sheetPrefsDoc.sheetAdjustmentsJson) as Record<
+                  string,
+                  unknown
+                >;
+                if (parsedAdj && typeof parsedAdj === 'object') {
+                  for (const [k, v] of Object.entries(parsedAdj)) {
+                    if (
+                      k.startsWith('rangpur_depot_sheet_adj_v1:') &&
+                      typeof v === 'string' &&
+                      v.trim()
+                    ) {
+                      const prevRaw = localStorage.getItem(k);
+                      if (prevRaw !== v) {
+                        localStorage.setItem(k, v);
+                        changedLocalSheetPrefs = true;
+                      }
+                    }
+                  }
+                }
+              }
+
+              if (changedLocalSheetPrefs) {
+                setSheetAdjResetNonce((n) => n + 1);
+              }
+            } catch {
+              // Keep local sheet prefs untouched on malformed JSON
+            }
+          }
 
           if (driveDoc) {
             setDrivePrefs((prev) => {
@@ -1143,7 +1217,7 @@ export default function App() {
           }
 
           // Auto-register public live website URL into appConfig/member_app_link when empty
-          // or still pointing to a temporary dev host (never overwrite with ais-dev-)
+          // or still pointing to a temporary dev host / legacy repo (never overwrite with ais-dev-)
           const liveUrl = getLiveWebsiteBaseUrl();
           const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
           const isPublicWebHost =
@@ -1153,10 +1227,14 @@ export default function App() {
             !hostname.startsWith('ais-dev-');
           const remoteLinkUrl =
             linkDoc && typeof linkDoc.downloadUrl === 'string' ? linkDoc.downloadUrl.trim() : '';
+          const isLegacyOrTempUrl =
+            !remoteLinkUrl ||
+            remoteLinkUrl.includes('ais-dev-') ||
+            remoteLinkUrl.includes('netaichandroroy-droid.github.io');
           if (
             isPublicWebHost &&
             autoLinkedUidRef.current !== cloudUser.uid &&
-            (!remoteLinkUrl || remoteLinkUrl.includes('ais-dev-'))
+            isLegacyOrTempUrl
           ) {
             autoLinkedUidRef.current = cloudUser.uid;
             void writeCloudMemberAppLink(cloudUser.uid, liveUrl).catch(() => {
@@ -2200,6 +2278,33 @@ export default function App() {
         }
       }
 
+      if (payload.sheetAdjustments && typeof payload.sheetAdjustments === 'object') {
+        try {
+          for (const [k, v] of Object.entries(payload.sheetAdjustments)) {
+            if (k.startsWith('rangpur_depot_sheet_adj_v1:') && typeof v === 'string') {
+              localStorage.setItem(k, v);
+            }
+          }
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      if (typeof payload.salaryColLabel === 'string') {
+        try {
+          const cleanLabel = payload.salaryColLabel.trim().slice(0, 32);
+          if (!cleanLabel || cleanLabel === 'Salary') {
+            localStorage.removeItem('rangpur_depot_salary_col_label_v1');
+          } else {
+            localStorage.setItem('rangpur_depot_salary_col_label_v1', cleanLabel);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      if (payload.sheetAdjustments || typeof payload.salaryColLabel === 'string') {
+        setSheetAdjResetNonce((n) => n + 1);
+      }
+
       persistState(() => restoredSnapshot);
 
       const activeCloud = cloudUserRef.current;
@@ -2225,6 +2330,7 @@ export default function App() {
         if (nextPayConfig) {
           await writeCloudOnlinePaymentConfig(activeCloud.uid, nextPayConfig).catch(() => {});
         }
+        await writeCloudSheetPrefs(activeCloud.uid, readLocalSheetPrefs()).catch(() => {});
       }
     },
     [persistState]
@@ -2705,6 +2811,7 @@ export default function App() {
           ...Array.from(syncedDeps.values()).map((d) => writeCloudTakaJoma(activeUid, d)),
           ...Array.from(syncedSales.values()).map((s) => writeCloudMonthlySales(activeUid, s)),
           ...(payConfigToSync ? [writeCloudOnlinePaymentConfig(activeUid, payConfigToSync)] : []),
+          writeCloudSheetPrefs(activeUid, readLocalSheetPrefs()),
         ]);
       }
 
@@ -3704,6 +3811,7 @@ export default function App() {
               onSelectMonth={(nextMonth) => setSelectedMonth(nextMonth || currentYearMonth())}
               onChangeScope={setReportScope}
               adjResetNonce={sheetAdjResetNonce}
+              onSheetPrefsChange={scheduleSheetPrefsCloudSync}
               onNavigateToDeposits={() => handleNavigate('settings', 'member_taka_joma')}
               onUpdateDeposit={handleUpdateDeposit}
               onUpdateDepositStatus={handleUpdateDepositStatus}

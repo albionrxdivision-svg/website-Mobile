@@ -1,6 +1,6 @@
 import { DepotAppState, OnlinePaymentConfig } from '../types/depot';
 
-export const WEBSITE_BASE_URL = 'https://netaichandroroy-droid.github.io/Netai-/';
+export const WEBSITE_BASE_URL = 'https://albionrxdivision-svg.github.io/website-Mobile/';
 
 export interface BankDirectoryItem {
   bnName: string;

@@ -1239,6 +1239,16 @@ export async function pushAllLocalStateToCloudDetailed(
     }
   }
 
+  const localSheetPrefs = readLocalSheetPrefs();
+  if (localSheetPrefs.salaryColLabel || Object.keys(localSheetPrefs.sheetAdjustments).length > 0) {
+    try {
+      await writeCloudSheetPrefs(uid, localSheetPrefs);
+      syncedCount++;
+    } catch {
+      failedCount++;
+    }
+  }
+
   return { syncedCount, failedCount };
 }
 
@@ -2010,6 +2020,72 @@ export async function writeCloudMemberAppLink(
   }
   await upsertCompliantDoc(uid, COL_APP_CONFIG, 'member_app_link', {
     downloadUrl: cleanUrl,
+  });
+}
+
+export interface LocalSheetPrefs {
+  salaryColLabel: string;
+  sheetAdjustments: Record<string, string>;
+  updatedAtMs: number;
+}
+
+const SHEET_ADJ_PREFIX = 'rangpur_depot_sheet_adj_v1:';
+const SHEET_SALARY_LABEL_KEY = 'rangpur_depot_salary_col_label_v1';
+
+export function readLocalSheetPrefs(): LocalSheetPrefs {
+  const sheetAdjustments: Record<string, string> = {};
+  let salaryColLabel = '';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      salaryColLabel = (localStorage.getItem(SHEET_SALARY_LABEL_KEY) || '').trim().slice(0, 40);
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(SHEET_ADJ_PREFIX)) {
+          const val = localStorage.getItem(key);
+          if (typeof val === 'string' && val.trim()) {
+            sheetAdjustments[key] = val;
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return {
+    salaryColLabel,
+    sheetAdjustments,
+    updatedAtMs: Date.now(),
+  };
+}
+
+export async function writeCloudSheetPrefs(
+  uid: string,
+  prefs?: Partial<LocalSheetPrefs>
+): Promise<void> {
+  const source = prefs || readLocalSheetPrefs();
+  const safeSalaryLabel = String(source.salaryColLabel || '').trim().slice(0, 40);
+  const cleanMap: Record<string, string> = {};
+  if (source.sheetAdjustments && typeof source.sheetAdjustments === 'object') {
+    for (const [k, v] of Object.entries(source.sheetAdjustments)) {
+      if (k.startsWith(SHEET_ADJ_PREFIX) && typeof v === 'string' && v.trim()) {
+        cleanMap[k] = v;
+      }
+    }
+  }
+  let sheetAdjustmentsJson = JSON.stringify(cleanMap);
+  if (sheetAdjustmentsJson.length > 100_000) {
+    // Trim oldest month keys only if payload exceeds Firestore rule cap (100k chars)
+    const keys = Object.keys(cleanMap).sort();
+    while (sheetAdjustmentsJson.length > 100_000 && keys.length > 0) {
+      const dropKey = keys.shift();
+      if (dropKey) delete cleanMap[dropKey];
+      sheetAdjustmentsJson = JSON.stringify(cleanMap);
+    }
+  }
+  await upsertCompliantDoc(uid, COL_APP_CONFIG, 'sheet_prefs', {
+    salaryColLabel: safeSalaryLabel,
+    sheetAdjustmentsJson,
+    updatedAtMs: Math.max(0, Math.round(Number(source.updatedAtMs) || Date.now())),
   });
 }
 

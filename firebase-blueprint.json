@@ -186,7 +186,7 @@
     },
     "AppSyncConfig": {
       "title": "AppSyncConfig",
-      "description": "Synced app configuration document (online_payment, member_app_link, admin_auth, drive_backup).",
+      "description": "Synced app configuration document (online_payment, member_app_link, admin_auth, drive_backup, sheet_prefs).",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
@@ -202,6 +202,9 @@
         "driveAutoBackupEnabled": { "type": "boolean" },
         "lastBackupAtMs": { "type": "number" },
         "lastBackupSummary": { "type": "string" },
+        "salaryColLabel": { "type": "string", "maxLength": 40 },
+        "sheetAdjustmentsJson": { "type": "string", "maxLength": 100000 },
+        "updatedAtMs": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

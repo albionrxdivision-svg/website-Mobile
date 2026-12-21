@@ -145,7 +145,13 @@ service cloud.firestore {
                 data.driveFileId is string && data.driveFileId.size() <= 200 &&
                 data.driveAutoBackupEnabled is bool &&
                 data.lastBackupAtMs is number && data.lastBackupAtMs >= 0 &&
-                data.lastBackupSummary is string && data.lastBackupSummary.size() <= 250)
+                data.lastBackupSummary is string && data.lastBackupSummary.size() <= 250) ||
+               (configId == 'sheet_prefs' &&
+                data.keys().hasAll(['userId', 'salaryColLabel', 'sheetAdjustmentsJson', 'updatedAtMs', 'createdAt', 'updatedAt']) &&
+                data.keys().hasOnly(['userId', 'salaryColLabel', 'sheetAdjustmentsJson', 'updatedAtMs', 'createdAt', 'updatedAt']) &&
+                data.salaryColLabel is string && data.salaryColLabel.size() <= 40 &&
+                data.sheetAdjustmentsJson is string && data.sheetAdjustmentsJson.size() <= 100000 &&
+                data.updatedAtMs is number && data.updatedAtMs >= 0)
              );
     }
 
@@ -357,6 +363,7 @@ service cloud.firestore {
                            'loginId', 'passwordHash', 'defaultPassword',
                            'driveConnected', 'driveEmail', 'driveFileId',
                            'driveAutoBackupEnabled', 'lastBackupAtMs', 'lastBackupSummary',
+                           'salaryColLabel', 'sheetAdjustmentsJson', 'updatedAtMs',
                            'updatedAt'
                          ]);
 

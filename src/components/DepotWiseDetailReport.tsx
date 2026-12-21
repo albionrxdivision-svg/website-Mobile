@@ -163,6 +163,7 @@ interface DepotWiseDetailReportProps {
   onUpdateDepositStatus?: (id: string, nextStatus: TakaJomaStatus) => Promise<void>;
   onDeleteDeposit?: (id: string) => Promise<void>;
   adjResetNonce?: number;
+  onSheetPrefsChange?: () => void;
 }
 
 export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
@@ -180,6 +181,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   onUpdateDepositStatus,
   onDeleteDeposit,
   adjResetNonce = 0,
+  onSheetPrefsChange,
 }) => {
   const [activeSheet, setActiveSheet] = useState<DepotSheetSubTab>('employee_dues');
   const [internalDepotFilterKey, setInternalDepotFilterKey] = useState<string>('ALL');
@@ -277,6 +279,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
         delete nextMonth[key];
       }
       saveMonthAdjustments(storageMonthKey, nextMonth);
+      onSheetPrefsChange?.();
       return {
         ...prev,
         [storageMonthKey]: nextMonth,
@@ -560,6 +563,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
     setSalaryColLabel(saved);
     setSalaryLabelDraft(saved);
     setEditingSalaryLabel(false);
+    onSheetPrefsChange?.();
   };
 
   const cancelSalaryLabelEdit = () => {

@@ -48,6 +48,8 @@ export interface DriveBackupPayload {
   monthlySales?: MonthlySalesRecord[];
   onlinePaymentConfig?: OnlinePaymentConfig;
   memberAppDownloadUrl?: string;
+  salaryColLabel?: string;
+  sheetAdjustments?: Record<string, string>;
 }
 
 export interface DriveBackupPrefs {
@@ -111,8 +113,27 @@ export function buildDriveBackupPayload(
   appState: DepotAppState,
   userEmail?: string
 ): DriveBackupPayload {
+  const sheetAdjustments: Record<string, string> = {};
+  let salaryColLabel = '';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      salaryColLabel = (localStorage.getItem('rangpur_depot_salary_col_label_v1') || '').trim();
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('rangpur_depot_sheet_adj_v1:')) {
+          const val = localStorage.getItem(k);
+          if (typeof val === 'string') {
+            sheetAdjustments[k] = val;
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+
   return {
-    formatVersion: 2,
+    formatVersion: 3,
     appName: 'RANGPUR DEPOT',
     exportedAtMs: Date.now(),
     exportedByEmail: userEmail || '',
@@ -128,6 +149,8 @@ export function buildDriveBackupPayload(
     monthlySales: appState.monthlySales,
     onlinePaymentConfig: appState.onlinePaymentConfig,
     memberAppDownloadUrl: appState.memberAppDownloadUrl || WEBSITE_BASE_URL,
+    ...(salaryColLabel ? { salaryColLabel } : {}),
+    ...(Object.keys(sheetAdjustments).length > 0 ? { sheetAdjustments } : {}),
   };
 }
 
