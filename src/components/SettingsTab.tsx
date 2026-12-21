@@ -155,6 +155,7 @@ interface SettingsTabProps {
   }) => Promise<void>;
   onImportBackupJson: (file: File) => Promise<void>;
   onExportBackupJson: () => void;
+  onDownloadBundleZip?: () => Promise<void>;
   onUpdateOnlinePayment: (config: OnlinePaymentConfig) => void;
   onAddTransaction: (tx: Omit<HisabTransaction, 'id'>) => Promise<void>;
   onSaveMember: (member: Omit<Member, 'id'>, editingId?: string) => Promise<void>;
@@ -243,6 +244,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onSyncDriveMetaToCloud,
   onImportBackupJson,
   onExportBackupJson,
+  onDownloadBundleZip,
   onUpdateOnlinePayment,
   onAddTransaction,
   onSaveMember,
@@ -308,6 +310,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [memberImportStatus, setMemberImportStatus] = useState('');
   const [memberImportError, setMemberImportError] = useState('');
   const [preResetRestoreBusy, setPreResetRestoreBusy] = useState(false);
+  const [downloadingBundleZip, setDownloadingBundleZip] = useState(false);
   const [preResetRestoreNotice, setPreResetRestoreNotice] = useState('');
 
   const [salesMemberId, setSalesMemberId] = useState('');
@@ -2708,6 +2711,32 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <Download className="h-4 w-4 text-[#34F59B]" />
                 <span>Export JSON Backup</span>
               </button>
+
+              {onDownloadBundleZip && (
+                <button
+                  type="button"
+                  disabled={downloadingBundleZip}
+                  onClick={async () => {
+                    if (downloadingBundleZip) return;
+                    setDownloadingBundleZip(true);
+                    try {
+                      await onDownloadBundleZip();
+                    } finally {
+                      setDownloadingBundleZip(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#00D4FF]/45 bg-[#00D4FF]/15 px-4 py-2 text-xs font-semibold text-[#00D4FF] hover:bg-[#00D4FF]/25 disabled:opacity-60 min-h-[42px] cursor-pointer"
+                >
+                  {downloadingBundleZip ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  <span>
+                    {downloadingBundleZip ? 'Packing ZIP...' : 'Download as .zip (Live + APK)'}
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

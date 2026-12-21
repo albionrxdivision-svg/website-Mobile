@@ -101,6 +101,7 @@ import {
   savePreResetSnapshot,
   shouldClearDirtySyncFlag,
 } from './utils/dataProtection';
+import { downloadLivePageAndApkBundleZip } from './utils/bundleZipExporter';
 import {
   hashPasswordPbkdf2,
   normalizeMemberCode,
@@ -3033,6 +3034,126 @@ export default function App() {
     }
   };
 
+  const handleDownloadBundleZip = async () => {
+    if (exportingBackupRef.current) return;
+    exportingBackupRef.current = true;
+    try {
+      let latestState = appStateRef.current;
+      let latestLocations = memberLocationsRef.current;
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        try {
+          const timeoutPromise = new Promise<null>((resolve) =>
+            window.setTimeout(() => resolve(null), 6000)
+          );
+          const serverSnap = await Promise.race([
+            fetchLatestCloudDepotSnapshot(activeUid),
+            timeoutPromise,
+          ]);
+          if (serverSnap) {
+            const mergedMembers = mergeCloudListPreservingLocal(
+              latestState.members,
+              serverSnap.members,
+              explicitlyDeletedIdsRef.current
+            );
+            const mergedSales = mergeCloudListPreservingLocal(
+              latestState.monthlySales,
+              serverSnap.monthlySales,
+              explicitlyDeletedIdsRef.current
+            );
+            const mergedTransactions = mergeCloudListPreservingLocal(
+              latestState.transactions,
+              serverSnap.transactions,
+              explicitlyDeletedIdsRef.current
+            );
+            const mergedDeposits = mergeCloudListPreservingLocal(
+              latestState.memberTakaJoma,
+              serverSnap.memberTakaJoma,
+              explicitlyDeletedIdsRef.current
+            );
+            latestState = {
+              ...latestState,
+              members: mergedMembers,
+              monthlySales: mergedSales,
+              transactions: mergedTransactions,
+              memberTakaJoma: mergedDeposits,
+            };
+            latestLocations = serverSnap.memberLocations;
+          }
+        } catch {
+          // Proceed with local state
+        }
+      }
+
+      const sheetAdjustments: Record<string, string> = {};
+      let salaryColLabel = 'Salary';
+      try {
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith('rangpur_depot_sheet_adj_v1:')) {
+            const val = localStorage.getItem(key);
+            if (typeof val === 'string') {
+              sheetAdjustments[key] = val;
+            }
+          }
+        }
+        salaryColLabel =
+          (localStorage.getItem('rangpur_depot_salary_col_label_v1') || '').trim() || 'Salary';
+      } catch {
+        // Ignore storage read errors
+      }
+
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(
+        now.getHours()
+      )}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+
+      const backupPayload = {
+        formatVersion: 3,
+        appName: 'RANGPUR DEPOT',
+        exportedAtMs: now.getTime(),
+        exportedAtIso: now.toISOString(),
+        summary: {
+          members: latestState.members.length,
+          transactions: latestState.transactions.length,
+          memberTakaJoma: latestState.memberTakaJoma.length,
+          monthlySales: latestState.monthlySales.length,
+          memberLocations: latestLocations.length,
+        },
+        transactions: latestState.transactions,
+        members: latestState.members,
+        memberTakaJoma: latestState.memberTakaJoma,
+        monthlySales: latestState.monthlySales,
+        onlinePaymentConfig: latestState.onlinePaymentConfig,
+        memberAppDownloadUrl: latestState.memberAppDownloadUrl || WEBSITE_BASE_URL,
+        sheetAdjustments,
+        salaryColLabel,
+        voicePrefs: voicePrefsRef.current,
+        memberLocations: latestLocations,
+      };
+
+      const result = await downloadLivePageAndApkBundleZip({
+        backupPayload,
+        livePageUrl: latestState.memberAppDownloadUrl || WEBSITE_BASE_URL,
+        stamp,
+      });
+
+      showPopup(
+        'ZIP Package Downloaded!',
+        result.includedApkBinary
+          ? `live-page/ + apk/ (RangpurDepot.apk ${(result.apkBytes / (1024 * 1024)).toFixed(1)} MB) + backup/`
+          : 'live-page/ + apk/ (download links) + backup/',
+        'success',
+        3200
+      );
+    } catch {
+      showPopup('ZIP Export Failed', 'Could not create the .zip package. Please try again.', 'error');
+    } finally {
+      exportingBackupRef.current = false;
+    }
+  };
+
   const handleLoadSampleData = async () => {
     const applySample = async () => {
       if (hasLocalDepotData(appStateRef.current)) {
@@ -3900,6 +4021,7 @@ export default function App() {
               onSyncDriveMetaToCloud={handleSyncDriveMetaToCloud}
               onImportBackupJson={handleImportBackupJson}
               onExportBackupJson={handleExportBackupJson}
+              onDownloadBundleZip={handleDownloadBundleZip}
               onUpdateOnlinePayment={handleUpdateOnlinePayment}
               onAddTransaction={handleAddTransaction}
               onSaveMember={handleSaveMember}

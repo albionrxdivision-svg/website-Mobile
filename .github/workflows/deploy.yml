@@ -202,15 +202,27 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cd ..
-          mkdir -p apk-out dist-pages/download
+          mkdir -p apk-out dist-pages/download zip-stage/live-page zip-stage/apk
           cp android/app/build/outputs/apk/debug/app-debug.apk apk-out/RangpurDepot.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk dist-pages/download/RangpurDepot.apk
+          cp -r dist-pages/. zip-stage/live-page/
+          cp apk-out/RangpurDepot.apk zip-stage/apk/RangpurDepot.apk
+          cp apk/index.html apk/APK-LINK.txt apk/README.txt zip-stage/apk/
+          cp live-page/LIVE-PAGE-URL.txt live-page/README.txt zip-stage/live-page/
+          (cd zip-stage && zip -r ../apk-out/RangpurDepot-LivePage-And-APK.zip live-page apk)
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: RangpurDepot-APK
           path: apk-out/RangpurDepot.apk
+          retention-days: 90
+
+      - name: Upload Live Page + APK ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RangpurDepot-LivePage-And-APK-ZIP
+          path: apk-out/RangpurDepot-LivePage-And-APK.zip
           retention-days: 90
 
       - name: Publish APK to GitHub Release (latest)
@@ -225,8 +237,11 @@ jobs:
 
             - Live Website: ${{ steps.site_meta.outputs.site_url }}
             - Direct APK Download: ${{ steps.site_meta.outputs.site_url }}download/RangpurDepot.apk
+            - Complete ZIP (`live-page/` + `apk/`): attached as `RangpurDepot-LivePage-And-APK.zip`
             - Built automatically on GitHub push via Capacitor + Gradle.
-          files: apk-out/RangpurDepot.apk
+          files: |
+            apk-out/RangpurDepot.apk
+            apk-out/RangpurDepot-LivePage-And-APK.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

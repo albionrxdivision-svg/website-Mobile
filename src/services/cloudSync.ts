@@ -766,20 +766,9 @@ export async function signInWithGoogleCloud(
     }
 
     if (code === 'auth/unauthorized-domain') {
-      // Layer 1: Try Google Identity Services OAuth -> signInWithCredential (bypasses Firebase Authorized Domains)
       const isDriveFlow = extraScopes.includes(GOOGLE_DRIVE_SCOPE);
-      try {
-        const loaded = await loadGoogleGsiScript();
-        if (loaded && (window as GoogleGsiWindow).google?.accounts?.oauth2?.initTokenClient) {
-          const gsiRes = await requestDriveAccessViaGsi(loginHintEmail, true);
-          if (gsiRes?.user) {
-            return gsiRes.user;
-          }
-        }
-      } catch {
-        // Fall through to Layer 2 Authorized Web Auth Bridge
-      }
-      // Layer 2: Use authorized Web Auth Bridge popup (requires bridge origin to be published & live)
+      // Go straight to the authorized Web Auth Bridge popup to preserve browser user activation
+      // and avoid a second origin_mismatch popup from GIS on unauthorized origins.
       try {
         return await signInWithGoogleViaWebBridge(loginHintEmail, isDriveFlow);
       } catch (bridgeErr: unknown) {
