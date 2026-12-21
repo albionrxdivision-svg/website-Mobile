@@ -275,7 +275,9 @@ function handleFirestoreError(
 
 if (typeof window !== 'undefined') {
   ensureFirebase();
-  void loadGoogleGsiScript();
+  if (shouldUseGsiForCurrentHost()) {
+    void loadGoogleGsiScript();
+  }
 }
 
 export function sanitizeId(rawId: string): string {
@@ -636,6 +638,22 @@ function isInsideIframe(): boolean {
   }
 }
 
+function shouldUseGsiForCurrentHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isNativeCapacitor() || isLocalEmbeddedAssetHost()) return false;
+  const host = window.location.hostname.toLowerCase();
+  // GIS initTokenClient requires the exact page origin in Google Cloud Authorized JavaScript origins.
+  // Firebase Auth signInWithPopup/Redirect routes via firebaseapp.com/__/auth/handler, so external
+  // hosts like *.github.io work with zero Error 400: origin_mismatch once added to Firebase Authorized domains.
+  return (
+    host.endsWith('.run.app') ||
+    host.endsWith('.firebaseapp.com') ||
+    host.endsWith('.web.app') ||
+    host === 'localhost' ||
+    host === '127.0.0.1'
+  );
+}
+
 export async function signInWithGoogleCloud(
   overrideWebsiteUrl?: string,
   loginHintEmail?: string,
@@ -890,7 +908,7 @@ export async function refreshDriveAccessTokenSilently(
   if (existing) return existing;
 
   const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId || '';
-  if (!clientId || isNativeCapacitor() || isLocalEmbeddedAssetHost()) {
+  if (!clientId || !shouldUseGsiForCurrentHost()) {
     return null;
   }
 
@@ -948,7 +966,7 @@ async function requestDriveAccessViaGsi(
 ): Promise<{ user: User; accessToken: string; driveEmail?: string } | null> {
   const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId || '';
   const oauth2 = (window as GoogleGsiWindow).google?.accounts?.oauth2;
-  if (!clientId || !oauth2?.initTokenClient || isNativeCapacitor() || isLocalEmbeddedAssetHost()) {
+  if (!clientId || !oauth2?.initTokenClient || !shouldUseGsiForCurrentHost()) {
     return null;
   }
 
@@ -1086,12 +1104,7 @@ export async function connectGoogleDriveOAuth(
   overrideWebsiteUrl?: string,
   loginHintEmail?: string
 ): Promise<{ user: User; accessToken: string; driveEmail?: string } | null> {
-  if (
-    !isNativeCapacitor() &&
-    !isLocalEmbeddedAssetHost() &&
-    typeof window !== 'undefined' &&
-    cachedAuth?.currentUser
-  ) {
+  if (shouldUseGsiForCurrentHost() && cachedAuth?.currentUser) {
     const loaded = await loadGoogleGsiScript();
     if (loaded && (window as GoogleGsiWindow).google?.accounts?.oauth2?.initTokenClient) {
       try {
