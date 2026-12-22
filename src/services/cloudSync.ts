@@ -2030,20 +2030,28 @@ export interface LocalSheetPrefs {
 }
 
 const SHEET_ADJ_PREFIX = 'rangpur_depot_sheet_adj_v1:';
-const SHEET_SALARY_LABEL_KEY = 'rangpur_depot_salary_col_label_v1';
+const SHEET_SALARY_LABEL_PREFIX = 'rangpur_depot_salary_col_label_v1:';
+const SHEET_WEEKLY_RANGES_PREFIX = 'rangpur_depot_weekly_ranges_v1:';
+const SHEET_NATIONAL_FORECAST_PREFIX = 'rangpur_depot_national_forecast_v1:';
 
 export function readLocalSheetPrefs(): LocalSheetPrefs {
   const sheetAdjustments: Record<string, string> = {};
-  let salaryColLabel = '';
   try {
     if (typeof localStorage !== 'undefined') {
-      salaryColLabel = (localStorage.getItem(SHEET_SALARY_LABEL_KEY) || '').trim().slice(0, 40);
       for (let i = 0; i < localStorage.length; i += 1) {
         const key = localStorage.key(i);
-        if (key && key.startsWith(SHEET_ADJ_PREFIX)) {
+        if (
+          key &&
+          (key.startsWith(SHEET_ADJ_PREFIX) ||
+            key.startsWith(SHEET_SALARY_LABEL_PREFIX) ||
+            key.startsWith(SHEET_WEEKLY_RANGES_PREFIX) ||
+            key.startsWith(SHEET_NATIONAL_FORECAST_PREFIX))
+        ) {
           const val = localStorage.getItem(key);
           if (typeof val === 'string' && val.trim()) {
-            sheetAdjustments[key] = val;
+            sheetAdjustments[key] = key.startsWith(SHEET_SALARY_LABEL_PREFIX)
+              ? val.trim().slice(0, 32)
+              : val;
           }
         }
       }
@@ -2052,7 +2060,7 @@ export function readLocalSheetPrefs(): LocalSheetPrefs {
     // Ignore storage read errors
   }
   return {
-    salaryColLabel,
+    salaryColLabel: '',
     sheetAdjustments,
     updatedAtMs: Date.now(),
   };
@@ -2063,12 +2071,18 @@ export async function writeCloudSheetPrefs(
   prefs?: Partial<LocalSheetPrefs>
 ): Promise<void> {
   const source = prefs || readLocalSheetPrefs();
-  const safeSalaryLabel = String(source.salaryColLabel || '').trim().slice(0, 40);
   const cleanMap: Record<string, string> = {};
   if (source.sheetAdjustments && typeof source.sheetAdjustments === 'object') {
     for (const [k, v] of Object.entries(source.sheetAdjustments)) {
-      if (k.startsWith(SHEET_ADJ_PREFIX) && typeof v === 'string' && v.trim()) {
-        cleanMap[k] = v;
+      if (
+        (k.startsWith(SHEET_ADJ_PREFIX) ||
+          k.startsWith(SHEET_SALARY_LABEL_PREFIX) ||
+          k.startsWith(SHEET_WEEKLY_RANGES_PREFIX) ||
+          k.startsWith(SHEET_NATIONAL_FORECAST_PREFIX)) &&
+        typeof v === 'string' &&
+        v.trim()
+      ) {
+        cleanMap[k] = k.startsWith(SHEET_SALARY_LABEL_PREFIX) ? v.trim().slice(0, 32) : v;
       }
     }
   }
@@ -2083,7 +2097,7 @@ export async function writeCloudSheetPrefs(
     }
   }
   await upsertCompliantDoc(uid, COL_APP_CONFIG, 'sheet_prefs', {
-    salaryColLabel: safeSalaryLabel,
+    salaryColLabel: '',
     sheetAdjustmentsJson,
     updatedAtMs: Math.max(0, Math.round(Number(source.updatedAtMs) || Date.now())),
   });

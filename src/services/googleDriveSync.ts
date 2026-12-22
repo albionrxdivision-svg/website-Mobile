@@ -114,16 +114,22 @@ export function buildDriveBackupPayload(
   userEmail?: string
 ): DriveBackupPayload {
   const sheetAdjustments: Record<string, string> = {};
-  let salaryColLabel = '';
   try {
     if (typeof localStorage !== 'undefined') {
-      salaryColLabel = (localStorage.getItem('rangpur_depot_salary_col_label_v1') || '').trim();
       for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('rangpur_depot_sheet_adj_v1:')) {
+        if (
+          k &&
+          (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
+            k.startsWith('rangpur_depot_salary_col_label_v1:') ||
+            k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
+            k.startsWith('rangpur_depot_national_forecast_v1:'))
+        ) {
           const val = localStorage.getItem(k);
-          if (typeof val === 'string') {
-            sheetAdjustments[k] = val;
+          if (typeof val === 'string' && val.trim()) {
+            sheetAdjustments[k] = k.startsWith('rangpur_depot_salary_col_label_v1:')
+              ? val.trim().slice(0, 32)
+              : val;
           }
         }
       }
@@ -149,7 +155,6 @@ export function buildDriveBackupPayload(
     monthlySales: appState.monthlySales,
     onlinePaymentConfig: appState.onlinePaymentConfig,
     memberAppDownloadUrl: appState.memberAppDownloadUrl || WEBSITE_BASE_URL,
-    ...(salaryColLabel ? { salaryColLabel } : {}),
     ...(Object.keys(sheetAdjustments).length > 0 ? { sheetAdjustments } : {}),
   };
 }

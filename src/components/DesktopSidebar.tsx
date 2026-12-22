@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   BarChart3,
+  CalendarDays,
   Cloud,
   Download,
   FileSpreadsheet,
@@ -10,6 +11,7 @@ import {
   LogOut,
   ReceiptText,
   Settings,
+  TrendingUp,
 } from 'lucide-react';
 import { PortalTab } from '../types/depot';
 
@@ -34,6 +36,8 @@ const SIDEBAR_ITEMS: Array<{
 }> = [
   { id: 'home', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'rangpur_report', label: 'Rangpur Depot Report', Icon: FileSpreadsheet },
+  { id: 'weekly_collection', label: 'Weekly Collection', Icon: CalendarDays },
+  { id: 'national_forecast', label: 'National Forecast', Icon: TrendingUp },
   { id: 'ledger', label: 'Transaction', Icon: ReceiptText },
   { id: 'reports', label: 'Reports', Icon: BarChart3 },
   { id: 'accounts', label: 'Accounts', Icon: Landmark },

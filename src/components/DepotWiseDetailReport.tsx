@@ -45,22 +45,32 @@ const ADJ_STORAGE_PREFIX = 'rangpur_depot_sheet_adj_v1';
 const SALARY_COL_LABEL_KEY = 'rangpur_depot_salary_col_label_v1';
 const DEFAULT_SALARY_COL_LABEL = 'Salary';
 
-function loadSalaryColLabel(): string {
+function getSalaryColLabelStorageKey(monthKey: string): string {
+  return `${SALARY_COL_LABEL_KEY}:${monthKey || 'ALL'}`;
+}
+
+function loadSalaryColLabel(monthKey: string): string {
   try {
-    const raw = (localStorage.getItem(SALARY_COL_LABEL_KEY) || '').trim();
+    const raw = (localStorage.getItem(getSalaryColLabelStorageKey(monthKey)) || '').trim();
     return raw || DEFAULT_SALARY_COL_LABEL;
   } catch {
     return DEFAULT_SALARY_COL_LABEL;
   }
 }
 
-function saveSalaryColLabel(label: string): string {
+function saveSalaryColLabel(monthKey: string, label: string): string {
   const clean = label.trim().slice(0, 32) || DEFAULT_SALARY_COL_LABEL;
+  const key = getSalaryColLabelStorageKey(monthKey);
   try {
     if (clean === DEFAULT_SALARY_COL_LABEL) {
-      localStorage.removeItem(SALARY_COL_LABEL_KEY);
+      const existing = (localStorage.getItem(key) || '').trim();
+      if (existing && existing !== DEFAULT_SALARY_COL_LABEL) {
+        localStorage.setItem(key, DEFAULT_SALARY_COL_LABEL);
+      } else {
+        localStorage.removeItem(key);
+      }
     } else {
-      localStorage.setItem(SALARY_COL_LABEL_KEY, clean);
+      localStorage.setItem(key, clean);
     }
   } catch {
     // Ignore storage errors
@@ -209,9 +219,6 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   const profileFilterBtnRef = useRef<HTMLButtonElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const [editAdjustments, setEditAdjustments] = useState<boolean>(false);
-  const [salaryColLabel, setSalaryColLabel] = useState<string>(loadSalaryColLabel);
-  const [editingSalaryLabel, setEditingSalaryLabel] = useState<boolean>(false);
-  const [salaryLabelDraft, setSalaryLabelDraft] = useState<string>(loadSalaryColLabel);
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [logDraft, setLogDraft] = useState<{
     date: string;
@@ -241,16 +248,29 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
     : scope === 'selected_month' && selectedMonth
       ? selectedMonth
       : 'ALL';
+
+  const [salaryColLabel, setSalaryColLabel] = useState<string>(() =>
+    loadSalaryColLabel(storageMonthKey)
+  );
+  const [editingSalaryLabel, setEditingSalaryLabel] = useState<boolean>(false);
+  const [salaryLabelDraft, setSalaryLabelDraft] = useState<string>(() =>
+    loadSalaryColLabel(storageMonthKey)
+  );
+
   const [adjustmentsMap, setAdjustmentsMap] = useState<
     Record<string, Record<string, EmployeeSheetAdjustment>>
   >(() => loadAllMonthAdjustments());
 
   useEffect(() => {
+    const nextSalaryLabel = loadSalaryColLabel(storageMonthKey);
+    setSalaryColLabel(nextSalaryLabel);
+    setSalaryLabelDraft(nextSalaryLabel);
+    setEditingSalaryLabel(false);
+  }, [storageMonthKey, adjResetNonce]);
+
+  useEffect(() => {
     if (adjResetNonce > 0) {
       setAdjustmentsMap(loadAllMonthAdjustments());
-      const nextSalaryLabel = loadSalaryColLabel();
-      setSalaryColLabel(nextSalaryLabel);
-      setSalaryLabelDraft(nextSalaryLabel);
       setEditAdjustments(false);
     }
   }, [adjResetNonce]);
@@ -570,7 +590,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   };
 
   const commitSalaryLabel = () => {
-    const saved = saveSalaryColLabel(salaryLabelDraft);
+    const saved = saveSalaryColLabel(storageMonthKey, salaryLabelDraft);
     setSalaryColLabel(saved);
     setSalaryLabelDraft(saved);
     setEditingSalaryLabel(false);

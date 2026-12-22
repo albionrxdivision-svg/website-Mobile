@@ -13,6 +13,8 @@ interface TopBarProps {
 const TAB_TITLES: Record<PortalTab, string> = {
   home: 'Dashboard',
   rangpur_report: 'Rangpur Depot Report',
+  weekly_collection: 'Weekly Collection',
+  national_forecast: 'National Forecast',
   ledger: 'Transaction',
   reports: 'Reports',
   accounts: 'Accounts',

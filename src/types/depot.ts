@@ -1,4 +1,12 @@
-export type PortalTab = 'home' | 'rangpur_report' | 'ledger' | 'reports' | 'accounts' | 'settings';
+export type PortalTab =
+  | 'home'
+  | 'rangpur_report'
+  | 'weekly_collection'
+  | 'national_forecast'
+  | 'ledger'
+  | 'reports'
+  | 'accounts'
+  | 'settings';
 
 export type SettingsSubPage =
   | 'main'
