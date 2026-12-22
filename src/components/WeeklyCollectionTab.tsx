@@ -221,6 +221,11 @@ function getDetailedRoleKey(designation: string | undefined): DetailedRoleKey {
   return 'OTHER';
 }
 
+function isMemberActive(member?: Member): boolean {
+  if (!member) return true;
+  return member.active !== false && member.isActive !== false;
+}
+
 function isLeaderRole(roleKey: DetailedRoleKey): boolean {
   return (
     roleKey === 'AM' ||
@@ -670,7 +675,11 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
     const map = new Map<string, Member>();
     for (const m of members) {
       const ck = normalizeCodeKey(m.code);
-      if (ck && !map.has(ck)) map.set(ck, m);
+      if (!ck) continue;
+      const prev = map.get(ck);
+      if (!prev || (!isMemberActive(prev) && isMemberActive(m))) {
+        map.set(ck, m);
+      }
     }
     return map;
   }, [members]);
@@ -679,7 +688,11 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
     const map = new Map<string, Member>();
     for (const m of members) {
       const nk = normalizeText(m.name).toLowerCase();
-      if (nk && !map.has(nk)) map.set(nk, m);
+      if (!nk) continue;
+      const prev = map.get(nk);
+      if (!prev || (!isMemberActive(prev) && isMemberActive(m))) {
+        map.set(nk, m);
+      }
     }
     return map;
   }, [members]);
@@ -738,6 +751,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
         depot?: string;
       }
     ) => {
+      if (matched && !isMemberActive(matched)) return;
       const codeRaw = normalizeText(matched?.code) || normalizeText(fallback?.code);
       const nameRaw = normalizeText(matched?.name) || normalizeText(fallback?.name);
       const ck = normalizeCodeKey(codeRaw);
@@ -818,6 +832,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
       const ck = normalizeCodeKey(s.code);
       const nk = normalizeText(s.name).toLowerCase();
       const matched = (ck && memberByCode.get(ck)) || (nk && memberByName.get(nk)) || undefined;
+      if (matched && !isMemberActive(matched)) continue;
       const rowKey = matched
         ? normalizeCodeKey(matched.code) || `member:${matched.id}`
         : ck || `name:${nk}`;
@@ -1228,6 +1243,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
         const ck = normalizeCodeKey(s.code);
         const nk = normalizeText(s.name).toLowerCase();
         const matched = (ck && memberByCode.get(ck)) || (nk && memberByName.get(nk)) || undefined;
+        if (matched && !isMemberActive(matched)) return null;
         const desig = normalizeText(matched?.designation) || normalizeText(s.designation);
         const roleKey = getDetailedRoleKey(desig);
         const rawDepot = normalizeText(matched?.depot) || normalizeText(s.depot);

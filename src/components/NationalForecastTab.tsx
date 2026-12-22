@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -46,6 +47,12 @@ interface StoredForecastConfig {
   targets: Record<string, number>;
 }
 
+interface MonthDayDef {
+  day: number;
+  label: string;
+  isFriday: boolean;
+}
+
 interface ForecastDisplayRow {
   rowKey: string;
   rowKind: 'member' | 'area_subtotal' | 'depot_subtotal';
@@ -60,6 +67,7 @@ interface ForecastDisplayRow {
   forecast: number;
   hasCustomTarget: boolean;
   collection: number;
+  dailyCollections: Record<number, number>;
   memberCount: number;
 }
 
@@ -200,6 +208,11 @@ function getDetailedRoleKey(designation: string | undefined): DetailedRoleKey {
   return 'OTHER';
 }
 
+function isMemberActive(member?: Member): boolean {
+  if (!member) return true;
+  return member.active !== false && member.isActive !== false;
+}
+
 function isLeaderRole(roleKey: DetailedRoleKey): boolean {
   return (
     roleKey === 'AM' ||
@@ -296,6 +309,40 @@ function writeStoredForecast(monthKey: string, cfg: StoredForecastConfig): void 
   }
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+function buildMonthDays(yearMonth: string): MonthDayDef[] {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || '').trim());
+  if (!m) return [];
+  const year = Number.parseInt(m[1], 10);
+  const monthIdx = Number.parseInt(m[2], 10) - 1;
+  if (!Number.isFinite(year) || !Number.isFinite(monthIdx) || monthIdx < 0 || monthIdx > 11) {
+    return [];
+  }
+  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+  const maxDay = Math.min(7, daysInMonth);
+  const monLabel = SHORT_MONTHS[monthIdx];
+  const yrShort = String(year).slice(-2);
+  const out: MonthDayDef[] = [];
+  for (let day = 1; day <= maxDay; day += 1) {
+    const dow = new Date(year, monthIdx, day).getDay();
+    out.push({
+      day,
+      label: `${day}-${monLabel}-${yrShort}`,
+      isFriday: dow === 5,
+    });
+  }
+  return out;
+}
+
+function addDailyMap(target: Record<number, number>, src: Record<number, number>): void {
+  for (const [k, v] of Object.entries(src)) {
+    if (!v) continue;
+    const day = Number(k);
+    target[day] = (target[day] || 0) + v;
+  }
+}
+
 function fmtNum(n: number): string {
   return Math.round(n).toLocaleString('en-IN');
 }
@@ -324,11 +371,13 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 }) => {
   const activeMonth = selectedMonth || currentYearMonth();
   const prevMonth = useMemo(() => shiftYearMonth(activeMonth, -1), [activeMonth]);
+  const monthDays = useMemo(() => buildMonthDays(activeMonth), [activeMonth]);
 
   const [depotFilter, setDepotFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<RoleFilterValue>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+  const [showDayWise, setShowDayWise] = useState(true);
   const [forecastConfig, setForecastConfig] = useState<StoredForecastConfig>(() =>
     readStoredForecast(activeMonth)
   );
@@ -380,7 +429,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     const map = new Map<string, Member>();
     for (const m of members) {
       const ck = normalizeCodeKey(m.code);
-      if (ck && !map.has(ck)) map.set(ck, m);
+      if (!ck) continue;
+      const prev = map.get(ck);
+      if (!prev || (!isMemberActive(prev) && isMemberActive(m))) {
+        map.set(ck, m);
+      }
     }
     return map;
   }, [members]);
@@ -389,7 +442,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     const map = new Map<string, Member>();
     for (const m of members) {
       const nk = normalizeText(m.name).toLowerCase();
-      if (nk && !map.has(nk)) map.set(nk, m);
+      if (!nk) continue;
+      const prev = map.get(nk);
+      if (!prev || (!isMemberActive(prev) && isMemberActive(m))) {
+        map.set(nk, m);
+      }
     }
     return map;
   }, [members]);
@@ -404,11 +461,15 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
   const monthApprovedSubs = useMemo(
     () =>
-      submissions.filter(
-        (s) =>
-          s.approvalStatus === 'APPROVED' &&
-          String(s.date || '').slice(0, 7) === activeMonth
-      ),
+      submissions.filter((s) => {
+        if (s.approvalStatus !== 'APPROVED') return false;
+        const dateStr = String(s.date || '').trim();
+        if (dateStr.slice(0, 7) !== activeMonth) return false;
+        const dm = /^\d{4}-\d{2}-(\d{2})/.exec(dateStr);
+        if (!dm) return false;
+        const day = Number.parseInt(dm[1], 10);
+        return Number.isFinite(day) && day >= 1 && day <= 7;
+      }),
     [submissions, activeMonth]
   );
 
@@ -435,6 +496,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         depot?: string;
       }
     ): ForecastDisplayRow | undefined => {
+      if (matched && !isMemberActive(matched)) return undefined;
       const codeRaw = normalizeText(matched?.code) || normalizeText(fallback?.code);
       const nameRaw = normalizeText(matched?.name) || normalizeText(fallback?.name);
       const ck = normalizeCodeKey(codeRaw);
@@ -468,6 +530,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         forecast: 0,
         hasCustomTarget: false,
         collection: 0,
+        dailyCollections: {},
         memberCount: 1,
       };
       map.set(rowKey, created);
@@ -511,6 +574,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       const ck = normalizeCodeKey(s.code);
       const nk = normalizeText(s.name).toLowerCase();
       const matched = (ck && memberByCode.get(ck)) || (nk && memberByName.get(nk)) || undefined;
+      if (matched && !isMemberActive(matched)) continue;
       const row = seedRow(matched, {
         code: s.code,
         name: s.name,
@@ -519,7 +583,15 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         depot: s.depot,
       });
       if (row) {
-        row.collection += Number(s.amount) || 0;
+        const amt = Number(s.amount) || 0;
+        row.collection += amt;
+        const dm = /^\d{4}-\d{2}-(\d{2})/.exec(String(s.date || '').trim());
+        if (dm) {
+          const day = Number.parseInt(dm[1], 10);
+          if (Number.isFinite(day) && day >= 1 && day <= 31) {
+            row.dailyCollections[day] = (row.dailyCollections[day] || 0) + amt;
+          }
+        }
       }
     }
 
@@ -631,6 +703,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     let grandPrevSales = 0;
     let grandForecast = 0;
     let grandCollection = 0;
+    const grandDaily: Record<number, number> = {};
     let baseStaffShownCount = 0;
     let leaderRowsShownCount = 0;
     const countedDirectRowKeys = new Set<string>();
@@ -641,6 +714,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       grandPrevSales += r.prevSales;
       grandForecast += r.forecast;
       grandCollection += r.collection;
+      addDailyMap(grandDaily, r.dailyCollections);
     };
 
     for (const depotKey of sortedDepotKeys) {
@@ -654,15 +728,18 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       let depotPrev = 0;
       let depotForecast = 0;
       let depotCollection = 0;
+      const depotDaily: Record<number, number> = {};
       for (const r of depotBaseAll) {
         depotPrev += r.prevSales;
         depotForecast += r.forecast;
         depotCollection += r.collection;
+        addDailyMap(depotDaily, r.dailyCollections);
       }
       for (const al of depotAreaLeaders) {
         depotPrev += al.prevSales;
         depotForecast += al.forecast;
         depotCollection += al.collection;
+        addDailyMap(depotDaily, al.dailyCollections);
       }
 
       const areaBuckets = new Map<
@@ -719,10 +796,12 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         let areaPrev = 0;
         let areaForecast = 0;
         let areaCollection = 0;
+        const areaDaily: Record<number, number> = {};
         for (const m of bucket.mpos) {
           areaPrev += m.prevSales;
           areaForecast += m.forecast;
           areaCollection += m.collection;
+          addDailyMap(areaDaily, m.dailyCollections);
         }
 
         const visibleMposInArea = showMpoRows
@@ -743,6 +822,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
               return a.name.localeCompare(b.name);
             });
             for (const al of bucket.leaders) {
+              const leaderDaily: Record<number, number> = {};
+              addDailyMap(leaderDaily, areaDaily);
+              addDailyMap(leaderDaily, al.dailyCollections);
               const leaderRow: ForecastDisplayRow = {
                 rowKey: `area-leader:${depotKey}:${bucket.label}:${al.rowKey}`,
                 rowKind: 'area_subtotal',
@@ -757,6 +839,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                 forecast: areaForecast + al.forecast,
                 hasCustomTarget: al.hasCustomTarget,
                 collection: areaCollection + al.collection,
+                dailyCollections: leaderDaily,
                 memberCount: bucket.mpos.length,
               };
               if (visibleMposInArea.length > 0 || matchesSearch(leaderRow) || roleFilter === 'AM_GROUP') {
@@ -784,6 +867,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
               forecast: areaForecast,
               hasCustomTarget: false,
               collection: areaCollection,
+              dailyCollections: areaDaily,
               memberCount: bucket.mpos.length,
             });
           }
@@ -816,6 +900,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
       if (showDepotLeaders && matchingDepotLeaders.length > 0) {
         for (const dl of matchingDepotLeaders) {
+          const dlDaily: Record<number, number> = {};
+          addDailyMap(dlDaily, depotDaily);
+          addDailyMap(dlDaily, dl.dailyCollections);
           const leaderRow: ForecastDisplayRow = {
             rowKey: `depot-leader:${depotKey}:${dl.rowKey}`,
             rowKind: 'depot_subtotal',
@@ -830,6 +917,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
             forecast: depotForecast + dl.forecast,
             hasCustomTarget: dl.hasCustomTarget,
             collection: depotCollection + dl.collection,
+            dailyCollections: dlDaily,
             memberCount: depotBaseAll.length,
           };
           if (depotRowsEmitted || matchesSearch(leaderRow) || roleFilter !== 'ALL') {
@@ -858,6 +946,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
           forecast: depotForecast,
           hasCustomTarget: false,
           collection: depotCollection,
+          dailyCollections: depotDaily,
           memberCount: depotBaseAll.length,
         });
       }
@@ -875,12 +964,14 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         forecast: grandForecast,
         collection: grandCollection,
         remaining: grandForecast - grandCollection,
+        daily: grandDaily,
       },
       displayedStaffCount: staffCountForFooter,
     };
   }, [allMemberRows, depotFilter, roleFilter, searchNorm, memberByCode, memberByName]);
 
   const handleExportCsv = () => {
+    const activeDays = showDayWise ? monthDays : [];
     const lines: string[] = [];
     lines.push(
       [
@@ -891,6 +982,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         'Role',
         `Last Month (${formatDisplayMonth(prevMonth)})`,
         'Forecast Target',
+        ...activeDays.map((d) => d.label),
         'Collection',
         'Remaining',
         'Achievement %',
@@ -909,6 +1001,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
           row.roleKey !== 'OTHER' ? ROLE_STYLES[row.roleKey].label : row.designation,
           Math.round(row.prevSales),
           Math.round(row.forecast),
+          ...activeDays.map((d) => Math.round(row.dailyCollections[d.day] || 0)),
           Math.round(row.collection),
           Math.round(rem),
           fmtPct(row.collection, row.forecast),
@@ -926,6 +1019,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         '',
         Math.round(totals.prevSales),
         Math.round(totals.forecast),
+        ...activeDays.map((d) => Math.round(totals.daily[d.day] || 0)),
         Math.round(totals.collection),
         Math.round(totals.remaining),
         fmtPct(totals.collection, totals.forecast),
@@ -943,6 +1037,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
   };
 
   const handleExportPng = () => {
+    const activeDays = showDayWise ? monthDays : [];
+    const dayStartCol = 7;
+    const dayEndCol = dayStartCol + activeDays.length;
     const headers = [
       'Depot',
       'Area',
@@ -951,11 +1048,24 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       'Role',
       'Last Month',
       'Forecast',
+      ...activeDays.map((d) => d.label),
       'Collection',
       'Remaining',
       'Ach. %',
     ];
-    const colWidths = [96, 118, 72, 200, 74, 102, 104, 102, 102, 68];
+    const colWidths = [
+      96,
+      118,
+      72,
+      196,
+      72,
+      98,
+      100,
+      ...activeDays.map(() => 74),
+      100,
+      98,
+      68,
+    ];
     const rowH = 28;
     const headerH = 68;
     const tableHeaderH = 34;
@@ -964,13 +1074,14 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     const tableW = colWidths.reduce((a, b) => a + b, 0);
     const canvasW = tableW + padX * 2;
     const canvasH = padY * 2 + headerH + tableHeaderH + (groupedRows.length + 1) * rowH + 16;
+    const scale = canvasW > 2400 ? 1.25 : 2;
 
     const canvas = document.createElement('canvas');
-    canvas.width = canvasW * 2;
-    canvas.height = canvasH * 2;
+    canvas.width = Math.round(canvasW * scale);
+    canvas.height = Math.round(canvasH * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.scale(2, 2);
+    ctx.scale(scale, scale);
 
     ctx.fillStyle = '#070E1A';
     ctx.fillRect(0, 0, canvasW, canvasH);
@@ -989,17 +1100,29 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     let y = padY + headerH;
     ctx.fillStyle = '#0D2240';
     ctx.fillRect(padX, y, tableW, tableHeaderH);
-    ctx.strokeStyle = '#243B5E';
-    ctx.strokeRect(padX, y, tableW, tableHeaderH);
 
-    ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
+    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
     let hx = padX;
     headers.forEach((h, i) => {
       const w = colWidths[i];
-      const rightAlign = i >= 5;
-      ctx.fillStyle = i === 6 ? '#00D4FF' : i === 7 ? '#34F59B' : '#D7E6F9';
-      ctx.textAlign = rightAlign ? 'right' : 'left';
-      ctx.fillText(h, rightAlign ? hx + w - 7 : hx + 7, y + 21);
+      const isDayCol = i >= dayStartCol && i < dayEndCol;
+      const dayDef = isDayCol ? activeDays[i - dayStartCol] : undefined;
+      if (isDayCol) {
+        ctx.fillStyle = dayDef?.isFriday ? '#FFFF00' : '#FFFFFF';
+        ctx.fillRect(hx, y, w, tableHeaderH);
+        ctx.strokeStyle = '#334155';
+        ctx.strokeRect(hx, y, w, tableHeaderH);
+        ctx.fillStyle = '#0A101D';
+        ctx.textAlign = 'center';
+        ctx.fillText(h, hx + w / 2, y + 21);
+      } else {
+        ctx.strokeStyle = '#243B5E';
+        ctx.strokeRect(hx, y, w, tableHeaderH);
+        const rightAlign = i >= 5;
+        ctx.fillStyle = i === 6 ? '#00D4FF' : i === dayEndCol ? '#34F59B' : '#D7E6F9';
+        ctx.textAlign = rightAlign ? 'right' : 'left';
+        ctx.fillText(h, rightAlign ? hx + w - 7 : hx + 7, y + 21);
+      }
       hx += w;
     });
     y += tableHeaderH;
@@ -1045,6 +1168,10 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         isNamedLeader ? style.label : isDepotSub || isAreaSub ? row.designation : style.label,
         fmtNum(row.prevSales),
         fmtNum(row.forecast),
+        ...activeDays.map((d) => {
+          const val = row.dailyCollections[d.day] || 0;
+          return val > 0 ? fmtNum(val) : '-';
+        }),
         fmtNum(row.collection),
         fmtNum(rem),
         fmtPct(row.collection, row.forecast),
@@ -1052,12 +1179,18 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
       ctx.font =
         isDepotSub || isAreaSub
-          ? 'bold 11.5px Inter, system-ui, sans-serif'
-          : '11.5px Inter, system-ui, sans-serif';
+          ? 'bold 11px Inter, system-ui, sans-serif'
+          : '11px Inter, system-ui, sans-serif';
 
       let cx = padX;
       cells.forEach((cell, cIdx) => {
         const w = colWidths[cIdx];
+        const isDayCol = cIdx >= dayStartCol && cIdx < dayEndCol;
+        const dayDef = isDayCol ? activeDays[cIdx - dayStartCol] : undefined;
+        if (isDayCol && dayDef?.isFriday) {
+          ctx.fillStyle = 'rgba(255, 255, 0, 0.08)';
+          ctx.fillRect(cx, y, w, rowH);
+        }
         const rightAlign = cIdx >= 5;
         ctx.textAlign = rightAlign ? 'right' : 'left';
         if (isNamedLeader && (cIdx === 3 || cIdx === 4)) {
@@ -1070,14 +1203,16 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
           ctx.fillStyle = style.canvasNameColor;
         } else if (cIdx === 6) {
           ctx.fillStyle = '#00D4FF';
-        } else if (cIdx === 7) {
+        } else if (isDayCol) {
+          ctx.fillStyle = cell !== '-' ? '#F0F7FF' : '#526B8A';
+        } else if (cIdx === dayEndCol) {
           ctx.fillStyle = row.collection > 0 ? '#34F59B' : '#64748B';
         } else {
           ctx.fillStyle = '#E2ECF9';
         }
-        const maxChars = Math.max(5, Math.floor((w - 12) / 6.7));
+        const maxChars = Math.max(5, Math.floor((w - 10) / 6.5));
         const text = cell.length > maxChars ? `${cell.slice(0, maxChars - 1)}…` : cell;
-        ctx.fillText(text, rightAlign ? cx + w - 7 : cx + (cIdx === 0 ? 10 : 7), y + 18);
+        ctx.fillText(text, rightAlign ? cx + w - 6 : cx + (cIdx === 0 ? 10 : 7), y + 18);
         cx += w;
       });
       y += rowH;
@@ -1087,7 +1222,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     ctx.fillRect(padX, y, tableW, rowH);
     ctx.strokeStyle = '#00D4FF';
     ctx.strokeRect(padX, y, tableW, rowH);
-    ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+    ctx.font = 'bold 11.5px Inter, system-ui, sans-serif';
 
     const footerCells = [
       'TOTAL',
@@ -1097,6 +1232,10 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       '',
       fmtNum(totals.prevSales),
       fmtNum(totals.forecast),
+      ...activeDays.map((d) => {
+        const val = totals.daily[d.day] || 0;
+        return val > 0 ? fmtNum(val) : '-';
+      }),
       fmtNum(totals.collection),
       fmtNum(totals.remaining),
       fmtPct(totals.collection, totals.forecast),
@@ -1107,8 +1246,8 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       const w = colWidths[cIdx];
       const rightAlign = cIdx >= 5;
       ctx.textAlign = rightAlign ? 'right' : 'left';
-      ctx.fillStyle = cIdx === 6 ? '#00D4FF' : cIdx === 7 ? '#34F59B' : '#FFFFFF';
-      ctx.fillText(cell, rightAlign ? fx + w - 7 : fx + 7, y + 19);
+      ctx.fillStyle = cIdx === 6 ? '#00D4FF' : cIdx === dayEndCol ? '#34F59B' : '#FFFFFF';
+      ctx.fillText(cell, rightAlign ? fx + w - 6 : fx + 7, y + 19);
       fx += w;
     });
 
@@ -1164,6 +1303,19 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowDayWise((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                showDayWise
+                  ? 'border-[#FFFF00]/70 bg-[#FFFF00]/15 text-[#FEF08A]'
+                  : 'border-[#243B5E] bg-[#0F1E34] text-[#D7E6F9] hover:border-[#00D4FF]'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              <span>Day-wise</span>
+            </button>
 
             <button
               type="button"
@@ -1348,38 +1500,125 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
           <div className="max-h-[calc(100vh-290px)] min-h-[320px] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
-                <tr className="bg-[#071A36] text-[#D7E6F9]">
-                  <th className="sticky top-0 left-0 z-30 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]">
-                    Depot
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Area
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Code
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Employee Name
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2.5 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Role
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Last Month
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right text-[#00D4FF] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Forecast
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right text-[#34F59B] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Collection
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Remaining
-                  </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-[#243B5E] px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                    Ach. %
-                  </th>
-                </tr>
+                {showDayWise ? (
+                  <>
+                    <tr className="bg-[#071A36] text-[#D7E6F9]">
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 left-0 z-30 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]"
+                      >
+                        Depot
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Area
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Code
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Employee Name
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Role
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Last Month
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-right text-[#00D4FF] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Forecast
+                      </th>
+                      <th
+                        colSpan={monthDays.length}
+                        className="sticky top-0 z-20 h-[30px] bg-[#0B2549] border-b border-r border-[#2B4C77] px-2.5 py-1 text-center text-[#34F59B] font-bold tracking-wide whitespace-nowrap"
+                      >
+                        Collection (1–7 {formatDisplayMonth(activeMonth)})
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-[#071A36] border-b border-l border-r border-[#243B5E] px-2.5 py-2 text-right text-[#34F59B] whitespace-nowrap shadow-[-2px_2px_6px_rgba(0,0,0,0.45)]"
+                      >
+                        Collection
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Remaining
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-[#071A36] border-b border-[#243B5E] px-2 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Ach. %
+                      </th>
+                    </tr>
+                    <tr>
+                      {monthDays.map((d) => (
+                        <th
+                          key={d.day}
+                          className={`sticky top-[30px] z-20 min-w-[78px] border-b border-r px-2 py-1.5 text-center font-bold whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.25)] ${
+                            d.isFriday
+                              ? 'bg-[#FFFF00] text-[#0A101D] border-[#9CA3AF]'
+                              : 'bg-[#FFFFFF] text-[#0A101D] border-[#CBD5E1]'
+                          }`}
+                        >
+                          {d.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </>
+                ) : (
+                  <tr className="bg-[#071A36] text-[#D7E6F9]">
+                    <th className="sticky top-0 left-0 z-30 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]">
+                      Depot
+                    </th>
+                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Area
+                    </th>
+                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Code
+                    </th>
+                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Employee Name
+                    </th>
+                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2.5 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Role
+                    </th>
+                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Last Month
+                    </th>
+                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right text-[#00D4FF] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Forecast
+                    </th>
+                    <th className="sticky top-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-[#071A36] border-b border-l border-r border-[#243B5E] px-2.5 py-2.5 text-right text-[#34F59B] whitespace-nowrap shadow-[-2px_2px_6px_rgba(0,0,0,0.45)]">
+                      Collection
+                    </th>
+                    <th className="sticky top-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Remaining
+                    </th>
+                    <th className="sticky top-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-[#071A36] border-b border-[#243B5E] px-2 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Ach. %
+                    </th>
+                  </tr>
+                )}
               </thead>
               <tbody>
                 {groupedRows.map((row) => {
@@ -1441,13 +1680,51 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                         <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
                           {fmtNum(row.forecast)}
                         </td>
-                        <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                        {showDayWise &&
+                          monthDays.map((d) => {
+                            const val = row.dailyCollections[d.day] || 0;
+                            return (
+                              <td
+                                key={d.day}
+                                className={`border-b border-r border-[#1D3252]/70 px-2 py-2 text-right font-mono-num whitespace-nowrap ${
+                                  d.isFriday ? 'bg-[#FFFF00]/[0.07]' : ''
+                                } ${val > 0 ? 'text-white' : 'text-[#64748B]'}`}
+                              >
+                                {val > 0 ? fmtNum(val) : '-'}
+                              </td>
+                            );
+                          })}
+                        <td
+                          className={`sticky right-[164px] z-10 w-[100px] min-w-[100px] max-w-[100px] border-b border-l border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap shadow-[-2px_0_6px_rgba(0,0,0,0.4)] ${
+                            isNamedLeader
+                              ? style.stickyBgClass
+                              : isDepotSub
+                                ? 'bg-[#0E3A5E]'
+                                : 'bg-[#123D2B]'
+                          }`}
+                        >
                           {fmtNum(row.collection)}
                         </td>
-                        <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                        <td
+                          className={`sticky right-[68px] z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap ${
+                            isNamedLeader
+                              ? style.stickyBgClass
+                              : isDepotSub
+                                ? 'bg-[#0E3A5E]'
+                                : 'bg-[#123D2B]'
+                          }`}
+                        >
                           {fmtNum(rem)}
                         </td>
-                        <td className="border-b border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#7DD3FC] whitespace-nowrap">
+                        <td
+                          className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-[#1D3252]/70 px-2 py-2 text-right font-mono-num text-[#7DD3FC] whitespace-nowrap ${
+                            isNamedLeader
+                              ? style.stickyBgClass
+                              : isDepotSub
+                                ? 'bg-[#0E3A5E]'
+                                : 'bg-[#123D2B]'
+                          }`}
+                        >
                           {pct}
                         </td>
                       </tr>
@@ -1502,17 +1779,35 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                           </span>
                         )}
                       </td>
+                      {showDayWise &&
+                        monthDays.map((d) => {
+                          const val = row.dailyCollections[d.day] || 0;
+                          return (
+                            <td
+                              key={d.day}
+                              className={`border-b border-r border-[#1D3252]/70 px-2 py-1.5 text-right font-mono-num whitespace-nowrap ${
+                                d.isFriday ? 'bg-[#FFFF00]/[0.06]' : ''
+                              } ${val > 0 ? 'text-[#F0F7FF] font-medium' : 'text-[#526B8A]'}`}
+                            >
+                              {val > 0 ? fmtNum(val) : '-'}
+                            </td>
+                          );
+                        })}
                       <td
-                        className={`border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap ${
+                        className={`sticky right-[164px] z-10 w-[100px] min-w-[100px] max-w-[100px] border-b border-l border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap shadow-[-2px_0_6px_rgba(0,0,0,0.4)] ${style.stickyBgClass} ${
                           row.collection > 0 ? 'text-[#34F59B] font-medium' : 'text-[#526B8A]'
                         }`}
                       >
                         {row.collection > 0 ? fmtNum(row.collection) : '-'}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num text-[#CBD9EB] whitespace-nowrap">
+                      <td
+                        className={`sticky right-[68px] z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num text-[#CBD9EB] whitespace-nowrap ${style.stickyBgClass}`}
+                      >
                         {fmtNum(rem)}
                       </td>
-                      <td className="border-b border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                      <td
+                        className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-[#1D3252]/70 px-2 py-1.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap ${style.stickyBgClass}`}
+                      >
                         {pct}
                       </td>
                     </tr>
@@ -1533,13 +1828,27 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                   <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
                     {fmtNum(totals.forecast)}
                   </td>
-                  <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  {showDayWise &&
+                    monthDays.map((d) => {
+                      const val = totals.daily[d.day] || 0;
+                      return (
+                        <td
+                          key={d.day}
+                          className={`sticky bottom-0 z-20 border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2 py-2.5 text-right font-mono-num whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)] ${
+                            d.isFriday ? 'bg-[#293518] text-[#FEF08A]' : 'bg-[#123159] text-white'
+                          }`}
+                        >
+                          {val > 0 ? fmtNum(val) : '-'}
+                        </td>
+                      );
+                    })}
+                  <td className="sticky bottom-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-[#123159] border-t-2 border-l border-r border-t-[#00D4FF] border-l-[#2B4C77] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap shadow-[-2px_-2px_6px_rgba(0,0,0,0.45)]">
                     {fmtNum(totals.collection)}
                   </td>
-                  <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
                     {fmtNum(totals.remaining)}
                   </td>
-                  <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-t-[#00D4FF] px-2.5 py-2.5 text-right font-mono-num text-[#7DD3FC] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-[#123159] border-t-2 border-t-[#00D4FF] px-2 py-2.5 text-right font-mono-num text-[#7DD3FC] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
                     {fmtPct(totals.collection, totals.forecast)}
                   </td>
                 </tr>
