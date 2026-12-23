@@ -14,8 +14,10 @@ import {
 import {
   buildDepotWiseReport,
   buildScopedMemberSummaries,
+  calculateDepotNetSummary,
   formatDisplayDate,
   formatTaka,
+  getSalesRecordAmount,
   todayIso,
 } from '../utils/depotCalculators';
 import { getDepotVisualTheme } from '../utils/depotThemes';
@@ -50,6 +52,54 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const today = useMemo(() => todayIso(), []);
   const [selectedDepotKey, setSelectedDepotKey] = useState<string>('ALL');
 
+  // Most recent previous month (< selectedMonth) that has sales or deposits
+  const previousMonthKey = useMemo(() => {
+    if (scope !== 'selected_month' || !selectedMonth) return null;
+    const months = new Set<string>();
+    for (const s of monthlySales) {
+      if (s.yearMonth && s.yearMonth < selectedMonth && getSalesRecordAmount(s) > 0) {
+        months.add(s.yearMonth);
+      }
+    }
+    for (const d of submissions) {
+      const ym = d.date ? d.date.slice(0, 7) : '';
+      if (ym && /^\d{4}-\d{2}$/.test(ym) && ym < selectedMonth) {
+        months.add(ym);
+      }
+    }
+    const sorted = Array.from(months).sort((a, b) => b.localeCompare(a));
+    return sorted[0] ?? null;
+  }, [monthlySales, submissions, selectedMonth, scope]);
+
+  // Previous month's unpaid Dues carried forward (never last month's Monthly Sales or Deposit)
+  const prevDuesByDepot = useMemo(() => {
+    if (!previousMonthKey || scope !== 'selected_month') {
+      return { total: 0, byDepotKey: new Map<string, { dues: number; row: ReturnType<typeof buildDepotWiseReport>[number] }>() };
+    }
+    const prevSummaries = buildScopedMemberSummaries(
+      members,
+      monthlySales,
+      submissions,
+      previousMonthKey,
+      'selected_month'
+    );
+    const prevDepotRows = buildDepotWiseReport(prevSummaries);
+    const byDepotKey = new Map<string, { dues: number; row: ReturnType<typeof buildDepotWiseReport>[number] }>();
+    for (const row of prevDepotRows) {
+      if (row.dues > 0) {
+        byDepotKey.set(row.key, { dues: row.dues, row });
+      }
+    }
+    const prevNet = calculateDepotNetSummary(
+      members,
+      monthlySales,
+      submissions,
+      previousMonthKey,
+      'selected_month'
+    );
+    return { total: prevNet.totalDues, byDepotKey };
+  }, [previousMonthKey, scope, members, monthlySales, submissions]);
+
   const depotWiseRows = useMemo(() => {
     const scopedSummaries = buildScopedMemberSummaries(
       members,
@@ -58,10 +108,47 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       selectedMonth,
       scope
     );
-    return buildDepotWiseReport(scopedSummaries).filter(
-      (row) => row.totalTpPlusVat > 0
+    const currentRows = buildDepotWiseReport(scopedSummaries);
+    if (scope !== 'selected_month' || prevDuesByDepot.byDepotKey.size === 0) {
+      return currentRows.filter((row) => row.totalTpPlusVat > 0 || row.approvedJoma > 0);
+    }
+
+    const seenKeys = new Set<string>();
+    const merged = currentRows.map((row) => {
+      seenKeys.add(row.key);
+      const carriedDues = prevDuesByDepot.byDepotKey.get(row.key)?.dues ?? 0;
+      const totalDueBase = carriedDues + row.totalTpPlusVat;
+      const dues = Math.max(0, totalDueBase - row.approvedJoma);
+      const advance = Math.max(0, row.approvedJoma - totalDueBase);
+      const collectionPercent =
+        totalDueBase > 0 ? Math.min(100, Math.round((row.approvedJoma / totalDueBase) * 100)) : 0;
+      return {
+        ...row,
+        dues,
+        advance,
+        collectionPercent,
+      };
+    });
+
+    // Include depots that still carry unpaid Dues from last month even if this month has 0 sales/deposits
+    for (const [key, entry] of prevDuesByDepot.byDepotKey.entries()) {
+      if (seenKeys.has(key)) continue;
+      merged.push({
+        ...entry.row,
+        totalTpSales: 0,
+        totalTpPlusVat: 0,
+        approvedJoma: 0,
+        pendingJoma: 0,
+        dues: entry.dues,
+        advance: 0,
+        collectionPercent: 0,
+      });
+    }
+
+    return merged.filter(
+      (row) => row.totalTpPlusVat > 0 || row.approvedJoma > 0 || row.dues > 0
     );
-  }, [members, monthlySales, submissions, selectedMonth, scope]);
+  }, [members, monthlySales, submissions, selectedMonth, scope, prevDuesByDepot]);
 
   const activeDepotIndex = useMemo(() => {
     if (selectedDepotKey === 'ALL') return -1;
@@ -83,13 +170,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         dues: activeDepotRow.dues,
       };
     }
+    const totalDues =
+      scope === 'selected_month'
+        ? Math.max(0, prevDuesByDepot.total + netSummary.totalSales - netSummary.totalDeposits)
+        : netSummary.totalDues;
     return {
       label: 'All Depots / Zones',
       monthlySales: netSummary.totalSales,
       deposit: netSummary.totalDeposits,
-      dues: netSummary.totalDues,
+      dues: totalDues,
     };
-  }, [activeDepotRow, netSummary]);
+  }, [activeDepotRow, netSummary, prevDuesByDepot, scope]);
 
   const todayStats = useMemo(() => {
     const todayTx = transactions.filter((t) => t.date === today);

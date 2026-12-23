@@ -19,7 +19,7 @@
     min-height: 100dvh;
     background-color: #070E1A;
     color: #F8FBFF;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .font-mono-num {
@@ -32,10 +32,19 @@
   }
 }
 
+@page {
+  size: legal landscape;
+  margin: 6mm;
+}
+
 @media print {
+  html,
   body {
     background: #ffffff !important;
     color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    overflow: visible !important;
   }
   .no-print {
     display: none !important;
@@ -44,6 +53,49 @@
     background: #ffffff !important;
     color: #0f172a !important;
     border-color: #cbd5e1 !important;
+  }
+  .stock-print-sheet,
+  .stock-print-sheet * {
+    position: static !important;
+    box-shadow: none !important;
+  }
+  .stock-print-sheet {
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  .stock-print-sheet table {
+    min-width: 0 !important;
+    width: 100% !important;
+    table-layout: auto !important;
+    font-size: 7px !important;
+    line-height: 1.15 !important;
+  }
+  .stock-print-sheet col {
+    width: auto !important;
+  }
+  .stock-print-sheet thead {
+    display: table-header-group !important;
+  }
+  .stock-print-sheet tfoot {
+    display: table-row-group !important;
+  }
+  .stock-print-sheet tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .stock-print-sheet th,
+  .stock-print-sheet td {
+    padding: 1.5px 2px !important;
+  }
+  .stock-print-sheet input {
+    border: none !important;
+    background: transparent !important;
+    font-size: 7px !important;
+    padding: 0 !important;
   }
 }
 

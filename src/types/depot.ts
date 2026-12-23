@@ -3,6 +3,7 @@ export type PortalTab =
   | 'rangpur_report'
   | 'weekly_collection'
   | 'national_forecast'
+  | 'store'
   | 'ledger'
   | 'reports'
   | 'accounts'

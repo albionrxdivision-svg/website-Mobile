@@ -6,6 +6,7 @@ import {
   Filter,
   ImageDown,
   Loader2,
+  Mail,
   Pencil,
   Search,
   Trash2,
@@ -40,6 +41,16 @@ import {
   ActiveDateRange,
   DateRangeCalendarPicker,
 } from './DateRangeCalendarPicker';
+import { ReportMailModal } from './ReportMailModal';
+import { refreshDriveAccessTokenSilently } from '../services/cloudSync';
+import {
+  ReportMailConfig,
+  buildRangpurDailyReportEmail,
+  getDhakaNowInfo,
+  readReportMailConfig,
+  sendGmailReportEmail,
+  writeReportMailConfig,
+} from '../services/reportMailService';
 
 const ADJ_STORAGE_PREFIX = 'rangpur_depot_sheet_adj_v1';
 const SALARY_COL_LABEL_KEY = 'rangpur_depot_salary_col_label_v1';
@@ -230,6 +241,9 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   } | null>(null);
   const [savingLogRow, setSavingLogRow] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [isMailModalOpen, setIsMailModalOpen] = useState(false);
+  const [mailConfig, setMailConfig] = useState<ReportMailConfig>(() => readReportMailConfig());
+  const autoMailBusyRef = useRef(false);
 
   const [activeDateRange, setActiveDateRange] = useState<ActiveDateRange | null>(null);
   const internalRangeChangeRef = useRef(false);
@@ -651,6 +665,65 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
   const hasAnyRows = reportData.rows.length > 0 || reportData.dateLogRows.length > 0;
 
+  // Sync mail config when cloud prefs reset/update
+  useEffect(() => {
+    setMailConfig(readReportMailConfig());
+  }, [adjResetNonce]);
+
+  // Daily auto-mail check (fires at or after configured Asia/Dhaka time while app is open & signed in)
+  useEffect(() => {
+    if (!mailConfig.enabled || mailConfig.recipients.length === 0 || !hasAnyRows) return;
+
+    const checkAndSend = async () => {
+      if (autoMailBusyRef.current) return;
+      const latest = readReportMailConfig();
+      if (!latest.enabled || latest.recipients.length === 0) return;
+
+      const now = getDhakaNowInfo();
+      if (latest.lastSentDate === now.isoDate) return;
+      if (now.hhmm < (latest.sendTime || '09:00')) return;
+
+      const token = await refreshDriveAccessTokenSilently();
+      if (!token) return;
+
+      autoMailBusyRef.current = true;
+      try {
+        const built = buildRangpurDailyReportEmail(reportData, storageMonthKey);
+        await sendGmailReportEmail({
+          accessToken: token,
+          to: latest.recipients,
+          subject: built.subject,
+          htmlBody: built.htmlBody,
+          textBody: built.textBody,
+          csvFilename: built.csvFilename,
+          csvContent: built.csvContent,
+        });
+        const updated: ReportMailConfig = {
+          ...latest,
+          lastSentDate: now.isoDate,
+          lastSentAtMs: Date.now(),
+          lastError: undefined,
+        };
+        writeReportMailConfig(updated);
+        setMailConfig(updated);
+        onSheetPrefsChange?.();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Auto mail failed.';
+        const updated: ReportMailConfig = { ...latest, lastError: msg };
+        writeReportMailConfig(updated);
+        setMailConfig(updated);
+      } finally {
+        autoMailBusyRef.current = false;
+      }
+    };
+
+    void checkAndSend();
+    const timer = window.setInterval(() => {
+      void checkAndSend();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [mailConfig.enabled, mailConfig.sendTime, mailConfig.recipients.length, hasAnyRows, reportData, storageMonthKey, onSheetPrefsChange]);
+
   return (
     <div className="space-y-3">
       {/* Control Header */}
@@ -752,6 +825,27 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <FileSpreadsheet className="h-4 w-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsMailModalOpen(true)}
+            title={
+              mailConfig.enabled && mailConfig.recipients.length > 0
+                ? `Daily Auto Mail ON (${mailConfig.sendTime} · ${mailConfig.recipients.length})`
+                : 'Daily Report Mail Settings'
+            }
+            aria-label="Daily Report Mail Settings"
+            className={`relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border bg-[#091322] hover:bg-[#13243C] cursor-pointer ${
+              mailConfig.enabled && mailConfig.recipients.length > 0
+                ? 'border-[#34F59B]/60 text-[#34F59B]'
+                : 'border-amber-400/45 text-amber-300'
+            }`}
+          >
+            <Mail className="h-4 w-4" />
+            {mailConfig.enabled && mailConfig.recipients.length > 0 && (
+              <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#34F59B] border border-[#091322]" />
             )}
           </button>
         </div>
@@ -1817,6 +1911,18 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
           )}
         </>
       )}
+
+      <ReportMailModal
+        isOpen={isMailModalOpen}
+        onClose={() => setIsMailModalOpen(false)}
+        config={mailConfig}
+        onChangeConfig={(next) => {
+          setMailConfig(next);
+          onSheetPrefsChange?.();
+        }}
+        reportData={reportData}
+        selectedMonth={storageMonthKey}
+      />
     </div>
   );
 };

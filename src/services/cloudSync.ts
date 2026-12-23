@@ -65,7 +65,8 @@ const RAW_FIRESTORE_DATABASE_ID = (
 export const FIRESTORE_DATABASE_ID = RAW_FIRESTORE_DATABASE_ID || '';
 export const DEFAULT_CLOUD_SYNC_EMAIL = 'albionrxdivision@gmail.com';
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-export const WORKSPACE_SCOPES = [GOOGLE_DRIVE_SCOPE] as const;
+export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+export const WORKSPACE_SCOPES = [GOOGLE_DRIVE_SCOPE, GMAIL_SEND_SCOPE] as const;
 
 export const DEFAULT_WEB_AUTH_BRIDGE_ORIGIN =
   'https://ais-pre-btgdmdznddcfkdqv5ri5nb-694116387771.asia-northeast1.run.app';
@@ -930,7 +931,7 @@ export async function refreshDriveAccessTokenSilently(
     try {
       const tokenClient = oauth2.initTokenClient({
         client_id: clientId,
-        scope: GOOGLE_DRIVE_SCOPE,
+        scope: WORKSPACE_SCOPES.join(' '),
         ...(cleanHint ? { hint: cleanHint } : {}),
         prompt: '',
         callback: (resp) => {
@@ -990,7 +991,7 @@ async function requestDriveAccessViaGsi(
     try {
       const tokenClient = oauth2.initTokenClient({
         client_id: clientId,
-        scope: `${GOOGLE_DRIVE_SCOPE} openid email profile`,
+        scope: `${WORKSPACE_SCOPES.join(' ')} openid email profile`,
         ...(cleanHint ? { hint: cleanHint } : {}),
         prompt: forceSelectAccount ? 'select_account' : '',
         callback: (resp) => {
@@ -2033,6 +2034,8 @@ const SHEET_ADJ_PREFIX = 'rangpur_depot_sheet_adj_v1:';
 const SHEET_SALARY_LABEL_PREFIX = 'rangpur_depot_salary_col_label_v1:';
 const SHEET_WEEKLY_RANGES_PREFIX = 'rangpur_depot_weekly_ranges_v1:';
 const SHEET_NATIONAL_FORECAST_PREFIX = 'rangpur_depot_national_forecast_v1:';
+const SHEET_REPORT_MAIL_PREFIX = 'rangpur_depot_report_mail_v1:';
+const SHEET_STORE_PREFIX = 'rangpur_depot_store_v1:';
 
 export function readLocalSheetPrefs(): LocalSheetPrefs {
   const sheetAdjustments: Record<string, string> = {};
@@ -2045,7 +2048,9 @@ export function readLocalSheetPrefs(): LocalSheetPrefs {
           (key.startsWith(SHEET_ADJ_PREFIX) ||
             key.startsWith(SHEET_SALARY_LABEL_PREFIX) ||
             key.startsWith(SHEET_WEEKLY_RANGES_PREFIX) ||
-            key.startsWith(SHEET_NATIONAL_FORECAST_PREFIX))
+            key.startsWith(SHEET_NATIONAL_FORECAST_PREFIX) ||
+            key.startsWith(SHEET_REPORT_MAIL_PREFIX) ||
+            key.startsWith(SHEET_STORE_PREFIX))
         ) {
           const val = localStorage.getItem(key);
           if (typeof val === 'string' && val.trim()) {
@@ -2078,7 +2083,9 @@ export async function writeCloudSheetPrefs(
         (k.startsWith(SHEET_ADJ_PREFIX) ||
           k.startsWith(SHEET_SALARY_LABEL_PREFIX) ||
           k.startsWith(SHEET_WEEKLY_RANGES_PREFIX) ||
-          k.startsWith(SHEET_NATIONAL_FORECAST_PREFIX)) &&
+          k.startsWith(SHEET_NATIONAL_FORECAST_PREFIX) ||
+          k.startsWith(SHEET_REPORT_MAIL_PREFIX) ||
+          k.startsWith(SHEET_STORE_PREFIX)) &&
         typeof v === 'string' &&
         v.trim()
       ) {

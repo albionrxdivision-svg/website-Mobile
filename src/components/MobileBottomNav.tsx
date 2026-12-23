@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   Home,
   Landmark,
+  Package,
   ReceiptText,
   Settings,
   TrendingUp,
@@ -27,6 +28,7 @@ const MOBILE_TABS: Array<{
   { id: 'rangpur_report', label: 'Rangpur', title: 'Rangpur Depot Report', Icon: FileSpreadsheet },
   { id: 'weekly_collection', label: 'Weekly', title: 'Weekly Collection', Icon: CalendarDays },
   { id: 'national_forecast', label: 'Forecast', title: 'National Forecast', Icon: TrendingUp },
+  { id: 'store', label: 'Stock', title: 'Stock', Icon: Package },
   { id: 'ledger', label: 'Ledger', title: 'Transaction', Icon: ReceiptText },
   { id: 'reports', label: 'Reports', Icon: BarChart3 },
   { id: 'accounts', label: 'Accounts', Icon: Landmark },
@@ -43,7 +45,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       aria-label="Mobile navigation"
       className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[#1D3252] bg-[#070E1A]/95 backdrop-blur-md pb-safe"
     >
-      <div className="mx-auto grid grid-cols-8 h-[58px] items-center">
+      <div className="mx-auto flex h-[58px] items-center overflow-x-auto no-scrollbar px-1">
         {MOBILE_TABS.map(({ id, label, title, Icon }) => {
           const isActive = activeTab === id;
           return (
@@ -52,7 +54,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               type="button"
               title={title || label}
               onClick={() => onSelectTab(id)}
-              className={`relative flex flex-col items-center justify-center min-h-[44px] min-w-0 px-0 transition-colors cursor-pointer ${
+              className={`relative flex flex-1 shrink-0 flex-col items-center justify-center min-h-[44px] min-w-[54px] px-1 transition-colors cursor-pointer ${
                 isActive ? 'text-[#00D4FF]' : 'text-[#8FA8C8] hover:text-[#F8FBFF]'
               }`}
             >

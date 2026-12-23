@@ -15,6 +15,7 @@ const TAB_TITLES: Record<PortalTab, string> = {
   rangpur_report: 'Rangpur Depot Report',
   weekly_collection: 'Weekly Collection',
   national_forecast: 'National Forecast',
+  store: 'Stock',
   ledger: 'Transaction',
   reports: 'Reports',
   accounts: 'Accounts',

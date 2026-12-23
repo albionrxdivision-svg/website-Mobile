@@ -123,7 +123,9 @@ export function buildDriveBackupPayload(
           (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
             k.startsWith('rangpur_depot_salary_col_label_v1:') ||
             k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-            k.startsWith('rangpur_depot_national_forecast_v1:'))
+            k.startsWith('rangpur_depot_national_forecast_v1:') ||
+            k.startsWith('rangpur_depot_report_mail_v1:') ||
+            k.startsWith('rangpur_depot_store_v1:'))
         ) {
           const val = localStorage.getItem(k);
           if (typeof val === 'string' && val.trim()) {

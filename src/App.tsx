@@ -26,6 +26,7 @@ import { SettingsPopupModal } from './components/SettingsPopupModal';
 import { SettingsTab } from './components/SettingsTab';
 import { PopupPayload, PopupVariant, SuccessPopup } from './components/SuccessPopup';
 import { NationalForecastTab } from './components/NationalForecastTab';
+import { StoreTab } from './components/StoreTab';
 import { WeeklyCollectionTab } from './components/WeeklyCollectionTab';
 import {
   appendSecurityAuditLog,
@@ -1154,7 +1155,9 @@ export default function App() {
                     if (
                       (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
                         k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-                        k.startsWith('rangpur_depot_national_forecast_v1:')) &&
+                        k.startsWith('rangpur_depot_national_forecast_v1:') ||
+                        k.startsWith('rangpur_depot_report_mail_v1:') ||
+                        k.startsWith('rangpur_depot_store_v1:')) &&
                       typeof v === 'string' &&
                       v.trim()
                     ) {
@@ -2293,7 +2296,9 @@ export default function App() {
             if (
               (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
                 k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-                k.startsWith('rangpur_depot_national_forecast_v1:')) &&
+                k.startsWith('rangpur_depot_national_forecast_v1:') ||
+                k.startsWith('rangpur_depot_report_mail_v1:') ||
+                k.startsWith('rangpur_depot_store_v1:')) &&
               typeof v === 'string'
             ) {
               localStorage.setItem(k, v);
@@ -2369,7 +2374,9 @@ export default function App() {
           if (
             (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
               k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-              k.startsWith('rangpur_depot_national_forecast_v1:')) &&
+              k.startsWith('rangpur_depot_national_forecast_v1:') ||
+              k.startsWith('rangpur_depot_report_mail_v1:') ||
+              k.startsWith('rangpur_depot_store_v1:')) &&
             typeof v === 'string'
           ) {
             try {
@@ -2801,7 +2808,9 @@ export default function App() {
                 if (
                   (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
                     k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-                    k.startsWith('rangpur_depot_national_forecast_v1:')) &&
+                    k.startsWith('rangpur_depot_national_forecast_v1:') ||
+                    k.startsWith('rangpur_depot_report_mail_v1:') ||
+                    k.startsWith('rangpur_depot_store_v1:')) &&
                   typeof v === 'string'
                 ) {
                   localStorage.setItem(k, v);
@@ -3016,7 +3025,9 @@ export default function App() {
             (key.startsWith('rangpur_depot_sheet_adj_v1:') ||
               key.startsWith('rangpur_depot_salary_col_label_v1:') ||
               key.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-              key.startsWith('rangpur_depot_national_forecast_v1:'))
+              key.startsWith('rangpur_depot_national_forecast_v1:') ||
+              key.startsWith('rangpur_depot_report_mail_v1:') ||
+              key.startsWith('rangpur_depot_store_v1:'))
           ) {
             const val = localStorage.getItem(key);
             if (typeof val === 'string' && val.trim()) {
@@ -3145,7 +3156,9 @@ export default function App() {
             (key.startsWith('rangpur_depot_sheet_adj_v1:') ||
               key.startsWith('rangpur_depot_salary_col_label_v1:') ||
               key.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-              key.startsWith('rangpur_depot_national_forecast_v1:'))
+              key.startsWith('rangpur_depot_national_forecast_v1:') ||
+              key.startsWith('rangpur_depot_report_mail_v1:') ||
+              key.startsWith('rangpur_depot_store_v1:'))
           ) {
             const val = localStorage.getItem(key);
             if (typeof val === 'string' && val.trim()) {
@@ -4015,6 +4028,14 @@ export default function App() {
               submissions={appState.memberTakaJoma}
               selectedMonth={selectedMonth}
               onSelectMonth={(nextMonth) => setSelectedMonth(nextMonth || currentYearMonth())}
+              adjResetNonce={sheetAdjResetNonce}
+              onSheetPrefsChange={scheduleSheetPrefsCloudSync}
+            />
+          )}
+
+          {activeTab === 'store' && (
+            <StoreTab
+              members={appState.members}
               adjResetNonce={sheetAdjResetNonce}
               onSheetPrefsChange={scheduleSheetPrefsCloudSync}
             />
