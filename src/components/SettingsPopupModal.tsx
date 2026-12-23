@@ -89,27 +89,27 @@ export function buildSettingsMenuItems(
       Icon: PhoneCall,
     },
     {
-      id: 'cloud_sync',
-      label: 'Google Account & Auto-Sync',
-      subtitle: cloudUser ? cloudUser.email || 'Connected' : 'Local mode',
-      badge: cloudUser ? 'Synced' : 'Local',
-      Icon: cloudUser ? Cloud : CloudOff,
+      id: 'backup_restore',
+      label: 'Export Backup',
+      subtitle: 'Export JSON backup, PNG report & restore',
+      badge: 'JSON',
+      Icon: Database,
     },
     {
       id: 'google_drive',
-      label: 'Google Drive Storage',
+      label: driveConnected ? 'Google Drive Saved' : 'Google Drive Backup',
       subtitle: driveConnected
         ? 'Drive connected · Save & restore backups'
         : 'Store & restore depot data in Google Drive',
-      badge: driveConnected ? 'Connected' : 'Drive',
+      badge: driveConnected ? 'Saved' : 'Drive',
       Icon: HardDrive,
     },
     {
-      id: 'backup_restore',
-      label: 'JSON Backup & Picture Export',
-      subtitle: 'Export PNG report, backup & restore JSON',
-      badge: 'JSON',
-      Icon: Database,
+      id: 'cloud_sync',
+      label: cloudUser ? 'Cloud Synced' : 'Cloud Sync (Local Mode)',
+      subtitle: cloudUser ? cloudUser.email || 'Connected' : 'Local mode',
+      badge: cloudUser ? 'Synced' : 'Local',
+      Icon: cloudUser ? Cloud : CloudOff,
     },
     {
       id: 'live_location',
@@ -182,30 +182,30 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Settings Menu"
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[86dvh] flex flex-col rounded-xl border border-[#1E3352] bg-[#0B1628] shadow-2xl overflow-hidden"
+        className="w-full max-w-lg max-h-[86dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Slim Popup Header matching Reports & TopBar proportions */}
-        <div className="flex h-[48px] items-center justify-between gap-3 border-b border-[#1D3252] bg-[#070E1A] px-3.5 shrink-0">
+        <div className="flex h-[48px] items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-3.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="text-sm font-bold text-[#F8FBFF]">Settings</h2>
+            <h2 className="text-sm font-bold text-black">Settings</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Settings menu"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#243B5E] bg-[#091322] text-[#9CB3D1] hover:text-[#F8FBFF] hover:border-[#00D4FF]/60 cursor-pointer"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-black hover:text-black hover:border-sky-300 hover:bg-sky-50 cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
         {/* Slim Flush Options List matching ReportsPopupModal */}
-        <div className="overflow-y-auto divide-y divide-[#1E3352] bg-[#091322]">
+        <div className="overflow-y-auto divide-y divide-slate-200 bg-white">
           {menuItems.map((item) => {
             const Icon = item.Icon;
             const isSelected = isSettingsTabActive && activeSubPage === item.id;
@@ -216,21 +216,21 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
                 onClick={() => onSelectSubPage(item.id)}
                 className={`flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors min-h-[42px] cursor-pointer ${
                   isSelected
-                    ? 'bg-[#132642] text-[#00D4FF]'
-                    : 'hover:bg-[#0F1E34] text-[#F8FBFF]'
+                    ? 'bg-sky-50 text-black'
+                    : 'hover:bg-slate-50 text-black'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md border border-[#243B5E] bg-[#0E1B2E] shrink-0">
-                    <Icon className="h-3.5 w-3.5 text-[#00D4FF]" />
+                  <div className={`flex h-7 w-7 items-center justify-center rounded-md border shrink-0 ${isSelected ? 'border-sky-200 bg-white' : 'border-slate-200 bg-slate-50'}`}>
+                    <Icon className="h-3.5 w-3.5 text-black" />
                   </div>
                   <p className="truncate text-xs sm:text-sm font-medium">{item.label}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-mono-num text-[11px] font-semibold text-[#738BA8]">
+                  <span className="font-mono-num text-[11px] font-semibold text-black">
                     {item.badge}
                   </span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[#657D9D]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-black" />
                 </div>
               </button>
             );

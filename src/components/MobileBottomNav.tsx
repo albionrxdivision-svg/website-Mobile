@@ -43,7 +43,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[#1D3252] bg-[#070E1A]/95 backdrop-blur-md pb-safe"
+      className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe"
     >
       <div className="mx-auto flex h-[58px] items-center overflow-x-auto no-scrollbar px-1">
         {MOBILE_TABS.map(({ id, label, title, Icon }) => {
@@ -55,13 +55,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               title={title || label}
               onClick={() => onSelectTab(id)}
               className={`relative flex flex-1 shrink-0 flex-col items-center justify-center min-h-[44px] min-w-[54px] px-1 transition-colors cursor-pointer ${
-                isActive ? 'text-[#00D4FF]' : 'text-[#8FA8C8] hover:text-[#F8FBFF]'
+                isActive ? 'text-black font-semibold' : 'text-black hover:text-black'
               }`}
             >
               <div className="relative">
                 <Icon className="h-[17px] w-[17px]" />
                 {id === 'ledger' && pendingDepositCount > 0 && (
-                  <span className="absolute -right-2 -top-1 font-mono-num text-[9px] font-bold text-amber-300">
+                  <span className="absolute -right-2 -top-1 font-mono-num text-[9px] font-bold text-black">
                     {pendingDepositCount}
                   </span>
                 )}

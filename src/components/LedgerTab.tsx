@@ -463,46 +463,12 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
 
   return (
     <div className="w-full">
-      <div className="w-full rounded-xl border border-[#1E3352] bg-[#0E1B2E] overflow-hidden divide-y divide-[#1E3352]">
-        {/* This Month's Summary */}
-        <section>
-          <div className="px-4 py-3.5 sm:px-5 border-b border-[#1E3352]">
-            <h2 className="text-base font-semibold text-[#F8FBFF]">
-              {scope === 'selected_month' ? "This Month's Summary" : 'All-Time Transaction Summary'}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-3 divide-x divide-[#1E3352] bg-[#091322]">
-            <div className="p-3 sm:p-4 min-w-0">
-              <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Total Income</p>
-              <p className="mt-1 truncate font-mono-num text-sm sm:text-lg font-bold text-[#34F59B]">
-                {formatTaka(monthSummary.income)}
-              </p>
-            </div>
-            <div className="p-3 sm:p-4 min-w-0">
-              <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Total Expense</p>
-              <p className="mt-1 truncate font-mono-num text-sm sm:text-lg font-bold text-[#FB7185]">
-                {formatTaka(monthSummary.expense)}
-              </p>
-            </div>
-            <div className="p-3 sm:p-4 min-w-0">
-              <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Net Balance</p>
-              <p
-                className={`mt-1 truncate font-mono-num text-sm sm:text-lg font-bold ${
-                  monthSummary.net >= 0 ? 'text-[#00D4FF]' : 'text-[#FB7185]'
-                }`}
-              >
-                {formatTaka(monthSummary.net)}
-              </p>
-            </div>
-          </div>
-        </section>
-
+      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         {/* Transaction Card */}
         <section className="p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[#F8FBFF]">Transaction Card</h2>
+              <h2 className="text-base font-semibold text-black">Transaction Card</h2>
 
               <button
                 type="button"
@@ -513,19 +479,19 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 title={filterName === 'ALL' ? 'Filter by name' : `Filtered: ${filterName}`}
                 className={`md:hidden inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer ${
                   filterName !== 'ALL'
-                    ? 'border-[#00D4FF]/60 bg-[#00D4FF]/15 text-[#00D4FF]'
-                    : 'border-[#1E3352] bg-[#091322] text-[#9CB3D1] hover:text-[#F8FBFF]'
+                    ? 'border-sky-300 bg-sky-50 text-black'
+                    : 'border-slate-200 bg-slate-50 text-black hover:text-black'
                 }`}
               >
                 <Filter className="h-3.5 w-3.5" />
               </button>
 
-              <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
+              <div className="flex items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
                 <button
                   type="button"
                   onClick={() => setTxViewMode('entries')}
                   className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    txViewMode === 'entries' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                    txViewMode === 'entries' ? 'bg-sky-50 text-black' : 'text-black hover:text-black'
                   }`}
                 >
                   All Entries
@@ -534,14 +500,14 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                   type="button"
                   onClick={() => setTxViewMode('code_wise')}
                   className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    txViewMode === 'code_wise' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                    txViewMode === 'code_wise' ? 'bg-sky-50 text-black' : 'text-black hover:text-black'
                   }`}
                 >
                   Code-Wise Total
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
+              <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
                 {(['all', ...PAYMENT_METHOD_FILTERS] as const).map((method) => (
                   <button
                     key={method}
@@ -549,8 +515,8 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     onClick={() => setFilterMethod(method)}
                     className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                       filterMethod === method
-                        ? 'bg-[#162B47] text-[#00D4FF]'
-                        : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                        ? 'bg-sky-50 text-black'
+                        : 'text-black hover:text-black'
                     }`}
                   >
                     {method === 'all' ? 'All' : method}
@@ -561,64 +527,29 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-[180px]">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search code, name, bank, slip..."
-                  className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-8 pr-3 py-1.5 text-xs text-[#F8FBFF] placeholder:text-[#657D9D] focus:border-[#00D4FF] focus:outline-none min-h-[38px]"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black placeholder:text-black focus:border-sky-500 focus:outline-none min-h-[38px]"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[38px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-black hover:bg-slate-100 min-h-[38px] cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5 text-[#00D4FF]" />
+                <Download className="h-3.5 w-3.5 text-black" />
                 <span>CSV</span>
               </button>
             </div>
           </div>
 
-          {/* Transaction Card Totals Bar (Total Code & Total Amount) */}
-          <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#1E3352] rounded-lg border border-[#1E3352] bg-[#091322] overflow-hidden">
-            <div className="px-3 py-2.5 min-w-0">
-              <p className="truncate text-[11px] text-[#9CB3D1]">Total Code</p>
-              <p className="mt-0.5 truncate font-mono-num text-sm sm:text-base font-bold text-[#00D4FF]">
-                {cardTotals.uniqueCodeCount} {cardTotals.uniqueCodeCount === 1 ? 'Code' : 'Codes'}
-              </p>
-              <p className="truncate text-[11px] text-[#738BA8]">
-                {cardTotals.rowCount} {cardTotals.rowCount === 1 ? 'entry' : 'entries'}
-              </p>
-            </div>
-            <div className="px-3 py-2.5 min-w-0">
-              <p className="truncate text-[11px] text-[#9CB3D1]">Total Income</p>
-              <p className="mt-0.5 truncate font-mono-num text-sm sm:text-base font-bold text-[#34F59B]">
-                {formatTaka(cardTotals.totalIncome)}
-              </p>
-            </div>
-            <div className="px-3 py-2.5 min-w-0">
-              <p className="truncate text-[11px] text-[#9CB3D1]">Total Expense</p>
-              <p className="mt-0.5 truncate font-mono-num text-sm sm:text-base font-bold text-[#FB7185]">
-                {formatTaka(cardTotals.totalExpense)}
-              </p>
-            </div>
-            <div className="px-3 py-2.5 min-w-0">
-              <p className="truncate text-[11px] text-[#9CB3D1]">Total Amount</p>
-              <p
-                className={`mt-0.5 truncate font-mono-num text-sm sm:text-base font-bold ${
-                  cardTotals.netAmount >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
-                }`}
-              >
-                {formatTaka(cardTotals.netAmount)}
-              </p>
-            </div>
-          </div>
-
           {filteredRows.length === 0 ? (
-            <div className="mt-6 text-center text-sm text-[#9CB3D1] py-6 space-y-2">
+            <div className="mt-6 text-center text-sm text-black py-6 space-y-2">
               <p>
                 No transactions recorded for this filter. Approve or submit Taka Joma, or switch to All Time.
               </p>
@@ -626,7 +557,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setFilterName('ALL')}
-                  className="inline-flex items-center rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1 text-xs font-medium text-[#00D4FF] hover:bg-[#162B47] cursor-pointer"
+                  className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-black hover:bg-sky-50 cursor-pointer"
                 >
                   Clear name filter ({filterName})
                 </button>
@@ -634,13 +565,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             </div>
           ) : txViewMode === 'code_wise' ? (
             <>
-              <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-[#1E3352]">
+              <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full border-collapse text-left text-xs sm:text-sm">
                   <thead>
-                    <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Date</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Code</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">
+                    <tr className="bg-slate-50 text-xs font-semibold text-black">
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Date</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Code</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">
                         <div className="inline-flex items-center gap-1.5">
                           <span>Name</span>
                           <button
@@ -652,40 +583,40 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                             title={filterName === 'ALL' ? 'Filter by name' : `Filtered: ${filterName}`}
                             className={`inline-flex h-5 w-5 items-center justify-center rounded transition-colors cursor-pointer ${
                               filterName !== 'ALL'
-                                ? 'bg-[#00D4FF]/20 text-[#00D4FF]'
-                                : 'text-[#9CB3D1] hover:bg-[#162B47] hover:text-[#F8FBFF]'
+                                ? 'bg-sky-100 text-black'
+                                : 'text-black hover:bg-sky-50 hover:text-black'
                             }`}
                           >
                             <Filter className="h-3 w-3" />
                           </button>
                         </div>
                       </th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Bank</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Slip</th>
-                      <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">Total Amount</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
+                      <th className="border-b border-slate-200 px-3 py-2.5 text-right">Total Amount</th>
                     </tr>
                   </thead>
                   <tbody>
                     {codeWiseRows.map((row) => (
-                      <tr key={row.key} className="hover:bg-[#13243C]/60">
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs text-[#9CB3D1] whitespace-nowrap">
+                      <tr key={row.key} className="hover:bg-slate-100/80">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                           {formatDisplayDate(row.latestDate)}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs font-semibold text-[#00D4FF] whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs font-semibold text-black whitespace-nowrap">
                           {row.code}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 font-medium text-[#F8FBFF]">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 font-medium text-black">
                           {row.name}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#D4E2F4]">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                           {row.banks}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                           {row.slipSummary}
                         </td>
                         <td
-                          className={`border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-bold whitespace-nowrap ${
-                            row.netAmount >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                          className={`border-b border-slate-200 px-3 py-2.5 text-right font-mono-num font-bold whitespace-nowrap ${
+                            row.netAmount >= 0 ? 'text-black' : 'text-black'
                           }`}
                         >
                           {formatTaka(row.netAmount)}
@@ -694,23 +625,23 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-[#091322] font-semibold text-[#F8FBFF]">
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs">Total</td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 font-mono-num text-xs text-[#00D4FF] whitespace-nowrap">
+                    <tr className="bg-slate-50 font-semibold text-black">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs">Total</td>
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                         {cardTotals.uniqueCodeCount} Codes
                       </td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                         {cardTotals.rowCount} Entries
                       </td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                         -
                       </td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                         All Codes Total
                       </td>
                       <td
-                        className={`border-t border-[#1E3352] px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
-                          cardTotals.netAmount >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                        className={`border-t border-slate-200 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
+                          cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                         }`}
                       >
                         {formatTaka(cardTotals.netAmount)}
@@ -720,37 +651,37 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 </table>
               </div>
 
-              <div className="md:hidden mt-4 divide-y divide-[#172842] rounded-lg border border-[#1E3352] bg-[#091322]/40">
+              <div className="md:hidden mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/80">
                 {codeWiseRows.map((row) => (
                   <div key={row.key} className="flex items-start justify-between gap-3 p-3">
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono-num text-xs font-bold text-[#00D4FF]">
+                        <span className="font-mono-num text-xs font-bold text-black">
                           {row.code !== '-' ? `Code ${row.code}` : 'No Code'}
                         </span>
-                        <span className="truncate text-sm font-semibold text-[#F8FBFF]">{row.name}</span>
+                        <span className="truncate text-sm font-semibold text-black">{row.name}</span>
                       </div>
-                      <p className="truncate text-xs text-[#9CB3D1]">
+                      <p className="truncate text-xs text-black">
                         {formatDisplayDate(row.latestDate)} · {row.banks}
                       </p>
-                      <p className="truncate text-[11px] text-[#738BA8]">{row.slipSummary}</p>
+                      <p className="truncate text-[11px] text-black">{row.slipSummary}</p>
                     </div>
                     <p
                       className={`font-mono-num text-sm font-bold shrink-0 ${
-                        row.netAmount >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                        row.netAmount >= 0 ? 'text-black' : 'text-black'
                       }`}
                     >
                       {formatTaka(row.netAmount)}
                     </p>
                   </div>
                 ))}
-                <div className="flex items-center justify-between gap-3 bg-[#091322] px-3 py-2.5 text-xs font-bold">
-                  <span className="text-[#F8FBFF]">
+                <div className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5 text-xs font-bold">
+                  <span className="text-black">
                     Total ({cardTotals.uniqueCodeCount} Codes · {cardTotals.rowCount} Entries)
                   </span>
                   <span
                     className={`font-mono-num text-sm ${
-                      cardTotals.netAmount >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                      cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                     }`}
                   >
                     {formatTaka(cardTotals.netAmount)}
@@ -760,13 +691,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             </>
           ) : (
             <>
-              <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-[#1E3352]">
+              <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full border-collapse text-left text-xs sm:text-sm">
                   <thead>
-                    <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Date</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Code</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">
+                    <tr className="bg-slate-50 text-xs font-semibold text-black">
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Date</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Code</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">
                         <div className="inline-flex items-center gap-1.5">
                           <span>Name</span>
                           <button
@@ -778,45 +709,45 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                             title={filterName === 'ALL' ? 'Filter by name' : `Filtered: ${filterName}`}
                             className={`inline-flex h-5 w-5 items-center justify-center rounded transition-colors cursor-pointer ${
                               filterName !== 'ALL'
-                                ? 'bg-[#00D4FF]/20 text-[#00D4FF]'
-                                : 'text-[#9CB3D1] hover:bg-[#162B47] hover:text-[#F8FBFF]'
+                                ? 'bg-sky-100 text-black'
+                                : 'text-black hover:bg-sky-50 hover:text-black'
                             }`}
                           >
                             <Filter className="h-3 w-3" />
                           </button>
                         </div>
                       </th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Bank</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Slip</th>
-                      <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Amount</th>
-                      <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">Action</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
+                      <th className="border-b border-r border-slate-200 px-3 py-2.5 text-right">Amount</th>
+                      <th className="border-b border-slate-200 px-3 py-2.5 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredRows.map((row) => {
                       const isIncome = row.type === 'income';
                       return (
-                        <tr key={row.id} className="hover:bg-[#13243C]/60">
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs text-[#9CB3D1] whitespace-nowrap">
+                        <tr key={row.id} className="hover:bg-slate-100/80">
+                          <td className="border-b border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                             {formatDisplayDate(row.date)}
                           </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs font-semibold text-[#00D4FF] whitespace-nowrap">
+                          <td className="border-b border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs font-semibold text-black whitespace-nowrap">
                             {row.code || '-'}
                           </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-[#F8FBFF]">
+                          <td className="border-b border-r border-slate-200 px-3 py-2.5 text-black">
                             <span className="inline-flex items-center gap-1.5 font-medium">
                               {isIncome ? (
-                                <ArrowDownLeft className="h-3.5 w-3.5 text-[#34F59B] shrink-0" />
+                                <ArrowDownLeft className="h-3.5 w-3.5 text-black shrink-0" />
                               ) : (
-                                <ArrowUpRight className="h-3.5 w-3.5 text-[#FB7185] shrink-0" />
+                                <ArrowUpRight className="h-3.5 w-3.5 text-black shrink-0" />
                               )}
                               <span>{row.name}</span>
                             </span>
                           </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#D4E2F4] whitespace-nowrap">
+                          <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
                             {row.bank}
                           </td>
-                          <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                          <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                             <SlipPhotoCell
                               slipHash={row.slipHash}
                               fallbackText={row.slip}
@@ -824,19 +755,19 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                             />
                           </td>
                           <td
-                            className={`border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
-                              isIncome ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                            className={`border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
+                              isIncome ? 'text-black' : 'text-black'
                             }`}
                           >
                             {isIncome ? '+' : '-'}
                             {formatTaka(row.amount)}
                           </td>
-                          <td className="border-b border-[#172842] px-3 py-2.5 text-right whitespace-nowrap">
+                          <td className="border-b border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => void handleDeleteCardRow(row)}
                               aria-label="Delete transaction"
-                              className="rounded-md p-1.5 text-[#738BA8] hover:text-[#FB7185] cursor-pointer"
+                              className="rounded-md p-1.5 text-black hover:text-black cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -846,34 +777,34 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     })}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-[#091322] font-semibold text-[#F8FBFF]">
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs">Total</td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 font-mono-num text-xs text-[#00D4FF] whitespace-nowrap">
+                    <tr className="bg-slate-50 font-semibold text-black">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs">Total</td>
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                         {cardTotals.uniqueCodeCount} Codes
                       </td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                         {cardTotals.rowCount} Entries
                       </td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                         -
                       </td>
-                      <td className="border-t border-r border-[#1E3352] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                         Total Amount
                       </td>
                       <td
-                        className={`border-t border-r border-[#1E3352] px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
-                          cardTotals.netAmount >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                        className={`border-t border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
+                          cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                         }`}
                       >
                         {formatTaka(cardTotals.netAmount)}
                       </td>
-                      <td className="border-t border-[#1E3352] px-3 py-2.5" />
+                      <td className="border-t border-slate-200 px-3 py-2.5" />
                     </tr>
                   </tfoot>
                 </table>
               </div>
 
-              <div className="md:hidden mt-4 divide-y divide-[#172842] rounded-lg border border-[#1E3352] bg-[#091322]/40">
+              <div className="md:hidden mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/80">
                 {filteredRows.map((row) => {
                   const isIncome = row.type === 'income';
                   return (
@@ -881,13 +812,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-1.5">
                           {row.code && (
-                            <span className="font-mono-num text-xs font-bold text-[#00D4FF] shrink-0">
+                            <span className="font-mono-num text-xs font-bold text-black shrink-0">
                               {row.code}
                             </span>
                           )}
-                          <p className="truncate text-sm font-medium text-[#F8FBFF]">{row.name}</p>
+                          <p className="truncate text-sm font-medium text-black">{row.name}</p>
                         </div>
-                        <p className="truncate text-xs text-[#9CB3D1]">
+                        <p className="truncate text-xs text-black">
                           {formatDisplayDate(row.date)} · {row.bank}
                         </p>
                         {(row.slipHash || row.slip) && (
@@ -903,7 +834,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                       <div className="flex items-center gap-1.5 shrink-0">
                         <p
                           className={`font-mono-num text-sm font-semibold ${
-                            isIncome ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                            isIncome ? 'text-black' : 'text-black'
                           }`}
                         >
                           {isIncome ? '+' : '-'}
@@ -913,7 +844,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                           type="button"
                           onClick={() => void handleDeleteCardRow(row)}
                           aria-label="Delete transaction"
-                          className="p-2 text-[#738BA8] hover:text-[#FB7185] cursor-pointer"
+                          className="p-2 text-black hover:text-black cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -921,13 +852,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     </div>
                   );
                 })}
-                <div className="flex items-center justify-between gap-3 bg-[#091322] px-3 py-2.5 text-xs font-bold">
-                  <span className="text-[#F8FBFF]">
+                <div className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5 text-xs font-bold">
+                  <span className="text-black">
                     Total ({cardTotals.uniqueCodeCount} Codes · {cardTotals.rowCount} Entries)
                   </span>
                   <span
                     className={`font-mono-num text-sm ${
-                      cardTotals.netAmount >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                      cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                     }`}
                   >
                     {formatTaka(cardTotals.netAmount)}
@@ -945,16 +876,16 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
           role="dialog"
           aria-label="Filter transactions by name"
           style={{ top: nameMenuPos.top, left: nameMenuPos.left }}
-          className="fixed z-50 w-[224px] rounded-lg border border-[#243B5E] bg-[#0E1B2E] p-1.5 text-left text-[#F8FBFF] shadow-2xl"
+          className="fixed z-50 w-[224px] rounded-lg border border-slate-200 bg-white p-1.5 text-left text-black shadow-2xl"
         >
           <div className="relative mb-1.5">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#738BA8]" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-black" />
             <input
               type="text"
               value={nameMenuSearch}
               onChange={(e) => setNameMenuSearch(e.target.value)}
               placeholder="Search name..."
-              className="w-full rounded border border-[#243B5E] bg-[#091322] py-1 pl-6 pr-2 text-[11px] text-[#F8FBFF] placeholder:text-[#657D9D] focus:border-[#00D4FF] focus:outline-none"
+              className="w-full rounded border border-slate-200 bg-slate-50 py-1 pl-6 pr-2 text-[11px] text-black placeholder:text-black focus:border-sky-500 focus:outline-none"
             />
           </div>
           <div className="max-h-56 overflow-y-auto space-y-0.5">
@@ -967,14 +898,14 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
               className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
                 filterName === 'ALL'
                   ? 'bg-[#0088CC] font-semibold text-white'
-                  : 'text-[#D4E2F4] hover:bg-[#162B47]'
+                  : 'text-black hover:bg-sky-50'
               }`}
             >
               <span>All Names</span>
               <span className="text-[10px] opacity-80">{availableNames.length}</span>
             </button>
             {menuFilteredNames.length === 0 ? (
-              <div className="px-2 py-2 text-center text-[11px] text-[#738BA8]">
+              <div className="px-2 py-2 text-center text-[11px] text-black">
                 No match found
               </div>
             ) : (
@@ -991,7 +922,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
                       selected
                         ? 'bg-[#0088CC] font-semibold text-white'
-                        : 'text-[#F8FBFF] hover:bg-[#162B47]'
+                        : 'text-black hover:bg-sky-50'
                     }`}
                   >
                     <span className="truncate">{name}</span>

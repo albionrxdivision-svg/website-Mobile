@@ -8,17 +8,17 @@
 
   html {
     font-family: var(--font-sans);
-    background-color: #070E1A;
-    color: #F8FBFF;
-    color-scheme: dark;
+    background-color: #f8fafc;
+    color: #000000;
+    color-scheme: light;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
-    background-color: #070E1A;
-    color: #F8FBFF;
+    background-color: #f8fafc;
+    color: #000000;
     overflow-x: clip;
   }
 
@@ -222,6 +222,116 @@
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
+
+@keyframes albionSlide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes albionColorWave {
+  0%,
+  100% {
+    color: #0ea5e9;
+    text-shadow:
+      0 1px 0 #0284c7,
+      0 2px 0 #0369a1,
+      0 3px 0 #075985,
+      0 4px 1px rgba(15, 23, 42, 0.28),
+      0 5px 7px rgba(2, 132, 199, 0.28);
+  }
+  20% {
+    color: #10b981;
+    text-shadow:
+      0 1px 0 #059669,
+      0 2px 0 #047857,
+      0 3px 0 #065f46,
+      0 4px 1px rgba(15, 23, 42, 0.28),
+      0 5px 7px rgba(5, 150, 105, 0.28);
+  }
+  40% {
+    color: #ef4444;
+    text-shadow:
+      0 1px 0 #dc2626,
+      0 2px 0 #b91c1c,
+      0 3px 0 #991b1b,
+      0 4px 1px rgba(15, 23, 42, 0.28),
+      0 5px 7px rgba(220, 38, 38, 0.28);
+  }
+  60% {
+    color: #8b5cf6;
+    text-shadow:
+      0 1px 0 #7c3aed,
+      0 2px 0 #6d28d9,
+      0 3px 0 #5b21b6,
+      0 4px 1px rgba(15, 23, 42, 0.28),
+      0 5px 7px rgba(124, 58, 237, 0.28);
+  }
+  80% {
+    color: #f97316;
+    text-shadow:
+      0 1px 0 #ea580c,
+      0 2px 0 #c2410c,
+      0 3px 0 #9a3412,
+      0 4px 1px rgba(15, 23, 42, 0.28),
+      0 5px 7px rgba(234, 88, 12, 0.28);
+  }
+}
+
+.albion-marquee-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+}
+
+.albion-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding-left: 100%;
+  padding-bottom: 2px;
+  will-change: transform;
+  animation: albionSlide 16s linear infinite;
+}
+
+.albion-marquee-wrap:hover .albion-marquee-track {
+  animation-play-state: paused;
+}
+
+.albion-char {
+  display: inline-block;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  -webkit-text-stroke: 0.3px rgba(15, 23, 42, 0.22);
+  color: #0ea5e9;
+  text-shadow:
+    0 1px 0 #0284c7,
+    0 2px 0 #0369a1,
+    0 3px 0 #075985,
+    0 4px 1px rgba(15, 23, 42, 0.28),
+    0 5px 7px rgba(2, 132, 199, 0.28);
+  animation: albionColorWave 3.2s linear infinite;
+}
+
+.albion-char:nth-child(12n + 1) { animation-delay: 0s; }
+.albion-char:nth-child(12n + 2) { animation-delay: 0.14s; }
+.albion-char:nth-child(12n + 3) { animation-delay: 0.28s; }
+.albion-char:nth-child(12n + 4) { animation-delay: 0.42s; }
+.albion-char:nth-child(12n + 5) { animation-delay: 0.56s; }
+.albion-char:nth-child(12n + 6) { animation-delay: 0.70s; }
+.albion-char:nth-child(12n + 7) { animation-delay: 0.84s; }
+.albion-char:nth-child(12n + 8) { animation-delay: 0.98s; }
+.albion-char:nth-child(12n + 9) { animation-delay: 1.12s; }
+.albion-char:nth-child(12n + 10) { animation-delay: 1.26s; }
+.albion-char:nth-child(12n + 11) { animation-delay: 1.40s; }
+.albion-char:nth-child(12n + 12) { animation-delay: 1.54s; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

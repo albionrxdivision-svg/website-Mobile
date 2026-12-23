@@ -169,28 +169,28 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Daily Report Mail Settings"
     >
-      <div className="w-full max-w-md rounded-2xl border border-[#1D3252] bg-[#0A1526] text-[#F8FBFF] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-slate-50 text-black shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#1D3252] bg-[#07162B] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#00D4FF]/40 bg-[#00D4FF]/10 text-[#00D4FF]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 text-black">
               <Mail className="h-4 w-4" />
             </div>
             <div>
               <h3 className="text-sm font-bold leading-tight">Daily Report Mail</h3>
-              <p className="text-[11px] text-[#8FA8C8]">Rangpur Depot · Day-Wise CSV</p>
+              <p className="text-[11px] text-black">Rangpur Depot · Day-Wise CSV</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close mail settings"
-            className="rounded-lg p-1.5 text-[#8FA8C8] hover:bg-[#132642] hover:text-white cursor-pointer"
+            className="rounded-lg p-1.5 text-black hover:bg-sky-50 hover:text-black cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -200,7 +200,7 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
         <div className="space-y-4 p-4 max-h-[75vh] overflow-y-auto">
           {/* Recipient Email List */}
           <div>
-            <label className="block text-xs font-semibold text-[#CBD9EB] mb-1.5">
+            <label className="block text-xs font-semibold text-black mb-1.5">
               Recipient Email Addresses
             </label>
             <div className="flex items-center gap-2">
@@ -218,36 +218,36 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
                   }
                 }}
                 placeholder="example@gmail.com"
-                className="flex-1 rounded-lg border border-[#243B5E] bg-[#07111F] px-3 py-2 text-xs text-[#F8FBFF] placeholder:text-[#5F7B9E] focus:border-[#00D4FF] focus:outline-none"
+                className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-black placeholder:text-black focus:border-sky-500 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleAddEmail}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#00D4FF] px-3 py-2 text-xs font-bold text-[#041423] hover:bg-[#38E0FF] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add</span>
               </button>
             </div>
-            {emailError && <p className="mt-1 text-[11px] text-[#FDA4AF]">{emailError}</p>}
+            {emailError && <p className="mt-1 text-[11px] text-black">{emailError}</p>}
 
             <div className="mt-2.5 space-y-1.5">
               {config.recipients.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-[#243B5E] bg-[#07111F]/60 px-3 py-2.5 text-center text-[11px] text-[#738BA8]">
+                <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-3 py-2.5 text-center text-[11px] text-black">
                   এখনো কোনো email যোগ করা হয়নি।
                 </p>
               ) : (
                 config.recipients.map((email) => (
                   <div
                     key={email}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#1D3252] bg-[#07111F] px-3 py-1.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
                   >
-                    <span className="truncate text-[#E2ECF9]">{email}</span>
+                    <span className="truncate text-black">{email}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveEmail(email)}
                       aria-label={`Remove ${email}`}
-                      className="text-[#8FA8C8] hover:text-[#FB7185] cursor-pointer"
+                      className="text-black hover:text-black cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -258,13 +258,13 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
           </div>
 
           {/* Schedule Controls */}
-          <div className="rounded-xl border border-[#1D3252] bg-[#07111F] p-3 space-y-2.5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#00D4FF]" />
+                <Clock className="h-4 w-4 text-black" />
                 <div>
-                  <p className="text-xs font-semibold text-[#F8FBFF]">Daily Auto Mail</p>
-                  <p className="text-[11px] text-[#8FA8C8]">Time zone: Asia/Dhaka</p>
+                  <p className="text-xs font-semibold text-black">Daily Auto Mail</p>
+                  <p className="text-[11px] text-black">Time zone: Asia/Dhaka</p>
                 </div>
               </div>
               <button
@@ -273,11 +273,11 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
                 aria-checked={config.enabled}
                 onClick={() => saveConfig({ ...config, enabled: !config.enabled })}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                  config.enabled ? 'bg-[#34F59B]' : 'bg-[#243B5E]'
+                  config.enabled ? 'bg-emerald-600' : 'bg-slate-300'
                 }`}
               >
                 <span
-                  className={`inline-block h-4 w-4 rounded-full bg-[#07111F] transition-transform ${
+                  className={`inline-block h-4 w-4 rounded-full bg-slate-50 transition-transform ${
                     config.enabled ? 'translate-x-6' : 'translate-x-1'
                   }`}
                 />
@@ -285,7 +285,7 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-1">
-              <label className="text-xs text-[#CBD9EB]" htmlFor="report-mail-time">
+              <label className="text-xs text-black" htmlFor="report-mail-time">
                 প্রতিদিন পাঠানোর সময়
               </label>
               <input
@@ -293,22 +293,22 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
                 type="time"
                 value={config.sendTime}
                 onChange={(e) => saveConfig({ ...config, sendTime: e.target.value || '09:00' })}
-                className="rounded-lg border border-[#243B5E] bg-[#0A1526] px-2.5 py-1 font-mono-num text-xs text-[#00D4FF] focus:border-[#00D4FF] focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono-num text-xs text-black focus:border-sky-500 focus:outline-none"
               />
             </div>
 
-            <p className="text-[11px] leading-relaxed text-[#7E99BA]">
+            <p className="text-[11px] leading-relaxed text-black">
               অ্যাপটি খোলা ও Google-এ signed in থাকলে প্রতিদিন {config.sendTime} (Asia/Dhaka)-এ রিপোর্ট অটোমেটিক পাঠানো হবে।
             </p>
           </div>
 
           {/* Gmail Connection Status */}
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#1D3252] bg-[#07111F] px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <div className="flex items-center gap-2 text-xs">
               <span
-                className={`h-2 w-2 rounded-full ${hasToken ? 'bg-[#34F59B]' : 'bg-amber-400'}`}
+                className={`h-2 w-2 rounded-full ${hasToken ? 'bg-emerald-600' : 'bg-amber-400'}`}
               />
-              <span className="text-[#CBD9EB]">
+              <span className="text-black">
                 {hasToken ? 'Gmail Ready' : 'Gmail permission needed'}
               </span>
             </div>
@@ -316,15 +316,15 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
               type="button"
               disabled={connecting}
               onClick={() => void handleConnectGmail()}
-              className="rounded-md border border-[#00D4FF]/50 bg-[#00D4FF]/10 px-2.5 py-1 text-[11px] font-semibold text-[#00D4FF] hover:bg-[#00D4FF]/20 disabled:opacity-60 cursor-pointer"
+              className="rounded-md border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-sky-100 disabled:opacity-60 cursor-pointer"
             >
               {connecting ? 'Connecting...' : hasToken ? 'Reconnect' : 'Connect Gmail'}
             </button>
           </div>
 
           {config.lastSentDate && (
-            <p className="text-[11px] text-[#8FA8C8]">
-              Last sent: <span className="font-mono-num text-[#34F59B]">{config.lastSentDate}</span>
+            <p className="text-[11px] text-black">
+              Last sent: <span className="font-mono-num text-black">{config.lastSentDate}</span>
             </p>
           )}
 
@@ -332,8 +332,8 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
             <div
               className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
                 statusMsg.type === 'ok'
-                  ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#6EE7B7]'
-                  : 'border-[#FB7185]/40 bg-[#FB7185]/10 text-[#FDA4AF]'
+                  ? 'border-emerald-300 bg-emerald-50 text-[#6EE7B7]'
+                  : 'border-rose-200 bg-rose-50 text-black'
               }`}
             >
               {statusMsg.type === 'ok' ? (
@@ -348,7 +348,7 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
           {/* Explicit Confirmation Step before sending email */}
           {showConfirmSend && (
             <div className="rounded-xl border border-amber-400/50 bg-amber-500/10 p-3 space-y-2">
-              <p className="text-xs font-semibold text-amber-200">
+              <p className="text-xs font-semibold text-black">
                 নিচের {config.recipients.length} টি email-এ {selectedMonth || 'current'} মাসের Rangpur Depot Report এখনই পাঠাবেন?
               </p>
               <p className="text-[11px] text-amber-100/80 break-all">
@@ -358,14 +358,14 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowConfirmSend(false)}
-                  className="rounded-lg border border-[#243B5E] bg-[#0F1E34] px-3 py-1.5 text-xs font-medium text-[#CBD9EB] hover:bg-[#172C4A] cursor-pointer"
+                  className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-medium text-black hover:bg-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleConfirmSendNow()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#34F59B] px-3 py-1.5 text-xs font-bold text-[#041D14] hover:bg-[#5EF8AF] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-[#041D14] hover:bg-[#5EF8AF] cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Confirm & Send</span>
@@ -376,11 +376,11 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between gap-2 border-t border-[#1D3252] bg-[#07162B] px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#243B5E] bg-[#0F1E34] px-3 py-2 text-xs font-medium text-[#CBD9EB] hover:border-[#00D4FF] cursor-pointer"
+            className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-medium text-black hover:border-sky-500 cursor-pointer"
           >
             Close
           </button>
@@ -391,7 +391,7 @@ export const ReportMailModal: React.FC<ReportMailModalProps> = ({
               setStatusMsg(null);
               setShowConfirmSend(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-3.5 py-2 text-xs font-bold text-[#041423] hover:bg-[#38E0FF] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
           >
             {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             <span>{sending ? 'Sending...' : 'Send Report Now'}</span>

@@ -726,25 +726,38 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Control Header */}
-      <div className="no-print flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm sm:text-base font-bold text-[#F8FBFF]">
-            {reportData.depotDisplayName} Depot Report
-          </h3>
-          {reportData.pendingCount > 0 && (
+      {/* Single-Line Serial Control Header */}
+      <div className="no-print flex flex-nowrap items-center gap-1.5 overflow-x-auto px-2 sm:px-3 pt-2 pb-1">
+        <h3 className="text-xs sm:text-sm font-bold text-black whitespace-nowrap shrink-0">
+          {reportData.depotDisplayName} Depot Report
+        </h3>
+
+        {/* Compact 3-Sheet Switcher */}
+        <div className="inline-flex flex-nowrap items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 p-0.5 shrink-0">
+          {(
+            [
+              { id: 'employee_dues', label: '1. Employee-wise Dues & Collection' },
+              { id: 'day_wise_collection', label: '2. Day Wise Bank Collection' },
+              { id: 'date_wise_log', label: '3. Date-wise Bank Collection' },
+            ] as const
+          ).map((tab) => (
             <button
+              key={tab.id}
               type="button"
-              onClick={onNavigateToDeposits}
-              className="rounded border border-amber-400/50 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+              onClick={() => setActiveSheet(tab.id)}
+              className={`rounded px-1.5 py-0.5 h-[26px] text-[10.5px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                activeSheet === tab.id
+                  ? 'border border-sky-500 bg-sky-100 text-black shadow-2xs'
+                  : 'border border-transparent bg-transparent text-black hover:bg-white'
+              }`}
             >
-              {reportData.pendingCount} pending verification (৳{fmtNum(reportData.pendingAmount)}) — Review
+              {tab.label}
             </button>
-          )}
+          ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onSelectMonth && (
+        {onSelectMonth && (
+          <div className="shrink-0">
             <DateRangeCalendarPicker
               selectedMonth={selectedMonth}
               scope={scope}
@@ -763,54 +776,56 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
               }}
               onChangeRange={(nextRange) => setActiveDateRange(nextRange)}
             />
-          )}
-
-          {reportData.availableDepots.length > 1 && (
-            <select
-              aria-label="Select depot for detailed report"
-              value={depotFilterKey}
-              onChange={(e) => setDepotFilterKey(e.target.value)}
-              className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[34px] cursor-pointer"
-            >
-              <option value="ALL">All Region</option>
-              {reportData.availableDepots.map((d) => (
-                <option key={d.key} value={d.key}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search code / name / area..."
-              className="w-44 sm:w-52 rounded-lg border border-[#243B5E] bg-[#091322] pl-8 pr-7 py-1.5 text-xs text-[#F8FBFF] placeholder:text-[#738BA8] focus:border-[#00D4FF] focus:outline-none min-h-[34px]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
           </div>
+        )}
 
+        {reportData.availableDepots.length > 1 && (
+          <select
+            aria-label="Select depot for detailed report"
+            value={depotFilterKey}
+            onChange={(e) => setDepotFilterKey(e.target.value)}
+            className="h-[30px] rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-black focus:border-sky-500 focus:outline-none shrink-0 cursor-pointer"
+          >
+            <option value="ALL">All Region</option>
+            {reportData.availableDepots.map((d) => (
+              <option key={d.key} value={d.key}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <div className="relative shrink-0">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-black" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search code / name / area..."
+            className="h-[30px] w-36 sm:w-40 rounded-md border border-slate-200 bg-slate-50 pl-6 pr-6 text-[11px] text-black placeholder:text-black focus:border-sky-500 focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-black hover:text-black cursor-pointer"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-nowrap items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={handleExportPng}
             disabled={!hasAnyRows}
             title="Sheet PNG"
             aria-label="Sheet PNG"
-            className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-[#00D4FF]/45 bg-[#091322] text-[#00D4FF] hover:bg-[#13243C] disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-sky-300 bg-slate-50 text-black hover:bg-slate-100 disabled:opacity-50 shrink-0 cursor-pointer"
           >
-            <ImageDown className="h-4 w-4" />
+            <ImageDown className="h-3.5 w-3.5" />
           </button>
 
           <button
@@ -819,12 +834,12 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
             disabled={!hasAnyRows || exportingExcel}
             title={exportingExcel ? 'Downloading Excel (3 Sheets)...' : 'Excel (3 Sheets)'}
             aria-label="Excel (3 Sheets)"
-            className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-[#34F59B]/45 bg-[#091322] text-[#34F59B] hover:bg-[#13243C] disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-emerald-300 bg-slate-50 text-black hover:bg-slate-100 disabled:opacity-50 shrink-0 cursor-pointer"
           >
             {exportingExcel ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <FileSpreadsheet className="h-4 w-4" />
+              <FileSpreadsheet className="h-3.5 w-3.5" />
             )}
           </button>
 
@@ -837,80 +852,62 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                 : 'Daily Report Mail Settings'
             }
             aria-label="Daily Report Mail Settings"
-            className={`relative inline-flex h-[34px] w-[34px] items-center justify-center rounded-lg border bg-[#091322] hover:bg-[#13243C] cursor-pointer ${
+            className={`relative inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border bg-slate-50 hover:bg-slate-100 shrink-0 cursor-pointer ${
               mailConfig.enabled && mailConfig.recipients.length > 0
-                ? 'border-[#34F59B]/60 text-[#34F59B]'
-                : 'border-amber-400/45 text-amber-300'
+                ? 'border-emerald-300 text-black'
+                : 'border-amber-400/45 text-black'
             }`}
           >
-            <Mail className="h-4 w-4" />
+            <Mail className="h-3.5 w-3.5" />
             {mailConfig.enabled && mailConfig.recipients.length > 0 && (
-              <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#34F59B] border border-[#091322]" />
+              <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-600 border border-white" />
             )}
           </button>
-        </div>
-      </div>
 
-      {/* 3-Sheet Tab Switcher matching the 3 screenshots */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#1E3352] bg-[#091322] p-1">
-          {(
-            [
-              { id: 'employee_dues', label: '1. Employee-wise Dues & Collection' },
-              { id: 'day_wise_collection', label: '2. Day Wise Bank Collection' },
-              { id: 'date_wise_log', label: '3. Date-wise Bank Collection' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveSheet(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                activeSheet === tab.id
-                  ? 'bg-[#162B47] text-[#00D4FF]'
-                  : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {activeSheet === 'employee_dues' && hasAnyRows && (
-          <div className="flex items-center gap-1.5">
+          {activeSheet === 'employee_dues' && hasAnyRows && (
             <button
               type="button"
               onClick={() => setEditAdjustments((v) => !v)}
               title={editAdjustments ? 'Done Editing' : 'Edit Opening / Adjustments'}
               aria-label={editAdjustments ? 'Done Editing' : 'Edit Opening / Adjustments'}
               aria-pressed={editAdjustments}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border cursor-pointer transition-colors ${
+              className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border shrink-0 cursor-pointer transition-colors ${
                 editAdjustments
-                  ? 'border-[#34F59B] bg-[#34F59B]/15 text-[#34F59B]'
-                  : 'border-[#243B5E] bg-[#091322] text-[#D4E2F4] hover:border-[#00D4FF] hover:text-[#00D4FF]'
+                  ? 'border-emerald-500 bg-emerald-50 text-black'
+                  : 'border-slate-200 bg-slate-50 text-black hover:border-sky-500 hover:bg-slate-100'
               }`}
             >
               {editAdjustments ? (
-                <Check className="h-4 w-4" />
+                <Check className="h-3.5 w-3.5" />
               ) : (
-                <Pencil className="h-4 w-4" />
+                <Pencil className="h-3.5 w-3.5" />
               )}
             </button>
-          </div>
+          )}
+        </div>
+
+        {reportData.pendingCount > 0 && (
+          <button
+            type="button"
+            onClick={onNavigateToDeposits}
+            className="h-[30px] rounded border border-amber-400/60 bg-amber-50 px-2 text-[10.5px] font-semibold text-black hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {reportData.pendingCount} pending (৳{fmtNum(reportData.pendingAmount)})
+          </button>
         )}
       </div>
 
       {!hasAnyRows ? (
-        <div className="rounded-lg border border-[#1E3352] bg-[#091322] px-4 py-8 text-center text-sm text-[#9CB3D1]">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-black">
           No members, sales, or collections found for this period. Add members or submit collections by Code to populate the report.
         </div>
       ) : (
         <>
           {/* SHEET 1: Employee-wise Dues & Collection Report */}
           {activeSheet === 'employee_dues' && (
-            <div className="rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm overflow-hidden">
+            <div className="rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
               {/* Top Navy Banner */}
-              <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
+              <div className="bg-slate-50 px-4 py-2 text-center border-b border-slate-400">
                 <span className="text-sm sm:text-lg font-bold tracking-tight text-[#00B0F0]">
                   Albion Rx Brand {reportData.depotDisplayName} —{' '}
                 </span>
@@ -922,20 +919,20 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
               <div className="max-h-[72dvh] overflow-auto">
                 <table className="w-full min-w-[980px] border-separate border-spacing-0 text-[11px] sm:text-xs">
                   <thead>
-                    <tr className="bg-[#071A36] text-white font-bold">
-                      <th className="sticky top-0 left-0 z-30 w-[42px] min-w-[42px] max-w-[42px] sm:w-[60px] sm:min-w-[60px] sm:max-w-[60px] bg-[#071A36] border-b border-r border-slate-400 px-1 sm:px-2 py-1.5 text-center whitespace-nowrap">
+                    <tr className="bg-slate-100 text-black font-bold">
+                      <th className="sticky top-0 left-0 z-30 w-[42px] min-w-[42px] max-w-[42px] sm:w-[60px] sm:min-w-[60px] sm:max-w-[60px] bg-slate-50 border-b border-r border-slate-400 px-1 sm:px-2 py-1.5 text-center whitespace-nowrap">
                         Code
                       </th>
-                      <th className="sticky top-0 left-[42px] sm:left-[60px] z-30 w-[96px] min-w-[96px] max-w-[96px] sm:w-[168px] sm:min-w-[168px] sm:max-w-[168px] bg-[#071A36] border-b border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(7,26,54,0.35)]">
+                      <th className="sticky top-0 left-[42px] sm:left-[60px] z-30 w-[96px] min-w-[96px] max-w-[96px] sm:w-[168px] sm:min-w-[168px] sm:max-w-[168px] bg-slate-50 border-b border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(7,26,54,0.35)]">
                         Name
                       </th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Designation</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Area</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Opening Blance</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Sales</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Total</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Return</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Designation</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">Area</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Opening Blance</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Sales</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Total</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Return</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">
                         {editingSalaryLabel ? (
                           <div className="inline-flex items-center justify-end gap-1">
                             <input
@@ -955,7 +952,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                               }}
                               onBlur={commitSalaryLabel}
                               aria-label="Edit column name"
-                              className="w-[88px] rounded border border-[#00D4FF] bg-[#0B2347] px-1.5 py-0.5 text-right text-[11px] font-semibold text-white outline-none"
+                              className="w-[88px] rounded border border-sky-500 bg-sky-50 px-1.5 py-0.5 text-right text-[11px] font-semibold text-black outline-none"
                             />
                             <button
                               type="button"
@@ -963,7 +960,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                               onClick={commitSalaryLabel}
                               title="Save"
                               aria-label="Save column name"
-                              className="inline-flex h-5 w-5 items-center justify-center rounded bg-[#34F59B]/20 text-[#34F59B] hover:bg-[#34F59B]/35 cursor-pointer"
+                              className="inline-flex h-5 w-5 items-center justify-center rounded bg-emerald-100 text-black hover:bg-emerald-600/35 cursor-pointer"
                             >
                               <Check className="h-3 w-3" />
                             </button>
@@ -973,7 +970,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                               onClick={cancelSalaryLabelEdit}
                               title="Cancel"
                               aria-label="Cancel editing column name"
-                              className="inline-flex h-5 w-5 items-center justify-center rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/35 cursor-pointer"
+                              className="inline-flex h-5 w-5 items-center justify-center rounded bg-rose-500/20 text-black hover:bg-rose-500/35 cursor-pointer"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -989,19 +986,19 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                               }}
                               title={`Edit "${salaryColLabel}" name`}
                               aria-label={`Edit ${salaryColLabel} name`}
-                              className="inline-flex h-4 w-4 items-center justify-center rounded text-cyan-300/80 hover:bg-white/15 hover:text-[#00D4FF] cursor-pointer transition-colors"
+                              className="inline-flex h-4 w-4 items-center justify-center rounded text-black hover:bg-white/15 hover:text-black cursor-pointer transition-colors"
                             >
                               <Pencil className="h-3 w-3" />
                             </button>
                           </div>
                         )}
                       </th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Settalment</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Others</th>
-                      <th className="sticky top-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-[#071A36] border-b border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right whitespace-normal sm:whitespace-nowrap leading-tight shadow-[-3px_0_6px_rgba(7,26,54,0.35)]">
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Settalment</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2 py-1.5 text-right whitespace-nowrap">Others</th>
+                      <th className="sticky top-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-slate-50 border-b border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right whitespace-normal sm:whitespace-nowrap leading-tight shadow-[-3px_0_6px_rgba(7,26,54,0.35)]">
                         Bank Collection
                       </th>
-                      <th className="sticky top-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-[#071A36] border-b border-slate-400 px-1 sm:px-2 py-1.5 text-right text-red-400 whitespace-normal sm:whitespace-nowrap leading-tight">
+                      <th className="sticky top-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-slate-50 border-b border-slate-400 px-1 sm:px-2 py-1.5 text-right text-black whitespace-normal sm:whitespace-nowrap leading-tight">
                         Dues Blance
                       </th>
                     </tr>
@@ -1017,14 +1014,14 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         !isDepotLeader &&
                         isAmDesignation(row.designation);
                       const rowBg = isRegionSub
-                        ? 'bg-[#33C5E8] font-bold text-slate-950'
+                        ? 'bg-[#33C5E8] font-bold text-black'
                         : isAreaSub
-                          ? 'bg-[#92D050] font-bold text-slate-950'
+                          ? 'bg-[#92D050] font-bold text-black'
                           : isDepotLeader
-                            ? 'bg-[#9FC5E8] font-semibold text-slate-950 hover:bg-[#8AB6E0]'
+                            ? 'bg-[#9FC5E8] font-semibold text-black hover:bg-[#8AB6E0]'
                             : isAm
-                              ? 'bg-[#C6E0B4] font-semibold text-slate-950 hover:bg-[#B4D49E]'
-                              : 'bg-white text-slate-900 hover:bg-slate-50';
+                              ? 'bg-[#C6E0B4] font-semibold text-black hover:bg-[#B4D49E]'
+                              : 'bg-white text-black hover:bg-slate-50';
                       const stickyCellBg = isRegionSub
                         ? 'bg-[#33C5E8]'
                         : isAreaSub
@@ -1098,7 +1095,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                   updateRowAdjustment(row, 'openingBalance', e.target.value);
                                 }}
                                 placeholder="0"
-                                className="w-20 rounded border border-slate-400 bg-yellow-50 px-1 py-0.5 text-right text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                                className="w-20 rounded border border-slate-400 bg-yellow-50 px-1 py-0.5 text-right text-[11px] font-mono-num text-black focus:border-blue-600 focus:outline-none"
                               />
                             ) : (
                               fmtNum(getDisplayOpeningBalance(row))
@@ -1136,7 +1133,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                   defaultValue={getAdjustmentValue(row, field) || ''}
                                   onBlur={(e) => updateRowAdjustment(row, field, e.target.value)}
                                   placeholder="0"
-                                  className="w-16 rounded border border-slate-400 bg-yellow-50 px-1 py-0.5 text-right text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                                  className="w-16 rounded border border-slate-400 bg-yellow-50 px-1 py-0.5 text-right text-[11px] font-mono-num text-black focus:border-blue-600 focus:outline-none"
                                 />
                               ) : isAreaSub || isRegionSub ? (
                                 fmtNum(val)
@@ -1160,13 +1157,13 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                             className={`sticky right-0 z-10 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] border-b border-slate-300 px-1 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap ${stickyCellBg} ${
                               row.duesBalance < 0
                                 ? isDepotLeader || isAm
-                                  ? 'text-emerald-800 font-semibold'
-                                  : 'text-emerald-700 font-semibold'
+                                  ? 'text-black font-semibold'
+                                  : 'text-black font-semibold'
                                 : isRegionSub || isAreaSub
-                                  ? 'text-red-700 font-bold'
+                                  ? 'text-black font-bold'
                                   : isDepotLeader || isAm
-                                    ? 'text-red-700 font-semibold'
-                                    : 'text-red-600 font-semibold'
+                                    ? 'text-black font-semibold'
+                                    : 'text-black font-semibold'
                             }`}
                           >
                             {fmtNum(row.duesBalance)}
@@ -1176,7 +1173,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     })}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-slate-100 font-bold text-slate-950">
+                    <tr className="bg-slate-100 font-bold text-black">
                       <td
                         colSpan={2}
                         className="sticky bottom-0 left-0 z-30 bg-slate-100 border-t border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-right whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
@@ -1208,12 +1205,12 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                       <td className="sticky bottom-0 z-20 bg-slate-100 border-t border-r border-slate-400 px-2 py-1.5 text-right font-mono-num whitespace-nowrap">
                         {fmtNum(visibleSheetData.totalOthers)}
                       </td>
-                      <td className="sticky bottom-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-slate-100 border-t border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num text-red-600 whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]">
+                      <td className="sticky bottom-0 right-[66px] sm:right-[98px] z-30 w-[72px] min-w-[72px] max-w-[72px] sm:w-[114px] sm:min-w-[114px] sm:max-w-[114px] bg-slate-100 border-t border-l border-r border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num text-black whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]">
                         {fmtNum(visibleSheetData.grandTotalCollection)}
                       </td>
                       <td
                         className={`sticky bottom-0 right-0 z-30 w-[66px] min-w-[66px] max-w-[66px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-slate-100 border-t border-slate-400 px-1 sm:px-2 py-1.5 text-right font-mono-num whitespace-nowrap ${
-                          visibleSheetData.totalDuesBalance < 0 ? 'text-emerald-700' : 'text-red-600'
+                          visibleSheetData.totalDuesBalance < 0 ? 'text-black' : 'text-black'
                         }`}
                       >
                         {fmtNum(visibleSheetData.totalDuesBalance)}
@@ -1227,9 +1224,9 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
           {/* SHEET 2: Day Wise Bank Collection Matrix */}
           {activeSheet === 'day_wise_collection' && (
-            <div className="rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm overflow-hidden">
-              <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
-                <h4 className="text-sm sm:text-xl font-bold text-white tracking-tight">
+            <div className="rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
+              <div className="bg-slate-50 px-4 py-2 text-center border-b border-slate-400">
+                <h4 className="text-sm sm:text-xl font-bold text-black tracking-tight">
                   {reportData.depotDisplayName} Day Wise Bank Collection{' '}
                   {reportData.shortPeriodTitle}
                 </h4>
@@ -1239,7 +1236,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                 <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[11px] sm:text-xs">
                   <thead>
                     {/* Top "All Region Collection" Summary Strip */}
-                    <tr className="bg-white font-bold text-slate-950">
+                    <tr className="bg-white font-bold text-black">
                       <th
                         colSpan={2}
                         className="sticky top-0 left-0 z-30 h-[30px] bg-white border-b border-r border-slate-400 px-1.5 sm:px-2 py-1 text-center text-[10px] sm:text-xs whitespace-nowrap truncate shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
@@ -1276,7 +1273,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     </tr>
 
                     {/* Double Column Headers */}
-                    <tr className="bg-slate-50 font-bold text-slate-950">
+                    <tr className="bg-slate-50 font-bold text-black">
                       <th
                         rowSpan={2}
                         className="sticky top-[30px] left-0 z-30 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] bg-slate-50 border-b border-r border-slate-400 px-1 sm:px-2 py-1 text-center whitespace-nowrap"
@@ -1314,7 +1311,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         Total
                       </th>
                     </tr>
-                    <tr className="bg-slate-50 font-bold text-slate-950">
+                    <tr className="bg-slate-50 font-bold text-black">
                       {reportData.dateColumns.length === 0 ? (
                         <th className="sticky top-[56px] z-20 h-[26px] bg-slate-50 border-b border-l-2 border-l-slate-600 border-r-2 border-r-slate-600 border-slate-500 px-2 py-1 text-center whitespace-nowrap">
                           No Deposits
@@ -1349,14 +1346,14 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         !isDepotLeader &&
                         isAmDesignation(row.designation);
                       const rowBg = isRegionSub
-                        ? 'bg-[#33C5E8] font-bold text-slate-950'
+                        ? 'bg-[#33C5E8] font-bold text-black'
                         : isAreaSub
-                          ? 'bg-[#92D050] font-bold text-slate-950'
+                          ? 'bg-[#92D050] font-bold text-black'
                           : isDepotLeader
-                            ? 'bg-[#9FC5E8] font-semibold text-slate-950 hover:bg-[#8AB6E0]'
+                            ? 'bg-[#9FC5E8] font-semibold text-black hover:bg-[#8AB6E0]'
                             : isAm
-                              ? 'bg-[#C6E0B4] font-semibold text-slate-950 hover:bg-[#B4D49E]'
-                              : 'bg-white text-slate-900 hover:bg-slate-50';
+                              ? 'bg-[#C6E0B4] font-semibold text-black hover:bg-[#B4D49E]'
+                              : 'bg-white text-black hover:bg-slate-50';
                       const stickyCellBg = isRegionSub
                         ? 'bg-[#33C5E8]'
                         : isAreaSub
@@ -1433,7 +1430,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         <tr>
                           <td
                             colSpan={2}
-                            className="sticky left-0 z-10 border-b border-r border-slate-400 bg-[#FFFF00] px-1.5 sm:px-2 py-1 text-center text-[10px] sm:text-xs font-bold text-slate-950 whitespace-nowrap truncate shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
+                            className="sticky left-0 z-10 border-b border-r border-slate-400 bg-[#FFFF00] px-1.5 sm:px-2 py-1 text-center text-[10px] sm:text-xs font-bold text-black whitespace-nowrap truncate shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
                           >
                             All Region Collection
                           </td>
@@ -1449,17 +1446,17 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         {visibleSheetData.regionSummaryRows.map((reg) => (
                           <tr
                             key={`regsum_${reg.rowKey}`}
-                            className="bg-[#071A36] text-white font-bold"
+                            className="bg-slate-100 text-black font-bold"
                           >
                             <td
                               title={reg.code || '-'}
-                              className="sticky left-0 z-10 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] truncate bg-[#071A36] border-b border-r border-slate-500 px-1 sm:px-2 py-1 text-center font-mono-num whitespace-nowrap"
+                              className="sticky left-0 z-10 w-[44px] min-w-[44px] max-w-[44px] sm:w-[62px] sm:min-w-[62px] sm:max-w-[62px] truncate bg-slate-50 border-b border-r border-slate-500 px-1 sm:px-2 py-1 text-center font-mono-num whitespace-nowrap"
                             >
                               {reg.code || '-'}
                             </td>
                             <td
                               title={reg.name}
-                              className="sticky left-[44px] sm:left-[62px] z-10 w-[104px] min-w-[104px] max-w-[104px] sm:w-[172px] sm:min-w-[172px] sm:max-w-[172px] truncate bg-[#071A36] border-b border-r border-slate-500 px-1.5 sm:px-2 py-1 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(7,26,54,0.4)]"
+                              className="sticky left-[44px] sm:left-[62px] z-10 w-[104px] min-w-[104px] max-w-[104px] sm:w-[172px] sm:min-w-[172px] sm:max-w-[172px] truncate bg-slate-50 border-b border-r border-slate-500 px-1.5 sm:px-2 py-1 text-left whitespace-nowrap shadow-[3px_0_6px_rgba(7,26,54,0.4)]"
                             >
                               {reg.name}
                             </td>
@@ -1489,7 +1486,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 </td>
                               ))
                             )}
-                            <td className="sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-[#071A36] border-b border-l border-slate-500 px-1.5 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap shadow-[-3px_0_6px_rgba(7,26,54,0.4)]">
+                            <td className="sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-slate-50 border-b border-l border-slate-500 px-1.5 sm:px-2 py-1 text-right font-mono-num whitespace-nowrap shadow-[-3px_0_6px_rgba(7,26,54,0.4)]">
                               {fmtNum(getActualRowCollection(reg))}
                             </td>
                           </tr>
@@ -1498,7 +1495,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     )}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-slate-100 font-bold text-slate-950">
+                    <tr className="bg-slate-100 font-bold text-black">
                       <td
                         colSpan={2}
                         className="sticky bottom-0 left-0 z-30 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-1.5 sm:px-2 py-1.5 text-right whitespace-nowrap shadow-[3px_0_6px_rgba(15,23,42,0.14)]"
@@ -1529,7 +1526,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                           </td>
                         ))
                       )}
-                      <td className="sticky bottom-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-slate-100 border-t-2 border-t-slate-600 border-l border-slate-400 px-1.5 sm:px-2 py-1.5 text-right font-mono-num text-red-600 whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]">
+                      <td className="sticky bottom-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] sm:w-[96px] sm:min-w-[96px] sm:max-w-[96px] bg-slate-100 border-t-2 border-t-slate-600 border-l border-slate-400 px-1.5 sm:px-2 py-1.5 text-right font-mono-num text-black whitespace-nowrap shadow-[-3px_0_6px_rgba(15,23,42,0.14)]">
                         {fmtNum(sheet2FooterTotals.grandTotal)}
                       </td>
                     </tr>
@@ -1541,9 +1538,9 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
 
           {/* SHEET 3: Date-wise Bank Collection Log */}
           {activeSheet === 'date_wise_log' && (
-            <div className="rounded-lg border border-slate-400 bg-white text-slate-950 shadow-sm overflow-hidden">
-              <div className="bg-[#071A36] px-4 py-2 text-center border-b border-slate-400">
-                <h4 className="text-base sm:text-xl font-bold text-white tracking-tight">
+            <div className="rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
+              <div className="bg-slate-50 px-4 py-2 text-center border-b border-slate-400">
+                <h4 className="text-base sm:text-xl font-bold text-black tracking-tight">
                   Date-wise Bank Collection — {reportData.periodTitle} {reportData.depotDisplayName}
                 </h4>
               </div>
@@ -1551,13 +1548,13 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
               <div className="max-h-[72dvh] overflow-auto">
                 <table className="w-full min-w-[760px] border-separate border-spacing-0 text-xs">
                   <thead>
-                    <tr className="bg-[#071A36] text-white font-bold">
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Date</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Name Of Bank &amp; Branch Name</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Region Name</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Amount</th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Code</th>
-                      <th className="sticky top-0 z-30 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">
+                    <tr className="bg-slate-100 text-black font-bold">
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Date</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Name Of Bank &amp; Branch Name</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Region Name</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Amount</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Code</th>
+                      <th className="sticky top-0 z-30 bg-slate-50 border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">
                         <div className="inline-flex items-center justify-center gap-1.5">
                           <span>Profile</span>
                           <button
@@ -1573,8 +1570,8 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                             aria-expanded={profileMenuOpen}
                             className={`no-print inline-flex h-5 w-5 items-center justify-center rounded transition-colors cursor-pointer ${
                               logProfileFilter !== 'ALL'
-                                ? 'bg-[#00D4FF]/25 text-[#00D4FF]'
-                                : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                                ? 'bg-sky-600/25 text-black'
+                                : 'text-black hover:bg-slate-100 hover:text-black'
                             }`}
                           >
                             <Filter className="h-3 w-3" />
@@ -1586,16 +1583,16 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                             role="dialog"
                             aria-label="Profile name filter"
                             style={{ top: profileMenuPos.top, left: profileMenuPos.left }}
-                            className="no-print fixed z-50 w-[220px] rounded-lg border border-slate-200 bg-white p-1.5 text-left font-normal text-slate-900 shadow-xl"
+                            className="no-print fixed z-50 w-[220px] rounded-lg border border-slate-200 bg-white p-1.5 text-left font-normal text-black shadow-xl"
                           >
                             <div className="relative mb-1.5">
-                              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+                              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-black" />
                               <input
                                 type="text"
                                 value={profileMenuSearch}
                                 onChange={(e) => setProfileMenuSearch(e.target.value)}
                                 placeholder="Search profile..."
-                                className="w-full rounded border border-slate-200 bg-slate-50 py-1 pl-6 pr-2 text-[11px] text-slate-900 placeholder:text-slate-400 focus:border-[#0088CC] focus:outline-none"
+                                className="w-full rounded border border-slate-200 bg-slate-50 py-1 pl-6 pr-2 text-[11px] text-black placeholder:text-black focus:border-[#0088CC] focus:outline-none"
                               />
                             </div>
                             <div className="max-h-56 overflow-y-auto space-y-0.5">
@@ -1608,7 +1605,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
                                   logProfileFilter === 'ALL'
                                     ? 'bg-[#0088CC] font-semibold text-white'
-                                    : 'text-slate-700 hover:bg-slate-100'
+                                    : 'text-black hover:bg-slate-100'
                                 }`}
                               >
                                 <span>All Profiles</span>
@@ -1617,7 +1614,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                 </span>
                               </button>
                               {menuFilteredProfiles.length === 0 ? (
-                                <div className="px-2 py-2 text-center text-[11px] text-slate-400">
+                                <div className="px-2 py-2 text-center text-[11px] text-black">
                                   No match found
                                 </div>
                               ) : (
@@ -1634,7 +1631,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                       className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11.5px] cursor-pointer ${
                                         selected
                                           ? 'bg-[#0088CC] font-semibold text-white'
-                                          : 'text-slate-800 hover:bg-slate-100'
+                                          : 'text-black hover:bg-slate-100'
                                       }`}
                                     >
                                       <span className="truncate">{name}</span>
@@ -1647,9 +1644,9 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                           </div>
                         )}
                       </th>
-                      <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Remarks</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-400 px-2.5 py-1.5 text-center whitespace-nowrap">Remarks</th>
                       {(onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit) && (
-                        <th className="no-print sticky top-0 z-20 bg-[#071A36] border-b border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">
+                        <th className="no-print sticky top-0 z-20 bg-slate-50 border-b border-slate-400 px-2 py-1.5 text-center whitespace-nowrap">
                           Action
                         </th>
                       )}
@@ -1660,7 +1657,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                       <tr>
                         <td
                           colSpan={onUpdateDeposit || onUpdateDepositStatus || onDeleteDeposit ? 8 : 7}
-                          className="border-b border-slate-300 px-4 py-6 text-center text-slate-600"
+                          className="border-b border-slate-300 px-4 py-6 text-center text-black"
                         >
                           No bank collections recorded in this period.
                         </td>
@@ -1691,7 +1688,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                           }
                         };
                         return (
-                          <tr key={entry.id} className="bg-white text-slate-950 hover:bg-slate-50">
+                          <tr key={entry.id} className="bg-white text-black hover:bg-slate-50">
                             <td
                               className={`border-b border-r border-slate-400 ${dateCellTopBorder} px-2.5 py-1 text-center font-mono-num font-semibold whitespace-nowrap`}
                             >
@@ -1706,7 +1703,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                     )
                                   }
                                   onKeyDown={handleLogKeyDown}
-                                  className="rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                                  className="rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] font-mono-num text-black focus:border-blue-600 focus:outline-none"
                                 />
                               ) : entry.showDateLabel ? (
                                 entry.displayDate
@@ -1726,7 +1723,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                     )
                                   }
                                   onKeyDown={handleLogKeyDown}
-                                  className="w-36 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-slate-950 focus:border-blue-600 focus:outline-none"
+                                  className="w-36 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-black focus:border-blue-600 focus:outline-none"
                                 />
                               ) : (
                                 entry.bankAndBranch
@@ -1751,7 +1748,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                     )
                                   }
                                   onKeyDown={handleLogKeyDown}
-                                  className="w-24 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-right text-[11px] font-mono-num text-slate-950 focus:border-blue-600 focus:outline-none"
+                                  className="w-24 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-right text-[11px] font-mono-num text-black focus:border-blue-600 focus:outline-none"
                                 />
                               ) : (
                                 fmtNum(entry.amount)
@@ -1766,7 +1763,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                   onChange={(e) => handleLogDraftCodeChange(e.target.value)}
                                   onKeyDown={handleLogKeyDown}
                                   placeholder="Code"
-                                  className="w-20 rounded border border-blue-600 bg-yellow-50 px-1.5 py-0.5 text-center text-[11px] font-mono-num font-semibold text-slate-950 focus:outline-none"
+                                  className="w-20 rounded border border-blue-600 bg-yellow-50 px-1.5 py-0.5 text-center text-[11px] font-mono-num font-semibold text-black focus:outline-none"
                                 />
                               ) : (
                                 entry.code || ''
@@ -1784,13 +1781,13 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                     )
                                   }
                                   onKeyDown={handleLogKeyDown}
-                                  className="w-36 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-slate-950 focus:border-blue-600 focus:outline-none"
+                                  className="w-36 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-black focus:border-blue-600 focus:outline-none"
                                 />
                               ) : (
                                 <span className="inline-flex items-center gap-1.5">
                                   <span>{entry.profile}</span>
                                   {isPendingEntry && (
-                                    <span className="rounded bg-amber-100 border border-amber-400 px-1 py-0 text-[9px] font-bold text-amber-800">
+                                    <span className="rounded bg-amber-100 border border-amber-400 px-1 py-0 text-[9px] font-bold text-black">
                                       Pending
                                     </span>
                                   )}
@@ -1810,7 +1807,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                   }
                                   onKeyDown={handleLogKeyDown}
                                   placeholder="Remarks"
-                                  className="w-28 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-slate-950 focus:border-blue-600 focus:outline-none"
+                                  className="w-28 rounded border border-slate-400 bg-yellow-50 px-1.5 py-0.5 text-[11px] text-black focus:border-blue-600 focus:outline-none"
                                 />
                               ) : (
                                 entry.remarks
@@ -1839,7 +1836,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                       }}
                                       aria-label="Cancel edit"
                                       title="Cancel"
-                                      className="inline-flex items-center justify-center rounded border border-slate-400 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
+                                      className="inline-flex items-center justify-center rounded border border-slate-400 p-1 text-black hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
                                     >
                                       <X className="h-3.5 w-3.5" />
                                     </button>
@@ -1852,7 +1849,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                         onClick={() => void onUpdateDepositStatus(entry.id, 'APPROVED')}
                                         aria-label={`Approve bank collection ${entry.profile}`}
                                         title="Approve collection"
-                                        className="inline-flex items-center justify-center rounded p-1 text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                                        className="inline-flex items-center justify-center rounded p-1 text-black hover:bg-emerald-50 cursor-pointer"
                                       >
                                         <CheckCircle2 className="h-3.5 w-3.5" />
                                       </button>
@@ -1863,7 +1860,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                         onClick={() => startEditLogRow(entry)}
                                         aria-label={`Edit bank collection ${entry.profile}`}
                                         title="Edit by code"
-                                        className="inline-flex items-center justify-center rounded p-1 text-slate-500 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
+                                        className="inline-flex items-center justify-center rounded p-1 text-black hover:bg-sky-50 hover:text-black cursor-pointer"
                                       >
                                         <Pencil className="h-3.5 w-3.5" />
                                       </button>
@@ -1874,7 +1871,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                                         onClick={() => void onDeleteDeposit(entry.id)}
                                         aria-label={`Delete bank collection ${entry.profile}`}
                                         title="Delete bank collection"
-                                        className="inline-flex items-center justify-center rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                        className="inline-flex items-center justify-center rounded p-1 text-black hover:bg-rose-50 hover:text-black cursor-pointer"
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
                                       </button>
@@ -1889,14 +1886,14 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     )}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-slate-100 font-bold text-slate-950">
+                    <tr className="bg-slate-100 font-bold text-black">
                       <td
                         colSpan={3}
                         className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-3 py-1.5 text-center whitespace-nowrap shadow-[0_-2px_6px_rgba(15,23,42,0.1)]"
                       >
                         Grand Total Bank Deposit
                       </td>
-                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-2.5 py-1.5 text-right font-mono-num text-red-600 whitespace-nowrap shadow-[0_-2px_6px_rgba(15,23,42,0.1)]">
+                      <td className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-t-slate-600 border-r border-slate-400 px-2.5 py-1.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(15,23,42,0.1)]">
                         {fmtNum(filteredLogTotal)}
                       </td>
                       <td

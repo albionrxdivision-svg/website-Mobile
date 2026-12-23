@@ -674,7 +674,7 @@ const StockColGroup: React.FC = () => (
 const StockTableHeadRows: React.FC = () => (
   <>
     {/* Group header row */}
-    <tr className="h-[28px] text-slate-950 font-bold">
+    <tr className="h-[28px] text-black font-bold">
       <th
         rowSpan={2}
         className="sticky left-0 z-20 bg-white border-b border-r border-slate-800 px-1 py-1.5 text-center align-middle"
@@ -767,7 +767,7 @@ const StockTableHeadRows: React.FC = () => (
       </th>
     </tr>
     {/* Sub-header row */}
-    <tr className="text-slate-950 font-bold text-[10px]">
+    <tr className="text-black font-bold text-[10px]">
       <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
         Opening
         <br />
@@ -822,7 +822,7 @@ const StockTableHeadRows: React.FC = () => (
 );
 
 const NUMERIC_INPUT_BASE =
-  'w-full bg-transparent text-center font-mono-num text-[11px] text-slate-900 focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-sky-500 px-1 py-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
+  'w-full bg-transparent text-center font-mono-num text-[11px] text-black focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-sky-500 px-1 py-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
 
 export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = ({
   adjResetNonce = 0,
@@ -1048,11 +1048,11 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   };
 
   return (
-    <div className="stock-print-sheet rounded-2xl border border-[#1D3252] bg-[#0A1526] shadow-lg overflow-visible print:border-0 print:shadow-none print:rounded-none print:bg-white">
+    <div className="stock-print-sheet w-full border-b border-slate-200 bg-white overflow-visible print:border-0 print:shadow-none print:rounded-none print:bg-white">
       {/* Frozen Top Card: Toolbar + Excel Report Header */}
-      <div className="sticky top-0 z-30 print:static rounded-t-2xl bg-white shadow-md print:shadow-none print:rounded-none">
+      <div className="sticky top-[48px] z-30 print:static bg-white shadow-sm print:shadow-none print:rounded-none">
         {/* Toolbar */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-t-2xl border-b border-[#1D3252] bg-[#0A1526] px-3.5 py-2.5">
+        <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <input
               type="month"
@@ -1061,7 +1061,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 if (e.target.value) setMonthKey(e.target.value);
               }}
               aria-label="Closing stock report month"
-              className="rounded-lg border border-[#243B5E] bg-[#07111F] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-black focus:border-sky-600 focus:outline-none"
             />
           </div>
 
@@ -1079,7 +1079,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               onClick={() => fileInputRef.current?.click()}
               title={isUploading ? 'Uploading...' : 'Upload Excel / CSV'}
               aria-label="Upload Excel or CSV"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500 bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-60 transition-colors cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-600 bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-60 transition-colors cursor-pointer"
             >
               <Upload className={`h-4 w-4 ${isUploading ? 'animate-pulse' : ''}`} />
             </button>
@@ -1088,7 +1088,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               onClick={handleExportPdf}
               title="Download PDF"
               aria-label="Download PDF"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500 bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
             >
               <Download className="h-4 w-4" />
             </button>
@@ -1097,7 +1097,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               onClick={handlePrint}
               title="Print"
               aria-label="Print"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#243B5E] bg-[#0F1E34] text-[#00D4FF] hover:border-[#00D4FF] transition-colors cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-800 text-white hover:bg-slate-900 transition-colors cursor-pointer"
             >
               <Printer className="h-4 w-4" />
             </button>
@@ -1108,8 +1108,8 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
           <div
             className={`no-print flex items-center justify-between gap-2 px-3.5 py-1.5 text-xs font-medium border-b ${
               uploadStatus.kind === 'ok'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-rose-50 text-rose-800 border-rose-200'
+                ? 'bg-emerald-50 text-black border-emerald-200'
+                : 'bg-rose-50 text-black border-rose-200'
             }`}
           >
             <span>{uploadStatus.text}</span>
@@ -1124,24 +1124,24 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
         )}
 
         {/* Exact Excel Document Header Card */}
-        <div className="relative bg-white text-slate-900 px-4 pt-3 pb-2.5 flex flex-col items-center">
-          <h3 className="text-[13px] sm:text-sm font-bold text-slate-950 leading-tight">
+        <div className="relative bg-white text-black px-4 pt-3 pb-2.5 flex flex-col items-center">
+          <h3 className="text-[13px] sm:text-sm font-bold text-black leading-tight">
             Albion Rx Brand Division
           </h3>
-          <p className="text-[12px] sm:text-[13px] font-bold text-slate-950 leading-tight mt-0.5">
+          <p className="text-[12px] sm:text-[13px] font-bold text-black leading-tight mt-0.5">
             Closing Depot Stock Report (Month of {formatMonthLabel(monthKey)})
           </p>
-          <p className="text-[12px] font-bold text-slate-950 leading-tight mt-0.5">
+          <p className="text-[12px] font-bold text-black leading-tight mt-0.5">
             Depot: {depot}
           </p>
-          <div className="mt-1 sm:mt-0 sm:absolute sm:right-4 sm:bottom-2 flex items-center gap-1 text-[11px] font-bold text-slate-900">
+          <div className="mt-1 sm:mt-0 sm:absolute sm:right-4 sm:bottom-2 flex items-center gap-1 text-[11px] font-bold text-black">
             <span>Date :</span>
             <input
               type="text"
               value={report.date ?? defaultDateForMonth(monthKey)}
               onChange={(e) => updateDate(e.target.value)}
               aria-label="Report date"
-              className="w-[82px] rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-center text-[11px] font-bold text-slate-900 focus:border-sky-600 focus:bg-white focus:outline-none"
+              className="w-[82px] rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-center text-[11px] font-bold text-black focus:border-sky-600 focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -1167,7 +1167,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
       </div>
 
       {/* Exact Spreadsheet Card Paper Body */}
-      <div className="rounded-b-2xl bg-white text-slate-900 px-2.5 sm:px-4 pt-0 pb-4">
+      <div className="bg-white text-black px-2.5 sm:px-4 pt-0 pb-4">
         {/* Horizontally Scrollable Spreadsheet Table */}
         <div
           ref={bodyScrollRef}
@@ -1185,16 +1185,16 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
             <tbody>
               {computedRows.map(({ product, values, metrics }) => (
                 <tr key={product.sl} className="group hover:bg-slate-50">
-                  <td className="sticky left-0 z-10 bg-white border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-slate-900">
+                  <td className="sticky left-0 z-10 bg-white border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-black">
                     {product.sl}
                   </td>
-                  <td className="sticky left-[34px] z-10 bg-white border-b border-r border-slate-700 px-1.5 py-0.5 text-left font-medium text-slate-900 whitespace-nowrap">
+                  <td className="sticky left-[34px] z-10 bg-white border-b border-r border-slate-700 px-1.5 py-0.5 text-left font-medium text-black whitespace-nowrap">
                     {product.name}
                   </td>
-                  <td className="border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-slate-800 whitespace-nowrap">
+                  <td className="border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-black whitespace-nowrap">
                     {product.code}
                   </td>
-                  <td className="border-b border-r border-slate-700 px-1 py-0.5 text-center text-slate-800 whitespace-nowrap">
+                  <td className="border-b border-r border-slate-700 px-1 py-0.5 text-center text-black whitespace-nowrap">
                     {product.packSize}
                   </td>
                   <td className="border-b border-r border-slate-700 p-0">
@@ -1294,11 +1294,11 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                       className={NUMERIC_INPUT_BASE}
                     />
                   </td>
-                  <td className="border-b border-r border-slate-700 bg-slate-50 px-1 py-0.5 text-center font-mono-num font-bold text-slate-950">
+                  <td className="border-b border-r border-slate-700 bg-slate-50 px-1 py-0.5 text-center font-mono-num font-bold text-black">
                     {fmtTotal(metrics.totalNet)}
                   </td>
                   <td
-                    className="border-b border-r border-slate-700 bg-slate-50 px-1 py-0.5 text-center font-mono-num text-slate-900"
+                    className="border-b border-r border-slate-700 bg-slate-50 px-1 py-0.5 text-center font-mono-num text-black"
                     title="Auto-synced with Opening Stock"
                   >
                     {fmtCell(values.openingStock)}
@@ -1351,14 +1351,14 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               ))}
               {computedRows.length === 0 && (
                 <tr>
-                  <td colSpan={20} className="px-4 py-8 text-center text-xs text-slate-500">
+                  <td colSpan={20} className="px-4 py-8 text-center text-xs text-black">
                     No matching products found.
                   </td>
                 </tr>
               )}
             </tbody>
             <tfoot className="sticky bottom-0 z-30 print:static">
-              <tr className="bg-slate-100 font-bold text-slate-950">
+              <tr className="bg-slate-100 font-bold text-black">
                 <td
                   colSpan={4}
                   className="sticky bottom-0 left-0 z-50 bg-slate-100 border-t-2 border-r border-slate-800 px-2 py-1.5 text-center"
@@ -1428,7 +1428,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
 
         {/* Attachment Notes & Signatures Centered Beside It */}
         <div className="mt-4 pb-2 flex flex-col lg:flex-row print:flex-row lg:items-center print:items-center lg:justify-between print:justify-between gap-6">
-          <div className="shrink-0 text-[11px] text-slate-900 space-y-0.5 leading-snug">
+          <div className="shrink-0 text-[11px] text-black space-y-0.5 leading-snug">
             <p className="font-bold">Attachment.</p>
             <p>* Factory to Depot Products Received Challan (Troyee &amp; Biz motion Software)</p>
             <p>* All Products Returns Summary</p>
@@ -1438,7 +1438,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
             <p>* All Signatures, Dates &amp; Seals Must Be Ensured.</p>
           </div>
 
-          <div className="flex-1 flex flex-wrap items-end justify-center gap-x-8 sm:gap-x-10 gap-y-4 text-center text-[11px] font-bold text-slate-900">
+          <div className="flex-1 flex flex-wrap items-end justify-center gap-x-8 sm:gap-x-10 gap-y-4 text-center text-[11px] font-bold text-black">
             {(['preparedBy', 'checkedBy', 'rsmAsm'] as SignatureRole[]).map((role) => {
               const sig = signatures[role];
               const dateStr = sigDates[role] || report.date || defaultDateForMonth(monthKey);
@@ -1474,13 +1474,13 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                         </span>
                       </>
                     ) : (
-                      <span className="no-print inline-flex items-center gap-1 pb-1.5 text-[10px] font-medium text-slate-500 group-hover:text-sky-700 whitespace-nowrap">
+                      <span className="no-print inline-flex items-center gap-1 pb-1.5 text-[10px] font-medium text-black group-hover:text-black whitespace-nowrap">
                         <PenTool className="h-3 w-3 shrink-0" />
                         <span>Sign</span>
                       </span>
                     )}
                   </div>
-                  <span className="w-[184px] border-t border-slate-900 pt-1 group-hover:text-sky-700 transition-colors">
+                  <span className="w-[184px] border-t border-slate-900 pt-1 group-hover:text-black transition-colors">
                     {SIGNATURE_ROLE_LABELS[role]}
                   </span>
                 </button>

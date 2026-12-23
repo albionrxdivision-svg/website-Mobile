@@ -174,15 +174,15 @@ export const MemberLocationShareCard: React.FC<MemberLocationShareCardProps> = (
   };
 
   return (
-    <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#00D4FF]/35 bg-[#091322]">
-            <Navigation className="h-4 w-4 text-[#00D4FF]" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-slate-50">
+            <Navigation className="h-4 w-4 text-black" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-[#F8FBFF]">Share Live Location (GPS)</h3>
-            <p className="text-[11px] text-[#9CB3D1]">
+            <h3 className="text-sm font-semibold text-black">Share Live Location (GPS)</h3>
+            <p className="text-[11px] text-black">
               When ON, your real device GPS (Place, Road &amp; Map) is shared with Admin. You can turn it OFF anytime.
             </p>
           </div>
@@ -192,8 +192,8 @@ export const MemberLocationShareCard: React.FC<MemberLocationShareCardProps> = (
           onClick={() => void handleToggle(!sharing)}
           className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold min-h-[38px] cursor-pointer ${
             sharing
-              ? 'border border-[#FB7185]/45 bg-[#FB7185]/15 text-[#FDA4AF] hover:bg-[#FB7185]/25'
-              : 'bg-[#00D4FF] text-[#061325] hover:bg-[#38E1FF]'
+              ? 'border border-rose-200 bg-rose-50 text-black hover:bg-rose-600/25'
+              : 'bg-sky-600 text-white hover:bg-sky-700'
           }`}
         >
           {status === 'locating' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -202,40 +202,40 @@ export const MemberLocationShareCard: React.FC<MemberLocationShareCardProps> = (
       </div>
 
       {!cloudConnected && sharing && (
-        <p className="text-[11px] text-[#FBBF24]">
+        <p className="text-[11px] text-black">
           Connect Google Sync in Profile/Login so Admin can see your live location from another device.
         </p>
       )}
 
-      {errorMsg && <p className="text-xs text-[#FDA4AF]">{errorMsg}</p>}
+      {errorMsg && <p className="text-xs text-black">{errorMsg}</p>}
 
       {currentLoc && sharing && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-          <div className="rounded-lg border border-[#172842] bg-[#091322] p-2.5 text-xs">
-            <div className="flex items-center gap-1 text-[10px] font-semibold text-[#00D4FF]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+            <div className="flex items-center gap-1 text-[10px] font-semibold text-black">
               <MapPin className="h-3 w-3" />
               <span>1. Place / Area</span>
             </div>
-            <p className="text-[#F8FBFF] font-medium mt-0.5">{currentLoc.place || 'Resolving...'}</p>
+            <p className="text-black font-medium mt-0.5">{currentLoc.place || 'Resolving...'}</p>
           </div>
-          <div className="rounded-lg border border-[#172842] bg-[#091322] p-2.5 text-xs">
-            <div className="flex items-center gap-1 text-[10px] font-semibold text-[#34F59B]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+            <div className="flex items-center gap-1 text-[10px] font-semibold text-black">
               <Route className="h-3 w-3" />
               <span>2. Road / Street</span>
             </div>
-            <p className="text-[#F8FBFF] font-medium mt-0.5">
+            <p className="text-black font-medium mt-0.5">
               {currentLoc.road || 'Unnamed road'}
             </p>
           </div>
-          <div className="rounded-lg border border-[#172842] bg-[#091322] p-2.5 text-xs">
-            <div className="flex items-center gap-1 text-[10px] font-semibold text-[#FBBF24]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+            <div className="flex items-center gap-1 text-[10px] font-semibold text-black">
               <Navigation className="h-3 w-3" />
               <span>3. Full Address</span>
             </div>
-            <p className="text-[#F8FBFF] text-[11px] leading-snug mt-0.5">
+            <p className="text-black text-[11px] leading-snug mt-0.5">
               {currentLoc.fullAddress}
             </p>
-            <p className="font-mono-num text-[10px] text-[#738BA8] mt-0.5">
+            <p className="font-mono-num text-[10px] text-black mt-0.5">
               ±{currentLoc.accuracy}m accuracy
             </p>
           </div>

@@ -389,18 +389,18 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
           type="button"
           aria-label={`Previous month before ${formatMonthHeader(ym)}`}
           onClick={() => setLeftYm((m) => shiftYearMonth(m, -1))}
-          className="flex h-6 w-6 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full text-black hover:bg-slate-100 cursor-pointer"
         >
           <ChevronLeft className="h-3.5 w-3.5 stroke-[2.25]" />
         </button>
-        <span className="text-[12.5px] font-semibold tracking-tight text-slate-900">
+        <span className="text-[12.5px] font-semibold tracking-tight text-black">
           {formatMonthHeader(ym)}
         </span>
         <button
           type="button"
           aria-label={`Next month after ${formatMonthHeader(ym)}`}
           onClick={() => setLeftYm((m) => shiftYearMonth(m, 1))}
-          className="flex h-6 w-6 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full text-black hover:bg-slate-100 cursor-pointer"
         >
           <ChevronRight className="h-3.5 w-3.5 stroke-[2.25]" />
         </button>
@@ -408,7 +408,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
 
       <div className="mb-1 grid grid-cols-7 text-center">
         {WEEKDAYS_MON.map((wd) => (
-          <div key={wd} className="py-0.5 text-[10.5px] font-bold text-slate-900">
+          <div key={wd} className="py-0.5 text-[10.5px] font-bold text-black">
             {wd}
           </div>
         ))}
@@ -453,7 +453,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
                       : isToday
                         ? 'font-semibold text-[#0088CC] ring-1 ring-[#0088CC]/60 hover:bg-sky-50'
                         : cell.inCurrentMonth
-                          ? 'text-slate-800 hover:bg-slate-100'
+                          ? 'text-black hover:bg-slate-100'
                           : 'text-[#B5926B]/80 hover:bg-slate-100'
                 }`}
               >
@@ -470,7 +470,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
     <div ref={containerRef} className="relative inline-flex items-center">
       {/* Dark navy trigger bar matching app header */}
       <div
-        className="inline-flex min-h-[30px] items-center rounded-lg border border-[#243B5E] bg-[#091322]"
+        className="inline-flex min-h-[30px] items-center rounded-lg border border-slate-200 bg-slate-50"
         role="group"
         aria-label="Report date calendar"
       >
@@ -479,7 +479,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
           aria-label="Previous month"
           title="Previous month"
           onClick={() => handleStepMonth(-1)}
-          className="flex h-7 w-6 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+          className="flex h-7 w-6 items-center justify-center text-black hover:text-black cursor-pointer"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
@@ -490,12 +490,12 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
           aria-expanded={open}
           aria-haspopup="dialog"
           title={triggerSubLabel ? `${triggerLabel} (${triggerSubLabel})` : triggerLabel}
-          className="inline-flex min-h-[28px] items-center gap-1 px-1.5 text-[11px] font-medium text-[#F8FBFF] hover:text-[#00D4FF] whitespace-nowrap transition-colors cursor-pointer"
+          className="inline-flex min-h-[28px] items-center gap-1 px-1.5 text-[11px] font-medium text-black hover:text-black whitespace-nowrap transition-colors cursor-pointer"
         >
-          <Calendar className="h-3 w-3 shrink-0 text-[#00D4FF]" />
+          <Calendar className="h-3 w-3 shrink-0 text-black" />
           <span>{triggerLabel}</span>
           {triggerSubLabel && (
-            <span className="hidden xl:inline text-[10px] font-normal text-[#9CB3D1]">
+            <span className="hidden xl:inline text-[10px] font-normal text-black">
               ({triggerSubLabel})
             </span>
           )}
@@ -506,7 +506,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
           aria-label="Next month"
           title="Next month"
           onClick={() => handleStepMonth(1)}
-          className="flex h-7 w-6 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+          className="flex h-7 w-6 items-center justify-center text-black hover:text-black cursor-pointer"
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
@@ -518,7 +518,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
           role="dialog"
           aria-label="Select date range"
           onMouseLeave={() => setHoverIso(null)}
-          className="fixed left-1/2 top-16 z-50 w-[calc(100vw-1rem)] max-w-[530px] -translate-x-1/2 overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-[0_18px_40px_rgba(0,0,0,0.42)] sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+6px)] sm:w-auto sm:translate-x-0"
+          className="fixed left-1/2 top-[92px] z-50 w-[calc(100vw-1rem)] max-w-[530px] -translate-x-1/2 overflow-hidden rounded-xl border border-slate-200 bg-white text-black shadow-2xl sm:w-auto"
         >
           <div className="flex flex-col sm:flex-row">
             {/* Presets sidebar */}
@@ -533,7 +533,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
                     className={`rounded-md px-2.5 py-1.5 text-left text-[12px] transition-colors whitespace-nowrap cursor-pointer ${
                       isSelected
                         ? 'bg-[#0088CC] font-medium text-white shadow-xs'
-                        : 'text-slate-700 hover:bg-slate-100'
+                        : 'text-black hover:bg-slate-100'
                     }`}
                   >
                     {preset.label}
@@ -552,15 +552,15 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
               {/* Clean bottom bar for Custom Range feedback & quick actions */}
               {(customMode || activeRange || (draftStart && !draftEnd)) && (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px]">
-                  <div className="text-slate-600">
+                  <div className="text-black">
                     {draftStart && draftEnd ? (
-                      <span className="font-medium text-slate-900">
+                      <span className="font-medium text-black">
                         {formatDateRangeDisplay(draftStart, draftEnd)}
                       </span>
                     ) : draftStart ? (
                       <span>
                         Start:{' '}
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-black">
                           {formatShortDateLabel(draftStart)}
                         </span>{' '}
                         — click end date
@@ -574,7 +574,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
                       <button
                         type="button"
                         onClick={() => handleSelectPreset('this_month')}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-black hover:bg-slate-100 cursor-pointer"
                       >
                         Clear
                       </button>

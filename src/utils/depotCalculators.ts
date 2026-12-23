@@ -321,9 +321,9 @@ export function getRoleRowStyle(designation: string | undefined): RoleRowStyle {
     case 'AM':
       return {
         tier,
-        trClass: 'bg-[#4A2F08] hover:bg-[#5E3C0B]',
-        firstCellBorderClass: 'border-l-[6px] border-l-amber-400',
-        badgeClass: 'bg-amber-400 text-[#1F1202] border border-amber-300 font-bold',
+        trClass: 'bg-amber-50 hover:bg-amber-100',
+        firstCellBorderClass: 'border-l-[6px] border-l-amber-500',
+        badgeClass: 'bg-amber-500 text-white border border-amber-400 font-bold',
         canvasFillHex: '#4A2F08',
         canvasAccentHex: '#FBBF24',
         canvasTextHex: '#FDE68A',
@@ -331,9 +331,9 @@ export function getRoleRowStyle(designation: string | undefined): RoleRowStyle {
     case 'ASM':
       return {
         tier,
-        trClass: 'bg-[#331B5E] hover:bg-[#412377]',
-        firstCellBorderClass: 'border-l-[6px] border-l-violet-400',
-        badgeClass: 'bg-violet-400 text-[#16082E] border border-violet-300 font-bold',
+        trClass: 'bg-violet-50 hover:bg-violet-100',
+        firstCellBorderClass: 'border-l-[6px] border-l-violet-500',
+        badgeClass: 'bg-violet-600 text-white border border-violet-500 font-bold',
         canvasFillHex: '#331B5E',
         canvasAccentHex: '#A78BFA',
         canvasTextHex: '#E9D5FF',
@@ -341,9 +341,9 @@ export function getRoleRowStyle(designation: string | undefined): RoleRowStyle {
     case 'RSC':
       return {
         tier,
-        trClass: 'bg-[#0B4354] hover:bg-[#0F556B]',
-        firstCellBorderClass: 'border-l-[6px] border-l-cyan-400',
-        badgeClass: 'bg-cyan-400 text-[#041E27] border border-cyan-300 font-bold',
+        trClass: 'bg-cyan-50 hover:bg-cyan-100',
+        firstCellBorderClass: 'border-l-[6px] border-l-cyan-500',
+        badgeClass: 'bg-cyan-700 text-white border border-cyan-600 font-bold',
         canvasFillHex: '#0B4354',
         canvasAccentHex: '#22D3EE',
         canvasTextHex: '#A5F3FC',
@@ -351,9 +351,9 @@ export function getRoleRowStyle(designation: string | undefined): RoleRowStyle {
     case 'RSM':
       return {
         tier,
-        trClass: 'bg-[#54162C] hover:bg-[#6B1D38]',
-        firstCellBorderClass: 'border-l-[6px] border-l-rose-400',
-        badgeClass: 'bg-rose-400 text-[#290512] border border-rose-300 font-bold',
+        trClass: 'bg-rose-50 hover:bg-rose-100',
+        firstCellBorderClass: 'border-l-[6px] border-l-rose-500',
+        badgeClass: 'bg-rose-600 text-white border border-rose-500 font-bold',
         canvasFillHex: '#54162C',
         canvasAccentHex: '#FB7185',
         canvasTextHex: '#FECDD3',
@@ -361,9 +361,9 @@ export function getRoleRowStyle(designation: string | undefined): RoleRowStyle {
     default:
       return {
         tier,
-        trClass: 'odd:bg-[#091322] even:bg-[#0D1A2E] hover:bg-[#142847]',
+        trClass: 'odd:bg-white even:bg-slate-50/70 hover:bg-sky-50/60',
         firstCellBorderClass: '',
-        badgeClass: 'text-[#D4E2F4]',
+        badgeClass: 'text-black',
         canvasFillHex: '#091322',
         canvasAccentHex: '',
         canvasTextHex: '#D4E2F4',

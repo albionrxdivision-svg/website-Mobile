@@ -732,16 +732,16 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-[#070E1A] text-[#F8FBFF] flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] text-black flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#1D3252] bg-[#070E1A]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
         <div className="flex w-full h-[56px] items-center justify-between gap-3 px-3 sm:px-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-bold text-[#F8FBFF] truncate">
+              <h1 className="text-sm sm:text-base font-bold text-black truncate">
                 {member.name}
               </h1>
-              <span className="shrink-0 rounded border border-[#00D4FF]/40 bg-[#00D4FF]/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#00D4FF]">
+              <span className="shrink-0 rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-black">
                 View Only
               </span>
             </div>
@@ -751,15 +751,15 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               type="button"
               onClick={openMobileAppSettings}
               title="Open Sync & Profile Settings"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-2 sm:px-2.5 py-1.5 text-[11px] text-[#D4E2F4] hover:border-[#00D4FF]/60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 sm:px-2.5 py-1.5 text-[11px] text-black hover:border-sky-300 cursor-pointer"
             >
               <Cloud
                 className={`h-3.5 w-3.5 ${
                   cloudUser && autoSyncEnabled
-                    ? 'text-[#34F59B]'
+                    ? 'text-black'
                     : cloudUser
-                      ? 'text-amber-300'
-                      : 'text-[#738BA8]'
+                      ? 'text-black'
+                      : 'text-black'
                 }`}
               />
               <span className="hidden xs:inline">
@@ -775,7 +775,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               onClick={openMobileAppSettings}
               aria-label="Profile Settings"
               title="Profile & Login Settings"
-              className="inline-flex items-center justify-center rounded-lg border border-[#243B5E] bg-[#0E1B2E] p-1.5 text-[#D4E2F4] hover:border-[#00D4FF]/60 hover:text-[#00D4FF] cursor-pointer"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-black hover:border-sky-300 hover:text-black cursor-pointer"
             >
               <Settings className="h-4 w-4" />
             </button>
@@ -784,7 +784,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 type="button"
                 onClick={onOpenAdminLogin}
                 title="Admin Login"
-                className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 hover:bg-[#13243C] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-black hover:border-sky-300 hover:bg-slate-100 cursor-pointer"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Admin</span>
@@ -794,7 +794,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               type="button"
               onClick={onLogout}
               aria-label="Logout"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-2.5 py-1.5 text-xs font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-rose-100 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -803,16 +803,16 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
         </div>
       </header>
 
-      <main className="w-full flex-1 px-2.5 sm:px-4 pt-3 pb-24 space-y-3.5">
+      <main className="w-full flex-1 px-0 pt-0 pb-24 space-y-3">
         {/* TAB 1: OVERVIEW (CODE-BASED READ-ONLY DASHBOARD) */}
         {activeTab === 'home' && (
           <div className="space-y-3.5">
             {/* Hero Summary Card */}
-            <section className="w-full rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
+            <section className="w-full border-y border-slate-200 bg-white p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-[#F8FBFF]">{member.name}</h2>
-                  <span className="rounded border border-[#00D4FF]/40 bg-[#091322] px-2 py-0.5 font-mono-num text-xs font-semibold text-[#00D4FF]">
+                  <h2 className="text-lg font-bold text-black">{member.name}</h2>
+                  <span className="rounded border border-sky-300 bg-slate-50 px-2 py-0.5 font-mono-num text-xs font-semibold text-black">
                     Code: {member.code || '-'}
                   </span>
                 </div>
@@ -821,7 +821,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     <button
                       type="button"
                       onClick={() => setActiveTab('hisab')}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#34F59B] px-3 py-1.5 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span>Submit Collection</span>
@@ -830,7 +830,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('profile')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-xs font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-black hover:border-sky-300 cursor-pointer"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
                     <span>My Profile &amp; Code/Pass</span>
@@ -839,51 +839,51 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               </div>
 
               <div className="grid grid-cols-1 gap-2.5">
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] px-3.5 py-3">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#9CB3D1]">All-Time Sales (TP+VAT)</p>
-                    <p className="mt-0.5 text-[11px] font-mono-num text-[#738BA8]">
+                    <p className="text-xs font-medium text-black">All-Time Sales (TP+VAT)</p>
+                    <p className="mt-0.5 text-[11px] font-mono-num text-black">
                       TP: {formatTaka(memberSummary.uploadedTpSales)}
                     </p>
                   </div>
-                  <p className="font-mono-num text-base sm:text-lg font-bold text-[#00D4FF] shrink-0 text-right">
+                  <p className="font-mono-num text-base sm:text-lg font-bold text-black shrink-0 text-right">
                     {formatTaka(memberSummary.totalSales)}
                   </p>
                 </div>
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] px-3.5 py-3">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#9CB3D1]">Approved Deposit</p>
-                    <p className="mt-0.5 text-[11px] text-[#738BA8]">
+                    <p className="text-xs font-medium text-black">Approved Deposit</p>
+                    <p className="mt-0.5 text-[11px] text-black">
                       {memberSummary.approvedCount} approved entries
                     </p>
                   </div>
-                  <p className="font-mono-num text-base sm:text-lg font-bold text-[#34F59B] shrink-0 text-right">
+                  <p className="font-mono-num text-base sm:text-lg font-bold text-black shrink-0 text-right">
                     {formatTaka(memberSummary.approvedJoma)}
                   </p>
                 </div>
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] px-3.5 py-3">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#9CB3D1]">Pending Deposit</p>
-                    <p className="mt-0.5 text-[11px] text-[#738BA8]">
+                    <p className="text-xs font-medium text-black">Pending Deposit</p>
+                    <p className="mt-0.5 text-[11px] text-black">
                       {memberSummary.pendingCount} pending review
                     </p>
                   </div>
-                  <p className="font-mono-num text-base sm:text-lg font-bold text-amber-300 shrink-0 text-right">
+                  <p className="font-mono-num text-base sm:text-lg font-bold text-black shrink-0 text-right">
                     {formatTaka(memberSummary.pendingJoma)}
                   </p>
                 </div>
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] px-3.5 py-3">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#9CB3D1]">
+                    <p className="text-xs font-medium text-black">
                       {memberSummary.advance > 0 ? 'Advance Balance' : 'Current Dues'}
                     </p>
-                    <p className="mt-0.5 text-[11px] font-mono-num text-[#738BA8]">
+                    <p className="mt-0.5 text-[11px] font-mono-num text-black">
                       Collection: {memberSummary.collectionPercent}%
                     </p>
                   </div>
                   <p
                     className={`font-mono-num text-base sm:text-lg font-bold shrink-0 text-right ${
-                      memberSummary.advance > 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                      memberSummary.advance > 0 ? 'text-black' : 'text-black'
                     }`}
                   >
                     {memberSummary.advance > 0
@@ -896,17 +896,17 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             </section>
 
             {/* Month Selector + Selected Month Summary */}
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                <h3 className="text-sm font-semibold text-black">
                   Selected Month — {formatDisplayMonth(selectedMonth)}
                 </h3>
-                <div className="inline-flex items-center rounded-lg border border-[#243B5E] bg-[#091322]">
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
                   <button
                     type="button"
                     aria-label="Previous month"
                     onClick={() => setSelectedMonth((m) => shiftYearMonth(m, -1))}
-                    className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center text-black hover:text-black cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -915,44 +915,44 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     aria-label="Select month"
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(e.target.value || currentYearMonth())}
-                    className="bg-transparent px-1.5 text-xs font-medium text-[#F8FBFF] focus:outline-none"
+                    className="bg-transparent px-1.5 text-xs font-medium text-black focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label="Next month"
                     onClick={() => setSelectedMonth((m) => shiftYearMonth(m, 1))}
-                    className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center text-black hover:text-black cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-2.5 text-xs">
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-[#091322] px-3.5 py-3 border border-[#172842]">
-                  <span className="text-[#9CB3D1]">Month Sales (TP)</span>
-                  <span className="font-mono-num font-bold text-[#F8FBFF] text-sm">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 border border-slate-200">
+                  <span className="text-black">Month Sales (TP)</span>
+                  <span className="font-mono-num font-bold text-black text-sm">
                     {formatTaka(monthSummary.uploadedTpSales)}
                   </span>
                 </div>
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-[#091322] px-3.5 py-3 border border-[#172842]">
-                  <span className="text-[#9CB3D1]">Sale Value (TP+VAT)</span>
-                  <span className="font-mono-num font-bold text-[#00D4FF] text-sm">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 border border-slate-200">
+                  <span className="text-black">Sale Value (TP+VAT)</span>
+                  <span className="font-mono-num font-bold text-black text-sm">
                     {formatTaka(monthSummary.totalSales)}
                   </span>
                 </div>
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-[#091322] px-3.5 py-3 border border-[#172842]">
-                  <span className="text-[#9CB3D1]">Approved Deposit</span>
-                  <span className="font-mono-num font-bold text-[#34F59B] text-sm">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 border border-slate-200">
+                  <span className="text-black">Approved Deposit</span>
+                  <span className="font-mono-num font-bold text-black text-sm">
                     {formatTaka(monthSummary.approvedJoma)}
                   </span>
                 </div>
-                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-[#091322] px-3.5 py-3 border border-[#172842]">
-                  <span className="text-[#9CB3D1]">
+                <div className="w-full flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 border border-slate-200">
+                  <span className="text-black">
                     {monthSummary.advance > 0 ? 'Month Advance' : 'Month Dues'}
                   </span>
                   <span
                     className={`font-mono-num font-bold text-sm ${
-                      monthSummary.advance > 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                      monthSummary.advance > 0 ? 'text-black' : 'text-black'
                     }`}
                   >
                     {monthSummary.advance > 0
@@ -964,39 +964,39 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             </section>
 
             {/* Month-by-Month History (All Months for this Code) */}
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="h-4 w-4 text-[#00D4FF]" />
-                  <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                  <FileSpreadsheet className="h-4 w-4 text-black" />
+                  <h3 className="text-sm font-semibold text-black">
                     Month-by-Month Summary ({monthlyBreakdown.length})
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('hisab')}
-                  className="text-xs font-medium text-[#00D4FF] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-black hover:underline cursor-pointer"
                 >
                   View Full Details
                 </button>
               </div>
               {monthlyBreakdown.length === 0 ? (
-                <p className="text-xs text-[#9CB3D1] py-4">
+                <p className="text-xs text-black py-4">
                   No monthly sales or deposit records found for Code {member.code || '-'} yet.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-[#172842] bg-[#091322]">
+                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-[#0B2D3D] text-[#7FE9F6] font-semibold">
-                        <th className="px-3 py-2 border-b border-[#1E3E52] whitespace-nowrap">Month</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] text-right whitespace-nowrap">Sales TP</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] text-right whitespace-nowrap">TP+VAT</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] text-right whitespace-nowrap">Approved Joma</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] text-right whitespace-nowrap">Dues / Adv</th>
+                      <tr className="bg-sky-50 text-black font-semibold">
+                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Month</th>
+                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sales TP</th>
+                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">TP+VAT</th>
+                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Approved Joma</th>
+                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Dues / Adv</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#172842]">
+                    <tbody className="divide-y divide-slate-200">
                       {monthlyBreakdown.map(({ yearMonth, summary }) => {
                         const isSelected = yearMonth === selectedMonth;
                         return (
@@ -1004,24 +1004,24 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                             key={yearMonth}
                             onClick={() => setSelectedMonth(yearMonth)}
                             className={`cursor-pointer transition-colors ${
-                              isSelected ? 'bg-[#132945]' : 'hover:bg-[#102036]'
+                              isSelected ? 'bg-sky-50' : 'hover:bg-slate-100'
                             }`}
                           >
-                            <td className="px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
+                            <td className="px-3 py-2 font-medium text-black whitespace-nowrap">
                               {formatDisplayMonth(yearMonth)}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono-num text-[#D4E2F4] whitespace-nowrap">
+                            <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                               {formatTaka(summary.uploadedTpSales)}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                            <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                               {formatTaka(summary.totalSales)}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                            <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                               {formatTaka(summary.approvedJoma)}
                             </td>
                             <td
                               className={`px-3 py-2 text-right font-mono-num font-semibold whitespace-nowrap ${
-                                summary.advance > 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                                summary.advance > 0 ? 'text-black' : 'text-black'
                               }`}
                             >
                               {summary.advance > 0
@@ -1043,40 +1043,40 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 {leaderDepotSummaries.map((dep) => (
                   <section
                     key={dep.key}
-                    className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3"
+                    className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                      <h3 className="text-sm font-semibold text-black">
                         {dep.title} Depot — {member.designation || 'Leader'} Summary
                       </h3>
-                      <span className="rounded border border-violet-400/50 bg-[#331B5E] px-2 py-0.5 text-[11px] font-bold text-violet-200">
+                      <span className="rounded border border-violet-400/50 bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-black">
                         {dep.title} Depot
                       </span>
                     </div>
 
                     {dep.monthRow && (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                          <p className="text-[#9CB3D1]">Month Sale Value</p>
-                          <p className="mt-1 font-mono-num font-bold text-[#00D4FF]">
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                          <p className="text-black">Month Sale Value</p>
+                          <p className="mt-1 font-mono-num font-bold text-black">
                             {formatTaka(dep.monthRow.totalTpPlusVat)}
                           </p>
                         </div>
-                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                          <p className="text-[#9CB3D1]">Month Sales TP</p>
-                          <p className="mt-1 font-mono-num font-bold text-[#F8FBFF]">
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                          <p className="text-black">Month Sales TP</p>
+                          <p className="mt-1 font-mono-num font-bold text-black">
                             {formatTaka(dep.monthRow.totalTpSales)}
                           </p>
                         </div>
-                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                          <p className="text-[#9CB3D1]">Approved Deposit</p>
-                          <p className="mt-1 font-mono-num font-bold text-[#34F59B]">
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                          <p className="text-black">Approved Deposit</p>
+                          <p className="mt-1 font-mono-num font-bold text-black">
                             {formatTaka(dep.monthRow.approvedJoma)}
                           </p>
                         </div>
-                        <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2.5">
-                          <p className="text-[#9CB3D1]">Dues</p>
-                          <p className="mt-1 font-mono-num font-bold text-[#FB7185]">
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                          <p className="text-black">Dues</p>
+                          <p className="mt-1 font-mono-num font-bold text-black">
                             {formatTaka(dep.monthRow.dues)}
                           </p>
                         </div>
@@ -1084,21 +1084,21 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     )}
 
                     {dep.allTimeRow && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#172842] bg-[#091322] px-3 py-2 text-xs">
-                        <span className="text-[#9CB3D1]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                        <span className="text-black">
                           All-Time {dep.title} Depot ({dep.allTimeRow.memberCount} members)
                         </span>
-                        <span className="font-mono-num font-semibold text-[#D4E2F4]">
+                        <span className="font-mono-num font-semibold text-black">
                           Sale Value:{' '}
-                          <strong className="text-[#00D4FF]">
+                          <strong className="text-black">
                             {formatTaka(dep.allTimeRow.totalTpPlusVat)}
                           </strong>{' '}
                           · Approved Deposit:{' '}
-                          <strong className="text-[#34F59B]">
+                          <strong className="text-black">
                             {formatTaka(dep.allTimeRow.approvedJoma)}
                           </strong>{' '}
                           · Dues:{' '}
-                          <strong className="text-[#FB7185]">
+                          <strong className="text-black">
                             {formatTaka(dep.allTimeRow.dues)}
                           </strong>
                         </span>
@@ -1111,27 +1111,27 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
 
             {/* DA Area Commission Summary (if DA) */}
             {isDa && daAreaSummary && (
-              <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+              <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                    <h3 className="text-sm font-semibold text-black">
                       DA Commission (2%) — Code: {daAreaSummary.area || member.area || '-'}
                     </h3>
-                    <p className="text-xs text-[#9CB3D1]">
+                    <p className="text-xs text-black">
                       Matched Sales: {formatTaka(daAreaSummary.totalMpoTpPlusVatSales)} · 2% Commission:{' '}
-                      <strong className="text-[#34F59B]">
+                      <strong className="text-black">
                         {formatTaka(daAreaSummary.totalTwoPercentCommission)}
                       </strong>
                     </p>
                   </div>
-                  <div className="inline-flex rounded-lg border border-[#243B5E] bg-[#091322] p-0.5 text-xs">
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setDaScope('selected_month')}
                       className={`rounded-md px-2.5 py-1 cursor-pointer ${
                         daScope === 'selected_month'
-                          ? 'bg-[#162B47] text-[#00D4FF]'
-                          : 'text-[#9CB3D1]'
+                          ? 'bg-sky-50 text-black'
+                          : 'text-black'
                       }`}
                     >
                       Month
@@ -1141,8 +1141,8 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                       onClick={() => setDaScope('all_time')}
                       className={`rounded-md px-2.5 py-1 cursor-pointer ${
                         daScope === 'all_time'
-                          ? 'bg-[#162B47] text-[#00D4FF]'
-                          : 'text-[#9CB3D1]'
+                          ? 'bg-sky-50 text-black'
+                          : 'text-black'
                       }`}
                     >
                       All Time
@@ -1150,19 +1150,19 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   </div>
                 </div>
                 {daAreaSummary.mpoRows.length > 0 && (
-                  <div className="divide-y divide-[#172842] rounded-lg border border-[#172842] bg-[#091322]">
+                  <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50">
                     {daAreaSummary.mpoRows.map((r) => (
                       <div
                         key={r.member.id}
                         className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium text-[#F8FBFF] truncate">{r.member.name}</p>
-                          <p className="text-[11px] text-[#9CB3D1]">
+                          <p className="font-medium text-black truncate">{r.member.name}</p>
+                          <p className="text-[11px] text-black">
                             Code {r.member.code || '-'} · Sales {formatTaka(r.tpPlusVatSales)}
                           </p>
                         </div>
-                        <span className="font-mono-num font-bold text-[#34F59B] shrink-0">
+                        <span className="font-mono-num font-bold text-black shrink-0">
                           {formatTaka(r.twoPercentAmount)}
                         </span>
                       </div>
@@ -1178,15 +1178,15 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
         {activeTab === 'hisab' && (
           <div className="space-y-4">
             {/* Scope & Month Filter */}
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-lg border border-[#243B5E] bg-[#091322] p-0.5 text-xs">
+            <section className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setHisabScope('all_time')}
                   className={`rounded-md px-3 py-1.5 font-medium cursor-pointer ${
                     hisabScope === 'all_time'
-                      ? 'bg-[#162B47] text-[#00D4FF]'
-                      : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                      ? 'bg-sky-50 text-black'
+                      : 'text-black hover:text-black'
                   }`}
                 >
                   All Time
@@ -1196,31 +1196,31 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   onClick={() => setHisabScope('selected_month')}
                   className={`rounded-md px-3 py-1.5 font-medium cursor-pointer ${
                     hisabScope === 'selected_month'
-                      ? 'bg-[#162B47] text-[#00D4FF]'
-                      : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                      ? 'bg-sky-50 text-black'
+                      : 'text-black hover:text-black'
                   }`}
                 >
                   {formatDisplayMonth(selectedMonth)}
                 </button>
               </div>
               {hisabScope === 'selected_month' && (
-                <div className="inline-flex items-center rounded-lg border border-[#243B5E] bg-[#091322]">
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
                   <button
                     type="button"
                     aria-label="Previous month"
                     onClick={() => setSelectedMonth((m) => shiftYearMonth(m, -1))}
-                    className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center text-black hover:text-black cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="px-2 text-xs font-medium text-[#F8FBFF]">
+                  <span className="px-2 text-xs font-medium text-black">
                     {formatDisplayMonth(selectedMonth)}
                   </span>
                   <button
                     type="button"
                     aria-label="Next month"
                     onClick={() => setSelectedMonth((m) => shiftYearMonth(m, 1))}
-                    className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                    className="flex h-8 w-8 items-center justify-center text-black hover:text-black cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -1229,49 +1229,49 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             </section>
 
             {/* Sales Records by Code */}
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-[#F8FBFF]">
+                <h2 className="text-base font-semibold text-black">
                   My Sales Records ({scopedMemberSales.length})
                 </h2>
-                <span className="font-mono-num text-xs text-[#00D4FF]">
+                <span className="font-mono-num text-xs text-black">
                   Code: {member.code || '-'}
                 </span>
               </div>
               {scopedMemberSales.length === 0 ? (
-                <p className="text-xs text-[#9CB3D1] py-4">
+                <p className="text-xs text-black py-4">
                   No sales records found for this period.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-[#172842] bg-[#091322]">
+                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-[#0B2D3D] text-[#7FE9F6] font-semibold">
-                        <th className="px-3 py-2 border-b border-[#1E3E52] whitespace-nowrap">Month</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] whitespace-nowrap">Code</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] whitespace-nowrap">Area / Zone</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] text-right whitespace-nowrap">Sales TP</th>
-                        <th className="px-3 py-2 border-b border-[#1E3E52] text-right whitespace-nowrap">Sale Value (TP+VAT)</th>
+                      <tr className="bg-sky-50 text-black font-semibold">
+                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Month</th>
+                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Code</th>
+                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Area / Zone</th>
+                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sales TP</th>
+                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sale Value (TP+VAT)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#172842]">
+                    <tbody className="divide-y divide-slate-200">
                       {scopedMemberSales.map((s) => (
-                        <tr key={s.id} className="hover:bg-[#102036]">
-                          <td className="px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
+                        <tr key={s.id} className="hover:bg-slate-100">
+                          <td className="px-3 py-2 font-medium text-black whitespace-nowrap">
                             {formatDisplayMonth(s.yearMonth)}
                           </td>
-                          <td className="px-3 py-2 font-mono-num text-[#00D4FF] whitespace-nowrap">
+                          <td className="px-3 py-2 font-mono-num text-black whitespace-nowrap">
                             {s.code || member.code || '-'}
                           </td>
-                          <td className="px-3 py-2 text-[#CBD5E1] whitespace-nowrap">
+                          <td className="px-3 py-2 text-black whitespace-nowrap">
                             {[s.area || member.area, s.zone || member.zone || member.depot]
                               .filter(Boolean)
                               .join(' · ') || '-'}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono-num text-[#D4E2F4] whitespace-nowrap">
+                          <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                             {formatTaka(s.tpSales)}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
+                          <td className="px-3 py-2 text-right font-mono-num font-semibold text-black whitespace-nowrap">
                             {formatTaka(s.tpPlusVat)}
                           </td>
                         </tr>
@@ -1284,9 +1284,9 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
 
             {/* Member Collection Submit Form */}
             {onSubmitDeposit && (
-              <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+              <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-[#F8FBFF]">
+                  <h2 className="text-base font-semibold text-black">
                     Submit Collection (Taka Joma)
                   </h2>
                 </div>
@@ -1295,7 +1295,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   className="grid grid-cols-1 sm:grid-cols-2 gap-3"
                 >
                   <div>
-                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                    <label className="block text-[11px] font-medium text-black mb-1">
                       Date
                     </label>
                     <input
@@ -1303,17 +1303,17 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                       required
                       value={depDate}
                       onChange={(e) => setDepDate(e.target.value)}
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                    <label className="block text-[11px] font-medium text-black mb-1">
                       Bank / Payment Method
                     </label>
                     <select
                       value={depBank}
                       onChange={(e) => setDepBank(e.target.value)}
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
                     >
                       {ALL_PAYMENT_METHODS.map((item) => (
                         <option key={`mem-${item.category}-${item.shortCode}`} value={item.enName}>
@@ -1323,7 +1323,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                    <label className="block text-[11px] font-medium text-black mb-1">
                       Amount (BDT)
                     </label>
                     <input
@@ -1334,15 +1334,15 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                       value={depAmount}
                       onChange={(e) => setDepAmount(e.target.value)}
                       placeholder="0"
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                    <label className="block text-[11px] font-medium text-black mb-1">
                       Slip Photo (Optional)
                     </label>
                     {depSlipPreviewUrl ? (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#00D4FF]/60 bg-[#091322] px-2.5 py-1.5 min-h-[42px]">
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-300 bg-slate-50 px-2.5 py-1.5 min-h-[42px]">
                         <button
                           type="button"
                           onClick={() => setViewerPhotoUrl(depSlipPreviewUrl)}
@@ -1351,9 +1351,9 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                           <img
                             src={depSlipPreviewUrl}
                             alt="Slip preview"
-                            className="h-7 w-7 rounded object-cover border border-[#243B5E] shrink-0"
+                            className="h-7 w-7 rounded object-cover border border-slate-200 shrink-0"
                           />
-                          <span className="truncate text-xs font-medium text-[#00D4FF]">
+                          <span className="truncate text-xs font-medium text-black">
                             Slip Attached
                           </span>
                         </button>
@@ -1365,14 +1365,14 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                             setDepScannedTrxId('');
                           }}
                           aria-label="Remove slip photo"
-                          className="rounded p-1 text-[#FB7185] hover:bg-[#FB7185]/15 cursor-pointer"
+                          className="rounded p-1 text-black hover:bg-rose-50 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     ) : (
-                      <label className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#2A4369] bg-[#091322] px-3 py-2 text-xs font-medium text-[#D4E2F4] hover:border-[#00D4FF] hover:text-[#00D4FF] min-h-[42px] cursor-pointer">
-                        <Upload className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                      <label className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-black hover:border-sky-500 hover:text-black min-h-[42px] cursor-pointer">
+                        <Upload className="h-4 w-4 text-black shrink-0" />
                         <span>{depSlipUploading ? 'Scanning slip...' : 'Upload Slip Photo'}</span>
                         <input
                           type="file"
@@ -1390,24 +1390,24 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                       value={depNote}
                       onChange={(e) => setDepNote(e.target.value)}
                       placeholder="Note / TrxID (Optional)"
-                      className="flex-1 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                      className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
                     />
                     <button
                       type="submit"
                       disabled={depSlipUploading}
-                      className="rounded-lg bg-[#34F59B] px-5 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] disabled:opacity-60 min-h-[42px] cursor-pointer shrink-0"
+                      className="rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 min-h-[42px] cursor-pointer shrink-0"
                     >
                       {depSlipUploading ? 'Scanning...' : 'Submit Collection'}
                     </button>
                   </div>
                 </form>
                 {depError && (
-                  <p className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+                  <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-black">
                     {depError}
                   </p>
                 )}
                 {depSuccess && (
-                  <p className="rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-2 text-xs text-[#34F59B]">
+                  <p className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-black">
                     {depSuccess}
                   </p>
                 )}
@@ -1415,25 +1415,25 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             )}
 
             {/* Taka Joma / Deposit History */}
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-[#F8FBFF]">
+                <h2 className="text-base font-semibold text-black">
                   My Deposit History ({scopedMemberDeposits.length})
                 </h2>
-                <span className="text-[11px] text-[#9CB3D1]">Code {member.code || '-'}</span>
+                <span className="text-[11px] text-black">Code {member.code || '-'}</span>
               </div>
               {scopedMemberDeposits.length === 0 ? (
-                <p className="text-xs text-[#9CB3D1] py-4">
+                <p className="text-xs text-black py-4">
                   No deposit entries recorded for this period.
                 </p>
               ) : (
-                <div className="divide-y divide-[#172842] rounded-lg border border-[#172842] bg-[#091322]">
+                <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50">
                   {scopedMemberDeposits.map((d) => {
                     const status = (d.approvalStatus || 'PENDING').toUpperCase();
                     return (
                       <div key={d.id} className="flex items-center justify-between gap-3 px-3 py-3 text-xs">
                         <div className="min-w-0 space-y-1">
-                          <p className="font-semibold text-[#F8FBFF] truncate">
+                          <p className="font-semibold text-black truncate">
                             {d.bankName || 'Cash'} · {formatDisplayDate(d.date)}
                           </p>
                           {(d.slipHash || d.note) && (
@@ -1445,16 +1445,16 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                           )}
                         </div>
                         <div className="text-right shrink-0 space-y-1">
-                          <p className="font-mono-num font-bold text-[#F8FBFF]">
+                          <p className="font-mono-num font-bold text-black">
                             {formatTaka(d.amount)}
                           </p>
                           <span
                             className={`inline-block rounded px-2 py-0.5 text-[10px] font-bold ${
                               status === 'APPROVED'
-                                ? 'bg-[#34F59B]/15 text-[#34F59B]'
+                                ? 'bg-emerald-50 text-black'
                                 : status === 'REJECTED'
-                                  ? 'bg-[#FB7185]/15 text-[#FB7185]'
-                                  : 'bg-amber-400/15 text-amber-300'
+                                  ? 'bg-rose-50 text-black'
+                                  : 'bg-amber-400/15 text-black'
                             }`}
                           >
                             {status}
@@ -1469,29 +1469,29 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
 
             {/* Existing Personal Transactions (Read-Only if present) */}
             {personalTransactions.length > 0 && (
-              <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-3">
-                <h2 className="text-base font-semibold text-[#F8FBFF]">
+              <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                <h2 className="text-base font-semibold text-black">
                   Ledger History ({personalTransactions.length})
                 </h2>
-                <div className="divide-y divide-[#172842] rounded-lg border border-[#172842] bg-[#091322]">
+                <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50">
                   {personalTransactions.map((t) => (
                     <div key={t.id} className="flex items-center justify-between px-3 py-2.5 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
                         {t.type === 'income' ? (
-                          <ArrowDownLeft className="h-4 w-4 text-[#34F59B] shrink-0" />
+                          <ArrowDownLeft className="h-4 w-4 text-black shrink-0" />
                         ) : (
-                          <ArrowUpRight className="h-4 w-4 text-[#FB7185] shrink-0" />
+                          <ArrowUpRight className="h-4 w-4 text-black shrink-0" />
                         )}
                         <div className="min-w-0">
-                          <p className="font-medium text-[#F8FBFF] truncate">{t.category}</p>
-                          <p className="text-[11px] text-[#9CB3D1] truncate">
+                          <p className="font-medium text-black truncate">{t.category}</p>
+                          <p className="text-[11px] text-black truncate">
                             {formatDisplayDate(t.date)} {t.note ? `· ${t.note}` : ''}
                           </p>
                         </div>
                       </div>
                       <span
                         className={`font-mono-num font-bold shrink-0 ${
-                          t.type === 'income' ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                          t.type === 'income' ? 'text-black' : 'text-black'
                         }`}
                       >
                         {t.type === 'income' ? '+' : '-'}
@@ -1508,16 +1508,16 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
         {/* TAB 3: DEPOT PAYMENT NUMBERS (VIEW ONLY) */}
         {activeTab === 'pay' && (
           <div className="space-y-4">
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-[#F8FBFF]">
+                <h2 className="text-base font-semibold text-black">
                   Depot Payment Numbers
                 </h2>
                 <span
                   className={`text-xs font-semibold ${
                     appState.onlinePaymentConfig.isOnlinePaymentEnabled
-                      ? 'text-[#34F59B]'
-                      : 'text-[#FB7185]'
+                      ? 'text-black'
+                      : 'text-black'
                   }`}
                 >
                   {appState.onlinePaymentConfig.isOnlinePaymentEnabled ? 'Active' : 'Disabled'}
@@ -1526,7 +1526,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
 
               {!appState.onlinePaymentConfig.isOnlinePaymentEnabled ||
               enabledOnlineAccounts.length === 0 ? (
-                <p className="text-xs text-[#9CB3D1] py-3">
+                <p className="text-xs text-black py-3">
                   No active online payment accounts are currently enabled by the depot admin.
                 </p>
               ) : (
@@ -1534,13 +1534,13 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   {enabledOnlineAccounts.map((acc) => (
                     <div
                       key={acc.id}
-                      className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#243B5E] bg-[#091322] p-3.5"
+                      className="w-full flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#00D4FF]">
+                        <p className="text-xs font-semibold text-black">
                           {CHANNEL_LABELS[acc.channel]} ({acc.accountType})
                         </p>
-                        <p className="font-mono-num text-sm font-bold text-[#F8FBFF] mt-0.5 truncate">
+                        <p className="font-mono-num text-sm font-bold text-black mt-0.5 truncate">
                           {acc.accountNumber || 'Not set'}
                         </p>
                       </div>
@@ -1548,11 +1548,11 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleCopyAccount(acc.id, acc.accountNumber)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs text-[#D4E2F4] hover:text-[#00D4FF] shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-black hover:text-black shrink-0 cursor-pointer"
                         >
                           {copiedId === acc.id ? (
                             <>
-                              <Check className="h-3.5 w-3.5 text-[#34F59B]" />
+                              <Check className="h-3.5 w-3.5 text-black" />
                               <span>Copied</span>
                             </>
                           ) : (
@@ -1575,18 +1575,18 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
         {activeTab === 'profile' && (
           <div className="space-y-4">
             {/* Member Profile Card */}
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-bold text-[#F8FBFF]">{member.name}</h2>
+                <h2 className="text-lg font-bold text-black">{member.name}</h2>
                 <div className="flex items-center gap-2">
-                  <span className="rounded border border-[#00D4FF]/35 bg-[#091322] px-2.5 py-1 text-[11px] font-semibold text-[#00D4FF]">
+                  <span className="rounded border border-sky-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-black">
                     View Only
                   </span>
                   <span
                     className={`rounded px-2.5 py-1 text-xs font-bold ${
                       isMemberActive
-                        ? 'bg-[#34F59B]/15 text-[#34F59B]'
-                        : 'bg-[#FB7185]/15 text-[#FB7185]'
+                        ? 'bg-emerald-50 text-black'
+                        : 'bg-rose-50 text-black'
                     }`}
                   >
                     {isMemberActive ? 'Active' : 'Inactive'}
@@ -1595,72 +1595,72 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 text-xs">
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <BadgeCheck className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <BadgeCheck className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Login ID (Code)</span>
-                    <span className="font-mono-num font-semibold text-[#F8FBFF]">
+                    <span className="text-black block">Login ID (Code)</span>
+                    <span className="font-mono-num font-semibold text-black">
                       {member.code || '-'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <Lock className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <Lock className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Password Status</span>
-                    <span className="font-semibold text-[#F8FBFF]">
+                    <span className="text-black block">Password Status</span>
+                    <span className="font-semibold text-black">
                       {hasCustomPassword
                         ? 'Custom Password Active'
                         : `Default (same as Code: ${member.code || '-'})`}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <Phone className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <Phone className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Mobile</span>
-                    <span className="font-mono-num font-semibold text-[#F8FBFF]">
+                    <span className="text-black block">Mobile</span>
+                    <span className="font-mono-num font-semibold text-black">
                       {member.phone || '-'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <MapPin className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <MapPin className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Area</span>
-                    <span className="font-semibold text-[#F8FBFF]">{member.area || '-'}</span>
+                    <span className="text-black block">Area</span>
+                    <span className="font-semibold text-black">{member.area || '-'}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <Store className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <Store className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Market / Depot</span>
-                    <span className="font-semibold text-[#F8FBFF]">
+                    <span className="text-black block">Market / Depot</span>
+                    <span className="font-semibold text-black">
                       {[member.market, member.depot || member.zone].filter(Boolean).join(' · ') || '-'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <Calendar className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <Calendar className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Joining Date</span>
-                    <span className="font-semibold text-[#F8FBFF]">
+                    <span className="text-black block">Joining Date</span>
+                    <span className="font-semibold text-black">
                       {member.joiningDate ? formatDisplayDate(member.joiningDate) : '-'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <Mail className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <Mail className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Email</span>
-                    <span className="font-semibold text-[#F8FBFF]">{member.email || '-'}</span>
+                    <span className="text-black block">Email</span>
+                    <span className="font-semibold text-black">{member.email || '-'}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#172842] bg-[#091322] p-3">
-                  <Building2 className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <Building2 className="h-4 w-4 text-black shrink-0" />
                   <div>
-                    <span className="text-[#9CB3D1] block">Address</span>
-                    <span className="font-semibold text-[#F8FBFF]">{member.address || '-'}</span>
+                    <span className="text-black block">Address</span>
+                    <span className="font-semibold text-black">{member.address || '-'}</span>
                   </div>
                 </div>
               </div>
@@ -1676,17 +1676,17 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             )}
 
             {/* Change Login ID (Code) & Password */}
-            <section className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[#00D4FF]" />
-                <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                <KeyRound className="h-4 w-4 text-black" />
+                <h3 className="text-sm font-semibold text-black">
                   Change Login ID (Code) &amp; Password
                 </h3>
               </div>
 
               <form onSubmit={handleUpdateCredentials} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Current Password
                   </label>
                   <div className="relative">
@@ -1700,13 +1700,13 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                           ? 'Enter current password'
                           : `Default password: ${member.code || ''}`
                       }
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-3 pr-9 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-3 pr-9 py-2 text-sm text-black min-h-[42px]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCurrentPassword((v) => !v)}
                       aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-black hover:text-black cursor-pointer"
                     >
                       {showCurrentPassword ? (
                         <EyeOff className="h-4 w-4" />
@@ -1718,7 +1718,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Login ID (Code)
                   </label>
                   <input
@@ -1727,12 +1727,12 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     value={newCodeInput}
                     onChange={(e) => setNewCodeInput(e.target.value)}
                     placeholder="Enter Login Code"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[42px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black min-h-[42px]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     New Password (Optional)
                   </label>
                   <div className="relative">
@@ -1741,13 +1741,13 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Leave blank to keep current"
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-3 pr-9 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-3 pr-9 py-2 text-sm text-black min-h-[42px]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword((v) => !v)}
                       aria-label={showNewPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-black hover:text-black cursor-pointer"
                     >
                       {showNewPassword ? (
                         <EyeOff className="h-4 w-4" />
@@ -1759,7 +1759,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Confirm New Password
                   </label>
                   <input
@@ -1767,7 +1767,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm new password"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                   />
                 </div>
 
@@ -1775,12 +1775,12 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   <button
                     type="submit"
                     disabled={credSaving}
-                    className="rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[40px] cursor-pointer"
+                    className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[40px] cursor-pointer"
                   >
                     {credSaving ? 'Saving...' : 'Save Code & Password'}
                   </button>
-                  {credError && <span className="text-xs text-[#FDA4AF]">{credError}</span>}
-                  {credStatus && <span className="text-xs text-[#34F59B]">{credStatus}</span>}
+                  {credError && <span className="text-xs text-black">{credError}</span>}
+                  {credStatus && <span className="text-xs text-black">{credStatus}</span>}
                 </div>
               </form>
             </section>
@@ -1788,22 +1788,22 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
             {/* App Settings & Auto-Sync */}
             <section
               ref={appSettingsRef}
-              className="rounded-xl border border-[#1E3352] bg-[#0E1B2E] p-4 sm:p-5 space-y-4"
+              className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Settings className="h-4 w-4 text-[#00D4FF]" />
-                  <h3 className="text-sm font-semibold text-[#F8FBFF]">
+                  <Settings className="h-4 w-4 text-black" />
+                  <h3 className="text-sm font-semibold text-black">
                     App Settings &amp; Auto-Sync
                   </h3>
                 </div>
                 <span
                   className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                     cloudUser && autoSyncEnabled
-                      ? 'text-[#34F59B]'
+                      ? 'text-black'
                       : cloudUser
-                        ? 'text-amber-300'
-                        : 'text-[#9CB3D1]'
+                        ? 'text-black'
+                        : 'text-black'
                   }`}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1820,12 +1820,12 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
               </div>
 
               <div className="grid grid-cols-1 gap-3">
-                <label className="flex items-start justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] p-3 cursor-pointer">
+                <label className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 cursor-pointer">
                   <div className="space-y-0.5">
-                    <span className="block text-xs font-semibold text-[#F8FBFF]">
+                    <span className="block text-xs font-semibold text-black">
                       Auto-Sync with Admin (Real-time)
                     </span>
-                    <span className="block text-[11px] text-[#9CB3D1]">
+                    <span className="block text-[11px] text-black">
                       Automatically updates your sales, deposits &amp; payment info when Admin makes changes.
                     </span>
                   </div>
@@ -1833,16 +1833,16 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     type="checkbox"
                     checked={autoSyncEnabled}
                     onChange={(e) => onToggleAutoSync(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+                    className="mt-0.5 h-4 w-4 accent-sky-600 shrink-0"
                   />
                 </label>
 
-                <label className="flex items-start justify-between gap-3 rounded-lg border border-[#172842] bg-[#091322] p-3 cursor-pointer">
+                <label className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 cursor-pointer">
                   <div className="space-y-0.5">
-                    <span className="block text-xs font-semibold text-[#F8FBFF]">
+                    <span className="block text-xs font-semibold text-black">
                       Auto-Update App (No APK Reinstall)
                     </span>
-                    <span className="block text-[11px] text-[#9CB3D1]">
+                    <span className="block text-[11px] text-black">
                       Automatically loads the latest version so you do not need to reinstall the app.
                     </span>
                   </div>
@@ -1850,7 +1850,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     type="checkbox"
                     checked={autoAppUpdateEnabled}
                     onChange={(e) => onToggleAutoAppUpdate(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+                    className="mt-0.5 h-4 w-4 accent-sky-600 shrink-0"
                   />
                 </label>
               </div>
@@ -1860,7 +1860,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   <button
                     type="button"
                     onClick={handleSyncNowClick}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-3.5 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] min-h-[38px] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 min-h-[38px] cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span>Sync Now</span>
@@ -1870,7 +1870,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     type="button"
                     disabled={cloudBusy}
                     onClick={() => void onConnectCloudSync()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-3.5 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[38px] cursor-pointer"
                   >
                     <Cloud className="h-3.5 w-3.5" />
                     <span>{cloudBusy ? 'Connecting...' : 'Connect Google Auto-Sync'}</span>
@@ -1881,7 +1881,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   type="button"
                   disabled={updateChecking}
                   onClick={() => void handleCheckUpdateClick()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:border-[#00D4FF]/60 hover:text-[#00D4FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-black hover:border-sky-300 hover:text-black disabled:opacity-60 min-h-[38px] cursor-pointer"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${updateChecking ? 'animate-spin' : ''}`} />
                   <span>{updateChecking ? 'Checking...' : 'Check App Update'}</span>
@@ -1892,21 +1892,21 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                     href={apkDownloadUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3.5 py-2 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 min-h-[38px]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-black hover:bg-emerald-100 min-h-[38px]"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Install Android APK</span>
                   </a>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-2 text-xs font-semibold text-[#34F59B] min-h-[38px]">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-black min-h-[38px]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Auto-Update Active (No Reinstall Needed)</span>
                   </span>
                 )}
               </div>
 
-              {syncNotice && <p className="text-xs font-medium text-[#34F59B]">{syncNotice}</p>}
-              {updateNotice && <p className="text-xs font-medium text-[#00D4FF]">{updateNotice}</p>}
+              {syncNotice && <p className="text-xs font-medium text-black">{syncNotice}</p>}
+              {updateNotice && <p className="text-xs font-medium text-black">{updateNotice}</p>}
               {cloudError && <AuthorizedDomainAlert error={cloudError} />}
             </section>
           </div>
@@ -1916,7 +1916,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
       {/* Mobile App 4-Tab Bottom Bar */}
       <nav
         aria-label="Member mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#1D3252] bg-[#070E1A]/95 backdrop-blur-md pb-safe"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe"
       >
         <div className="grid w-full grid-cols-4">
           {memberTabs.map(({ id, label, Icon }) => {
@@ -1927,7 +1927,7 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                 type="button"
                 onClick={() => setActiveTab(id)}
                 className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium cursor-pointer ${
-                  active ? 'text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                  active ? 'text-black' : 'text-black hover:text-black'
                 }`}
               >
                 <Icon className="h-4 w-4" />

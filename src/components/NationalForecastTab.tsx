@@ -98,10 +98,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   RSM: {
     label: 'RSM',
     order: 1,
-    trClass: 'bg-[#461326] hover:bg-[#5A1A32]',
-    stickyBgClass: 'bg-[#461326] group-hover:bg-[#5A1A32]',
-    nameClass: 'text-[#FECDD3] font-bold',
-    badgeClass: 'bg-rose-400 text-[#290512] border border-rose-300 font-bold',
+    trClass: 'bg-rose-50 hover:bg-rose-100',
+    stickyBgClass: 'bg-rose-50 group-hover:bg-rose-100',
+    nameClass: 'text-black font-bold',
+    badgeClass: 'bg-rose-200 text-black border border-rose-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-rose-400',
     canvasBg: '#461326',
     canvasNameColor: '#FECDD3',
@@ -110,10 +110,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   RSC: {
     label: 'RSC',
     order: 2,
-    trClass: 'bg-[#0B3C4C] hover:bg-[#0F4D61]',
-    stickyBgClass: 'bg-[#0B3C4C] group-hover:bg-[#0F4D61]',
-    nameClass: 'text-[#A5F3FC] font-bold',
-    badgeClass: 'bg-cyan-400 text-[#041E27] border border-cyan-300 font-bold',
+    trClass: 'bg-cyan-50 hover:bg-cyan-100',
+    stickyBgClass: 'bg-cyan-50 group-hover:bg-cyan-100',
+    nameClass: 'text-black font-bold',
+    badgeClass: 'bg-cyan-200 text-black border border-cyan-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-cyan-400',
     canvasBg: '#0B3C4C',
     canvasNameColor: '#A5F3FC',
@@ -122,10 +122,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   ASM: {
     label: 'ASM',
     order: 3,
-    trClass: 'bg-[#2C1752] hover:bg-[#3A1F6B]',
-    stickyBgClass: 'bg-[#2C1752] group-hover:bg-[#3A1F6B]',
-    nameClass: 'text-[#E9D5FF] font-bold',
-    badgeClass: 'bg-violet-400 text-[#16082E] border border-violet-300 font-bold',
+    trClass: 'bg-violet-50 hover:bg-violet-100',
+    stickyBgClass: 'bg-violet-50 group-hover:bg-violet-100',
+    nameClass: 'text-black font-bold',
+    badgeClass: 'bg-violet-200 text-black border border-violet-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-violet-400',
     canvasBg: '#2C1752',
     canvasNameColor: '#E9D5FF',
@@ -134,10 +134,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   SR_AM: {
     label: 'Sr. AM',
     order: 4,
-    trClass: 'bg-[#4E2408] hover:bg-[#622F0B]',
-    stickyBgClass: 'bg-[#4E2408] group-hover:bg-[#622F0B]',
-    nameClass: 'text-[#FED7AA] font-semibold',
-    badgeClass: 'bg-orange-400 text-[#230E02] border border-orange-300 font-bold',
+    trClass: 'bg-orange-50 hover:bg-orange-100',
+    stickyBgClass: 'bg-orange-50 group-hover:bg-orange-100',
+    nameClass: 'text-black font-semibold',
+    badgeClass: 'bg-orange-200 text-black border border-orange-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-orange-400',
     canvasBg: '#4E2408',
     canvasNameColor: '#FED7AA',
@@ -146,10 +146,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   AM: {
     label: 'AM',
     order: 5,
-    trClass: 'bg-[#402A07] hover:bg-[#52360A]',
-    stickyBgClass: 'bg-[#402A07] group-hover:bg-[#52360A]',
-    nameClass: 'text-[#FDE68A] font-semibold',
-    badgeClass: 'bg-amber-400 text-[#1F1202] border border-amber-300 font-bold',
+    trClass: 'bg-amber-50 hover:bg-amber-100',
+    stickyBgClass: 'bg-amber-50 group-hover:bg-amber-100',
+    nameClass: 'text-black font-semibold',
+    badgeClass: 'bg-amber-200 text-black border border-amber-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-amber-400',
     canvasBg: '#402A07',
     canvasNameColor: '#FDE68A',
@@ -158,10 +158,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   SR_MPO: {
     label: 'Sr. MPO',
     order: 6,
-    trClass: 'bg-[#091322] hover:bg-[#122238]',
-    stickyBgClass: 'bg-[#091322] group-hover:bg-[#122238]',
-    nameClass: 'text-[#E8F0FA] font-normal',
-    badgeClass: 'text-[#C6D8ED] font-medium',
+    trClass: 'bg-slate-50 hover:bg-slate-100',
+    stickyBgClass: 'bg-slate-50 group-hover:bg-slate-100',
+    nameClass: 'text-black font-normal',
+    badgeClass: 'text-black font-medium',
     borderLeftClass: '',
     canvasBg: '#091322',
     canvasNameColor: '#E8F0FA',
@@ -170,10 +170,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   MPO: {
     label: 'MPO',
     order: 7,
-    trClass: 'bg-[#091322] hover:bg-[#122238]',
-    stickyBgClass: 'bg-[#091322] group-hover:bg-[#122238]',
-    nameClass: 'text-[#E8F0FA] font-normal',
-    badgeClass: 'text-[#C6D8ED] font-medium',
+    trClass: 'bg-slate-50 hover:bg-slate-100',
+    stickyBgClass: 'bg-slate-50 group-hover:bg-slate-100',
+    nameClass: 'text-black font-normal',
+    badgeClass: 'text-black font-medium',
     borderLeftClass: '',
     canvasBg: '#091322',
     canvasNameColor: '#E8F0FA',
@@ -182,10 +182,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   OTHER: {
     label: 'Other',
     order: 8,
-    trClass: 'bg-[#091322] hover:bg-[#122238]',
-    stickyBgClass: 'bg-[#091322] group-hover:bg-[#122238]',
-    nameClass: 'text-[#E2ECF9] font-medium',
-    badgeClass: 'bg-slate-600/30 text-slate-200 border border-slate-500/40 font-medium',
+    trClass: 'bg-slate-50 hover:bg-slate-100',
+    stickyBgClass: 'bg-slate-50 group-hover:bg-slate-100',
+    nameClass: 'text-black font-medium',
+    badgeClass: 'bg-slate-600/30 text-black border border-slate-500/40 font-medium',
     borderLeftClass: 'border-l-[4px] border-l-slate-500/60',
     canvasBg: '#091322',
     canvasNameColor: '#E2ECF9',
@@ -1259,19 +1259,19 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-1.5 pb-4">
       {/* Header Controls */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[#1D3252] bg-[#0A1526] p-3.5 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-2 border-y border-slate-200 bg-white px-3 py-2 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#00D4FF]/30 bg-[#00D4FF]/10 text-[#00D4FF]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 text-black">
               <TrendingUp className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold tracking-tight text-[#F8FBFF] truncate">
+              <h2 className="text-base sm:text-lg font-bold tracking-tight text-black truncate">
                 National Forecast
               </h2>
-              <p className="text-xs text-[#8FA8C8] truncate">
+              <p className="text-xs text-black truncate">
                 {formatDisplayMonth(activeMonth)} · Base: {formatDisplayMonth(prevMonth)} Sales
                 {forecastConfig.growthPct !== 0
                   ? ` (${forecastConfig.growthPct > 0 ? '+' : ''}${forecastConfig.growthPct}%)`
@@ -1282,23 +1282,23 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Month Switcher */}
-            <div className="inline-flex items-center rounded-lg border border-[#243B5E] bg-[#07111F]">
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
               <button
                 type="button"
                 onClick={() => onSelectMonth(shiftYearMonth(activeMonth, -1))}
                 title="Previous Month"
-                className="px-2 py-1.5 text-[#9CB3D1] hover:text-[#00D4FF] cursor-pointer"
+                className="px-2 py-1.5 text-black hover:text-black cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="px-2 text-xs font-semibold text-[#F8FBFF] whitespace-nowrap">
+              <span className="px-2 text-xs font-semibold text-black whitespace-nowrap">
                 {formatDisplayMonth(activeMonth)}
               </span>
               <button
                 type="button"
                 onClick={() => onSelectMonth(shiftYearMonth(activeMonth, 1))}
                 title="Next Month"
-                className="px-2 py-1.5 text-[#9CB3D1] hover:text-[#00D4FF] cursor-pointer"
+                className="px-2 py-1.5 text-black hover:text-black cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -1309,8 +1309,8 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
               onClick={() => setShowDayWise((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 showDayWise
-                  ? 'border-[#FFFF00]/70 bg-[#FFFF00]/15 text-[#FEF08A]'
-                  : 'border-[#243B5E] bg-[#0F1E34] text-[#D7E6F9] hover:border-[#00D4FF]'
+                  ? 'border-[#FFFF00]/70 bg-[#FFFF00]/15 text-black'
+                  : 'border-slate-200 bg-slate-100 text-black hover:border-sky-500'
               }`}
             >
               <CalendarDays className="h-3.5 w-3.5" />
@@ -1322,8 +1322,8 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
               onClick={() => setIsEditing((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 isEditing
-                  ? 'border-[#00D4FF] bg-[#00D4FF]/15 text-[#00D4FF]'
-                  : 'border-[#243B5E] bg-[#0F1E34] text-[#D7E6F9] hover:border-[#00D4FF]'
+                  ? 'border-sky-500 bg-sky-50 text-black'
+                  : 'border-slate-200 bg-slate-100 text-black hover:border-sky-500'
               }`}
             >
               {isEditing ? <Check className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
@@ -1333,18 +1333,18 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0F1E34] px-2.5 py-1.5 text-xs font-medium text-[#D7E6F9] hover:border-[#00D4FF] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-black hover:border-sky-500 cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5 text-[#34F59B]" />
+              <Download className="h-3.5 w-3.5 text-black" />
               <span className="hidden sm:inline">CSV</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportPng}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0F1E34] px-2.5 py-1.5 text-xs font-medium text-[#D7E6F9] hover:border-[#00D4FF] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-black hover:border-sky-500 cursor-pointer"
             >
-              <ImageDown className="h-3.5 w-3.5 text-[#00D4FF]" />
+              <ImageDown className="h-3.5 w-3.5 text-black" />
               <span className="hidden sm:inline">PNG</span>
             </button>
           </div>
@@ -1352,8 +1352,8 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
         {/* Optional Growth % & Reset Toolbar (shown while editing) */}
         {isEditing && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#00D4FF]/30 bg-[#07162B] px-3 py-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#CBD9EB]">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-sky-300 bg-slate-50 px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-black">
               <span>Default growth vs {formatDisplayMonth(prevMonth)} sales:</span>
               <div className="inline-flex items-center gap-1.5">
                 <input
@@ -1363,29 +1363,29 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                   max="500"
                   value={growthDraft}
                   onChange={(e) => setGrowthDraft(e.target.value)}
-                  className="w-20 rounded border border-[#2B4C77] bg-[#091322] px-2 py-1 text-right font-mono-num text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                  className="w-20 rounded border border-slate-300 bg-slate-50 px-2 py-1 text-right font-mono-num text-xs text-black focus:border-sky-500 focus:outline-none"
                 />
-                <span className="text-[#8FA8C8]">%</span>
+                <span className="text-black">%</span>
                 <button
                   type="button"
                   onClick={handleApplyGrowth}
-                  className="rounded bg-[#00D4FF] px-2.5 py-1 text-xs font-semibold text-[#041423] hover:bg-[#38E0FF] cursor-pointer"
+                  className="rounded bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-700 cursor-pointer"
                 >
                   Apply
                 </button>
               </div>
-              <span className="text-[#7E99BA]">
+              <span className="text-black">
                 (You can also edit individual MPO/Sr. MPO targets right inside the table.)
               </span>
             </div>
             <div className="flex items-center gap-2">
               {showResetNotice && (
-                <span className="text-xs font-medium text-[#34F59B]">Reset complete</span>
+                <span className="text-xs font-medium text-black">Reset complete</span>
               )}
               <button
                 type="button"
                 onClick={handleResetMonth}
-                className="inline-flex items-center gap-1 rounded border border-[#FB7185]/40 bg-[#FB7185]/10 px-2.5 py-1 text-xs font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-black hover:bg-rose-100 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset Month</span>
@@ -1393,179 +1393,90 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
             </div>
           </div>
         )}
-
-        {/* Filters & Search */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[170px] max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#738BA8]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search code, name, area, depot..."
-              className="w-full rounded-lg border border-[#243B5E] bg-[#07111F] pl-8 pr-3 py-1.5 text-xs text-[#F8FBFF] placeholder:text-[#5F7B9E] focus:border-[#00D4FF] focus:outline-none"
-            />
-          </div>
-
-          <select
-            value={depotFilter}
-            onChange={(e) => setDepotFilter(e.target.value)}
-            aria-label="Filter by depot"
-            className="rounded-lg border border-[#243B5E] bg-[#07111F] px-2.5 py-1.5 text-xs text-[#E2ECF9] focus:border-[#00D4FF] focus:outline-none cursor-pointer"
-          >
-            <option value="ALL">All Depots</option>
-            {availableDepots.map((d) => (
-              <option key={d.key} value={d.key}>
-                {d.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value as RoleFilterValue)}
-            aria-label="Filter by role"
-            className="rounded-lg border border-[#243B5E] bg-[#07111F] px-2.5 py-1.5 text-xs text-[#E2ECF9] focus:border-[#00D4FF] focus:outline-none cursor-pointer"
-          >
-            <option value="ALL">All Roles</option>
-            <option value="MPO_GROUP">MPO / Sr. MPO</option>
-            <option value="AM_GROUP">AM / Sr. AM</option>
-            <option value="ASM">ASM</option>
-            <option value="RSC">RSC</option>
-            <option value="RSM">RSM</option>
-          </select>
-
-          {/* Leader Color Legend (MPO/Sr. MPO intentionally uncolored) */}
-          <div className="ml-auto hidden lg:flex items-center gap-1.5 text-[10px]">
-            {(['RSM', 'RSC', 'ASM', 'SR_AM', 'AM'] as DetailedRoleKey[]).map((rk) => (
-              <span
-                key={rk}
-                className={`rounded px-1.5 py-0.5 ${ROLE_STYLES[rk].badgeClass}`}
-              >
-                {ROLE_STYLES[rk].label}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        <div className="rounded-xl border border-[#1D3252] bg-[#0A1526] p-3">
-          <div className="text-[11px] font-medium text-[#8FA8C8]">
-            Last Month Sales ({formatDisplayMonth(prevMonth)})
-          </div>
-          <div className="mt-1 font-mono-num text-lg sm:text-xl font-bold text-[#F8FBFF]">
-            {formatTaka(totals.prevSales)}
-          </div>
-        </div>
-        <div className="rounded-xl border border-[#00D4FF]/30 bg-[#0A182E] p-3">
-          <div className="text-[11px] font-medium text-[#7DD3FC]">Forecast Target</div>
-          <div className="mt-1 font-mono-num text-lg sm:text-xl font-bold text-[#00D4FF]">
-            {formatTaka(totals.forecast)}
-          </div>
-        </div>
-        <div className="rounded-xl border border-[#34F59B]/30 bg-[#091E20] p-3">
-          <div className="text-[11px] font-medium text-[#6EE7B7]">Actual Collection</div>
-          <div className="mt-1 font-mono-num text-lg sm:text-xl font-bold text-[#34F59B]">
-            {formatTaka(totals.collection)}
-          </div>
-        </div>
-        <div className="rounded-xl border border-[#1D3252] bg-[#0A1526] p-3">
-          <div className="text-[11px] font-medium text-[#8FA8C8]">Remaining / Achievement</div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono-num text-lg sm:text-xl font-bold text-[#F8FBFF]">
-              {formatTaka(totals.remaining)}
-            </span>
-            <span className="font-mono-num text-xs font-semibold text-[#00D4FF]">
-              {fmtPct(totals.collection, totals.forecast)}
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* Scrollable Table with Sticky Header & Sticky Grand Total Footer */}
-      <div className="overflow-hidden rounded-xl border border-[#1D3252] bg-[#091322]">
+      <div className="overflow-hidden border-y border-slate-200 bg-white">
         {groupedRows.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-            <TrendingUp className="h-9 w-9 text-[#4E698B] mb-2" />
-            <p className="text-sm font-semibold text-[#F8FBFF]">
+            <TrendingUp className="h-9 w-9 text-black mb-2" />
+            <p className="text-sm font-semibold text-black">
               No forecast rows found for {formatDisplayMonth(activeMonth)}
             </p>
-            <p className="mt-1 text-xs text-[#8FA8C8]">
+            <p className="mt-1 text-xs text-black">
               Upload sales data or add active team members to generate the National Forecast.
             </p>
           </div>
         ) : (
-          <div className="max-h-[calc(100vh-290px)] min-h-[320px] overflow-auto">
+          <div className="max-h-[calc(100dvh-195px)] md:max-h-[calc(100dvh-125px)] min-h-[320px] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
                 {showDayWise ? (
                   <>
-                    <tr className="bg-[#071A36] text-[#D7E6F9]">
+                    <tr className="bg-slate-50 text-black">
                       <th
                         rowSpan={2}
-                        className="sticky top-0 left-0 z-30 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]"
+                        className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]"
                       >
                         Depot
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Area
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Code
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Employee Name
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Role
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Last Month
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-right text-[#00D4FF] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-right text-black whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Forecast
                       </th>
                       <th
                         colSpan={monthDays.length}
-                        className="sticky top-0 z-20 h-[30px] bg-[#0B2549] border-b border-r border-[#2B4C77] px-2.5 py-1 text-center text-[#34F59B] font-bold tracking-wide whitespace-nowrap"
+                        className="sticky top-0 z-20 h-[30px] bg-sky-50 border-b border-r border-slate-300 px-2.5 py-1 text-center text-black font-bold tracking-wide whitespace-nowrap"
                       >
                         Collection (1–7 {formatDisplayMonth(activeMonth)})
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-[#071A36] border-b border-l border-r border-[#243B5E] px-2.5 py-2 text-right text-[#34F59B] whitespace-nowrap shadow-[-2px_2px_6px_rgba(0,0,0,0.45)]"
+                        className="sticky top-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-slate-50 border-b border-l border-r border-slate-200 px-2.5 py-2 text-right text-black whitespace-nowrap shadow-[-2px_2px_6px_rgba(0,0,0,0.45)]"
                       >
                         Collection
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Remaining
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-[#071A36] border-b border-[#243B5E] px-2 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-slate-50 border-b border-slate-200 px-2 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
                         Ach. %
                       </th>
@@ -1586,35 +1497,35 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                     </tr>
                   </>
                 ) : (
-                  <tr className="bg-[#071A36] text-[#D7E6F9]">
-                    <th className="sticky top-0 left-0 z-30 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]">
+                  <tr className="bg-slate-50 text-black">
+                    <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]">
                       Depot
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Area
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Code
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Employee Name
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2.5 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2.5 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Role
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Last Month
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right text-[#00D4FF] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right text-black whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Forecast
                     </th>
-                    <th className="sticky top-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-[#071A36] border-b border-l border-r border-[#243B5E] px-2.5 py-2.5 text-right text-[#34F59B] whitespace-nowrap shadow-[-2px_2px_6px_rgba(0,0,0,0.45)]">
+                    <th className="sticky top-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-slate-50 border-b border-l border-r border-slate-200 px-2.5 py-2.5 text-right text-black whitespace-nowrap shadow-[-2px_2px_6px_rgba(0,0,0,0.45)]">
                       Collection
                     </th>
-                    <th className="sticky top-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Remaining
                     </th>
-                    <th className="sticky top-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-[#071A36] border-b border-[#243B5E] px-2 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-slate-50 border-b border-slate-200 px-2 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Ach. %
                     </th>
                   </tr>
@@ -1636,29 +1547,29 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                           isNamedLeader
                             ? `group font-bold border-y ${style.trClass}`
                             : isDepotSub
-                              ? 'bg-[#0E3A5E] font-bold text-sky-200 border-y border-sky-400/50'
-                              : 'bg-[#123D2B] font-semibold text-emerald-200 border-y border-emerald-400/35'
+                              ? 'bg-sky-50 font-bold text-black border-y border-sky-400/50'
+                              : 'bg-emerald-50 font-semibold text-black border-y border-emerald-400/35'
                         }
                       >
                         {isNamedLeader ? (
                           <>
                             <td
-                              className={`sticky left-0 z-10 border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-[#CBD9EB] whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
+                              className={`sticky left-0 z-10 border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
                             >
                               {row.depotLabel}
                             </td>
-                            <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-[#E2ECF9] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap">
                               {row.area} ({row.memberCount})
                             </td>
-                            <td className="border-b border-r border-[#1D3252]/70 px-2 py-2 font-mono-num text-[#E2ECF9] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-2 py-2 font-mono-num text-black whitespace-nowrap">
                               {row.code}
                             </td>
                             <td
-                              className={`border-b border-r border-[#1D3252]/70 px-2.5 py-2 whitespace-nowrap ${style.nameClass}`}
+                              className={`border-b border-r border-slate-200 px-2.5 py-2 whitespace-nowrap ${style.nameClass}`}
                             >
                               {row.name}
                             </td>
-                            <td className="border-b border-r border-[#1D3252]/70 px-2 py-1.5 text-center whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
                               <span
                                 className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}
                               >
@@ -1674,10 +1585,10 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                             {row.name}
                           </td>
                         )}
-                        <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#E2ECF9] whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-black whitespace-nowrap">
                           {fmtNum(row.prevSales)}
                         </td>
-                        <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-black whitespace-nowrap">
                           {fmtNum(row.forecast)}
                         </td>
                         {showDayWise &&
@@ -1686,43 +1597,43 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                             return (
                               <td
                                 key={d.day}
-                                className={`border-b border-r border-[#1D3252]/70 px-2 py-2 text-right font-mono-num whitespace-nowrap ${
+                                className={`border-b border-r border-slate-200 px-2 py-2 text-right font-mono-num whitespace-nowrap ${
                                   d.isFriday ? 'bg-[#FFFF00]/[0.07]' : ''
-                                } ${val > 0 ? 'text-white' : 'text-[#64748B]'}`}
+                                } ${val > 0 ? 'text-black' : 'text-black/45'}`}
                               >
                                 {val > 0 ? fmtNum(val) : '-'}
                               </td>
                             );
                           })}
                         <td
-                          className={`sticky right-[164px] z-10 w-[100px] min-w-[100px] max-w-[100px] border-b border-l border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap shadow-[-2px_0_6px_rgba(0,0,0,0.4)] ${
+                          className={`sticky right-[164px] z-10 w-[100px] min-w-[100px] max-w-[100px] border-b border-l border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-black whitespace-nowrap shadow-[-2px_0_6px_rgba(0,0,0,0.4)] ${
                             isNamedLeader
                               ? style.stickyBgClass
                               : isDepotSub
-                                ? 'bg-[#0E3A5E]'
-                                : 'bg-[#123D2B]'
+                                ? 'bg-sky-50'
+                                : 'bg-emerald-50'
                           }`}
                         >
                           {fmtNum(row.collection)}
                         </td>
                         <td
-                          className={`sticky right-[68px] z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap ${
+                          className={`sticky right-[68px] z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-black whitespace-nowrap ${
                             isNamedLeader
                               ? style.stickyBgClass
                               : isDepotSub
-                                ? 'bg-[#0E3A5E]'
-                                : 'bg-[#123D2B]'
+                                ? 'bg-sky-50'
+                                : 'bg-emerald-50'
                           }`}
                         >
                           {fmtNum(rem)}
                         </td>
                         <td
-                          className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-[#1D3252]/70 px-2 py-2 text-right font-mono-num text-[#7DD3FC] whitespace-nowrap ${
+                          className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-slate-200 px-2 py-2 text-right font-mono-num text-black whitespace-nowrap ${
                             isNamedLeader
                               ? style.stickyBgClass
                               : isDepotSub
-                                ? 'bg-[#0E3A5E]'
-                                : 'bg-[#123D2B]'
+                                ? 'bg-sky-50'
+                                : 'bg-emerald-50'
                           }`}
                         >
                           {pct}
@@ -1734,30 +1645,30 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                   return (
                     <tr key={row.rowKey} className={`group transition-colors ${style.trClass}`}>
                       <td
-                        className={`sticky left-0 z-10 border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#CBD9EB] whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
+                        className={`sticky left-0 z-10 border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
                       >
                         {row.depotLabel}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#C6D8ED] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
                         {row.area}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2 py-1.5 font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2 py-1.5 font-mono-num text-black whitespace-nowrap">
                         {row.code}
                       </td>
                       <td
-                        className={`border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 whitespace-nowrap ${style.nameClass}`}
+                        className={`border-b border-r border-slate-200 px-2.5 py-1.5 whitespace-nowrap ${style.nameClass}`}
                       >
                         {row.name}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2 py-1 text-center whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap">
                         <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}>
                           {style.label}
                         </span>
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num text-[#C6D8ED] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-right font-mono-num text-black whitespace-nowrap">
                         {row.prevSales > 0 ? fmtNum(row.prevSales) : '-'}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2 py-1 text-right font-mono-num whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2 py-1 text-right font-mono-num whitespace-nowrap">
                         {isEditing ? (
                           <input
                             type="number"
@@ -1767,12 +1678,12 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                             placeholder={String(Math.round(row.prevSales))}
                             onChange={(e) => handleTargetChange(row.rowKey, e.target.value)}
                             aria-label={`Forecast target for ${row.name}`}
-                            className="w-24 rounded border border-[#2B4C77] bg-[#07111F] px-1.5 py-0.5 text-right font-mono-num text-xs text-[#00D4FF] focus:border-[#00D4FF] focus:outline-none"
+                            className="w-24 rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-right font-mono-num text-xs text-black focus:border-sky-500 focus:outline-none"
                           />
                         ) : (
                           <span
                             className={
-                              row.forecast > 0 ? 'text-[#00D4FF] font-medium' : 'text-[#526B8A]'
+                              row.forecast > 0 ? 'text-black font-medium' : 'text-black'
                             }
                           >
                             {row.forecast > 0 ? fmtNum(row.forecast) : '-'}
@@ -1785,28 +1696,28 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                           return (
                             <td
                               key={d.day}
-                              className={`border-b border-r border-[#1D3252]/70 px-2 py-1.5 text-right font-mono-num whitespace-nowrap ${
+                              className={`border-b border-r border-slate-200 px-2 py-1.5 text-right font-mono-num whitespace-nowrap ${
                                 d.isFriday ? 'bg-[#FFFF00]/[0.06]' : ''
-                              } ${val > 0 ? 'text-[#F0F7FF] font-medium' : 'text-[#526B8A]'}`}
+                              } ${val > 0 ? 'text-black font-medium' : 'text-black'}`}
                             >
                               {val > 0 ? fmtNum(val) : '-'}
                             </td>
                           );
                         })}
                       <td
-                        className={`sticky right-[164px] z-10 w-[100px] min-w-[100px] max-w-[100px] border-b border-l border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap shadow-[-2px_0_6px_rgba(0,0,0,0.4)] ${style.stickyBgClass} ${
-                          row.collection > 0 ? 'text-[#34F59B] font-medium' : 'text-[#526B8A]'
+                        className={`sticky right-[164px] z-10 w-[100px] min-w-[100px] max-w-[100px] border-b border-l border-r border-slate-200 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap shadow-[-2px_0_4px_rgba(15,23,42,0.10)] ${style.stickyBgClass} ${
+                          row.collection > 0 ? 'text-black font-medium' : 'text-black'
                         }`}
                       >
                         {row.collection > 0 ? fmtNum(row.collection) : '-'}
                       </td>
                       <td
-                        className={`sticky right-[68px] z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num text-[#CBD9EB] whitespace-nowrap ${style.stickyBgClass}`}
+                        className={`sticky right-[68px] z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-r border-slate-200 px-2.5 py-1.5 text-right font-mono-num text-black whitespace-nowrap ${style.stickyBgClass}`}
                       >
                         {fmtNum(rem)}
                       </td>
                       <td
-                        className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-[#1D3252]/70 px-2 py-1.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap ${style.stickyBgClass}`}
+                        className={`sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-slate-200 px-2 py-1.5 text-right font-mono-num text-black whitespace-nowrap ${style.stickyBgClass}`}
                       >
                         {pct}
                       </td>
@@ -1815,17 +1726,17 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                 })}
               </tbody>
               <tfoot>
-                <tr className="font-bold text-[#FFFFFF]">
+                <tr className="font-bold text-black">
                   <td
                     colSpan={5}
-                    className="sticky bottom-0 left-0 z-30 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-3 py-2.5 text-left whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]"
+                    className="sticky bottom-0 left-0 z-30 bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-3 py-2.5 text-left text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]"
                   >
                     NATIONAL TOTAL ({displayedStaffCount} staff)
                   </td>
-                  <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 z-20 bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-2.5 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]">
                     {fmtNum(totals.prevSales)}
                   </td>
-                  <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 z-20 bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-2.5 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]">
                     {fmtNum(totals.forecast)}
                   </td>
                   {showDayWise &&
@@ -1834,21 +1745,21 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                       return (
                         <td
                           key={d.day}
-                          className={`sticky bottom-0 z-20 border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2 py-2.5 text-right font-mono-num whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)] ${
-                            d.isFriday ? 'bg-[#293518] text-[#FEF08A]' : 'bg-[#123159] text-white'
+                          className={`sticky bottom-0 z-20 border-t-2 border-r border-t-black border-r-slate-400 px-2 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)] ${
+                            d.isFriday ? 'bg-lime-100 text-black' : 'bg-slate-200 text-black'
                           }`}
                         >
                           {val > 0 ? fmtNum(val) : '-'}
                         </td>
                       );
                     })}
-                  <td className="sticky bottom-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-[#123159] border-t-2 border-l border-r border-t-[#00D4FF] border-l-[#2B4C77] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap shadow-[-2px_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-slate-200 border-t-2 border-l border-r border-t-black border-l-slate-400 border-r-slate-400 px-2.5 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[-2px_-2px_6px_rgba(0,0,0,0.14)]">
                     {fmtNum(totals.collection)}
                   </td>
-                  <td className="sticky bottom-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 right-[68px] z-30 w-[96px] min-w-[96px] max-w-[96px] bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-2.5 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]">
                     {fmtNum(totals.remaining)}
                   </td>
-                  <td className="sticky bottom-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-[#123159] border-t-2 border-t-[#00D4FF] px-2 py-2.5 text-right font-mono-num text-[#7DD3FC] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-slate-200 border-t-2 border-t-black px-2 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]">
                     {fmtPct(totals.collection, totals.forecast)}
                   </td>
                 </tr>

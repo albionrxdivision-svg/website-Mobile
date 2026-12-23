@@ -111,10 +111,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   RSM: {
     label: 'RSM',
     order: 1,
-    trClass: 'bg-[#461326] hover:bg-[#5A1A32]',
-    stickyBgClass: 'bg-[#461326] group-hover:bg-[#5A1A32]',
-    nameClass: 'text-[#FECDD3] font-bold',
-    badgeClass: 'bg-rose-400 text-[#290512] border border-rose-300 font-bold',
+    trClass: 'bg-rose-50 hover:bg-rose-100',
+    stickyBgClass: 'bg-rose-50 group-hover:bg-rose-100',
+    nameClass: 'text-black font-bold',
+    badgeClass: 'bg-rose-200 text-black border border-rose-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-rose-400',
     canvasBg: '#461326',
     canvasNameColor: '#FECDD3',
@@ -123,10 +123,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   RSC: {
     label: 'RSC',
     order: 2,
-    trClass: 'bg-[#0B3C4C] hover:bg-[#0F4D61]',
-    stickyBgClass: 'bg-[#0B3C4C] group-hover:bg-[#0F4D61]',
-    nameClass: 'text-[#A5F3FC] font-bold',
-    badgeClass: 'bg-cyan-400 text-[#041E27] border border-cyan-300 font-bold',
+    trClass: 'bg-cyan-50 hover:bg-cyan-100',
+    stickyBgClass: 'bg-cyan-50 group-hover:bg-cyan-100',
+    nameClass: 'text-black font-bold',
+    badgeClass: 'bg-cyan-200 text-black border border-cyan-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-cyan-400',
     canvasBg: '#0B3C4C',
     canvasNameColor: '#A5F3FC',
@@ -135,10 +135,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   ASM: {
     label: 'ASM',
     order: 3,
-    trClass: 'bg-[#2C1752] hover:bg-[#3A1F6B]',
-    stickyBgClass: 'bg-[#2C1752] group-hover:bg-[#3A1F6B]',
-    nameClass: 'text-[#E9D5FF] font-bold',
-    badgeClass: 'bg-violet-400 text-[#16082E] border border-violet-300 font-bold',
+    trClass: 'bg-violet-50 hover:bg-violet-100',
+    stickyBgClass: 'bg-violet-50 group-hover:bg-violet-100',
+    nameClass: 'text-black font-bold',
+    badgeClass: 'bg-violet-200 text-black border border-violet-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-violet-400',
     canvasBg: '#2C1752',
     canvasNameColor: '#E9D5FF',
@@ -147,10 +147,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   SR_AM: {
     label: 'Sr. AM',
     order: 4,
-    trClass: 'bg-[#4E2408] hover:bg-[#622F0B]',
-    stickyBgClass: 'bg-[#4E2408] group-hover:bg-[#622F0B]',
-    nameClass: 'text-[#FED7AA] font-semibold',
-    badgeClass: 'bg-orange-400 text-[#230E02] border border-orange-300 font-bold',
+    trClass: 'bg-orange-50 hover:bg-orange-100',
+    stickyBgClass: 'bg-orange-50 group-hover:bg-orange-100',
+    nameClass: 'text-black font-semibold',
+    badgeClass: 'bg-orange-200 text-black border border-orange-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-orange-400',
     canvasBg: '#4E2408',
     canvasNameColor: '#FED7AA',
@@ -159,10 +159,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   AM: {
     label: 'AM',
     order: 5,
-    trClass: 'bg-[#402A07] hover:bg-[#52360A]',
-    stickyBgClass: 'bg-[#402A07] group-hover:bg-[#52360A]',
-    nameClass: 'text-[#FDE68A] font-semibold',
-    badgeClass: 'bg-amber-400 text-[#1F1202] border border-amber-300 font-bold',
+    trClass: 'bg-amber-50 hover:bg-amber-100',
+    stickyBgClass: 'bg-amber-50 group-hover:bg-amber-100',
+    nameClass: 'text-black font-semibold',
+    badgeClass: 'bg-amber-200 text-black border border-amber-300 font-bold',
     borderLeftClass: 'border-l-[4px] border-l-amber-400',
     canvasBg: '#402A07',
     canvasNameColor: '#FDE68A',
@@ -171,10 +171,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   SR_MPO: {
     label: 'Sr. MPO',
     order: 6,
-    trClass: 'bg-[#091322] hover:bg-[#122238]',
-    stickyBgClass: 'bg-[#091322] group-hover:bg-[#122238]',
-    nameClass: 'text-[#E8F0FA] font-normal',
-    badgeClass: 'text-[#C6D8ED] font-medium',
+    trClass: 'bg-slate-50 hover:bg-slate-100',
+    stickyBgClass: 'bg-slate-50 group-hover:bg-slate-100',
+    nameClass: 'text-black font-normal',
+    badgeClass: 'text-black font-medium',
     borderLeftClass: '',
     canvasBg: '#091322',
     canvasNameColor: '#E8F0FA',
@@ -183,10 +183,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   MPO: {
     label: 'MPO',
     order: 7,
-    trClass: 'bg-[#091322] hover:bg-[#122238]',
-    stickyBgClass: 'bg-[#091322] group-hover:bg-[#122238]',
-    nameClass: 'text-[#E8F0FA] font-normal',
-    badgeClass: 'text-[#C6D8ED] font-medium',
+    trClass: 'bg-slate-50 hover:bg-slate-100',
+    stickyBgClass: 'bg-slate-50 group-hover:bg-slate-100',
+    nameClass: 'text-black font-normal',
+    badgeClass: 'text-black font-medium',
     borderLeftClass: '',
     canvasBg: '#091322',
     canvasNameColor: '#E8F0FA',
@@ -195,10 +195,10 @@ const ROLE_STYLES: Record<DetailedRoleKey, RoleStyleConfig> = {
   OTHER: {
     label: 'Other',
     order: 8,
-    trClass: 'bg-[#091322] hover:bg-[#122238]',
-    stickyBgClass: 'bg-[#091322] group-hover:bg-[#122238]',
-    nameClass: 'text-[#E2ECF9] font-medium',
-    badgeClass: 'bg-slate-600/30 text-slate-200 border border-slate-500/40 font-medium',
+    trClass: 'bg-slate-50 hover:bg-slate-100',
+    stickyBgClass: 'bg-slate-50 group-hover:bg-slate-100',
+    nameClass: 'text-black font-medium',
+    badgeClass: 'bg-slate-600/30 text-black border border-slate-500/40 font-medium',
     borderLeftClass: 'border-l-[4px] border-l-slate-500/60',
     canvasBg: '#091322',
     canvasNameColor: '#E2ECF9',
@@ -1648,34 +1648,29 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-1.5">
       {/* Header & Controls Bar */}
-      <div className="rounded-xl border border-[#1D3252] bg-[#0B1628] p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="border-y border-slate-200 bg-white px-3 py-2 sm:px-4 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#00D4FF]/35 bg-[#00D4FF]/10 text-[#00D4FF]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 text-black">
               <CalendarDays className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-[#F8FBFF] truncate">
+              <h2 className="text-sm sm:text-base font-bold text-black truncate">
                 Weekly Collection
               </h2>
-              <p className="text-[11px] text-[#8FA8C8] truncate">
-                {formatDisplayMonth(activeMonth)} · Rangpur → Gaibandha → Rajshahi → Dinajpur
-                {hasPrevMonthSales ? ` · From ${formatDisplayMonth(prevMonth)} sales` : ''}
-                {activeWeekDef ? ` · ${activeWeekDef.label}` : ''}
-              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Month Switcher */}
-            <div className="flex items-center rounded-lg border border-[#243B5E] bg-[#070E1A]">
+            <div className="flex items-center rounded-lg border border-slate-200 bg-[#F8FAFC]">
               <button
                 type="button"
                 onClick={() => onSelectMonth(shiftYearMonth(activeMonth, -1))}
                 aria-label="Previous month"
-                className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#00D4FF] cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center text-black hover:text-black cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -1686,13 +1681,13 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                   if (e.target.value) onSelectMonth(e.target.value);
                 }}
                 aria-label="Select month"
-                className="bg-transparent px-1.5 py-1 text-xs font-medium text-[#F8FBFF] outline-none [color-scheme:dark]"
+                className="bg-transparent px-1.5 py-1 text-xs font-medium text-black outline-none [color-scheme:light]"
               />
               <button
                 type="button"
                 onClick={() => onSelectMonth(shiftYearMonth(activeMonth, 1))}
                 aria-label="Next month"
-                className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#00D4FF] cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center text-black hover:text-black cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -1701,7 +1696,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0F1E34] px-2.5 text-xs font-medium text-[#E2ECF9] hover:border-[#34F59B]/60 hover:text-[#34F59B] cursor-pointer transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-2.5 text-xs font-medium text-black hover:border-emerald-300 hover:text-black cursor-pointer transition-colors"
             >
               <Download className="h-3.5 w-3.5" />
               <span>CSV</span>
@@ -1709,7 +1704,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             <button
               type="button"
               onClick={handleExportPng}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#00D4FF]/40 bg-[#00D4FF]/10 px-2.5 text-xs font-medium text-[#00D4FF] hover:bg-[#00D4FF]/20 cursor-pointer transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-2.5 text-xs font-medium text-black hover:bg-sky-100 cursor-pointer transition-colors"
             >
               <ImageDown className="h-3.5 w-3.5" />
               <span>PNG</span>
@@ -1717,81 +1712,17 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
           </div>
         </div>
 
-        {/* Week Selector Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedWeek('ALL')}
-            className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              effectiveWeek === 'ALL'
-                ? 'border-[#00D4FF] bg-[#00D4FF]/15 text-[#00D4FF]'
-                : 'border-[#243B5E] bg-[#070E1A] text-[#9CB3D1] hover:text-[#F8FBFF]'
-            }`}
-          >
-            All Weeks
-          </button>
-          {weeks.map((w) => {
-            const isSelected = effectiveWeek === w.key;
-            const wkTotal = weekTotals.totals[w.key];
-            return (
-              <div
-                key={w.key}
-                className={`inline-flex items-center rounded-lg border transition-colors ${
-                  isSelected
-                    ? 'border-[#00D4FF] bg-[#00D4FF]/15 text-[#00D4FF]'
-                    : 'border-[#243B5E] bg-[#070E1A] text-[#9CB3D1] hover:text-[#F8FBFF]'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setSelectedWeek(w.key)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
-                >
-                  <span className="font-semibold">{w.label}</span>
-                  {wkTotal > 0 && (
-                    <span className="font-mono-num text-[10px] text-[#34F59B]">
-                      ৳{fmtNum(wkTotal)}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openWeeksEditor(w.key)}
-                  title={`Edit ${WEEK_NUMBER_LABELS[w.key]} dates`}
-                  aria-label={`Edit ${WEEK_NUMBER_LABELS[w.key]} dates`}
-                  className="mr-1 inline-flex h-5 w-5 items-center justify-center rounded text-cyan-300/75 hover:bg-white/10 hover:text-[#00D4FF] cursor-pointer"
-                >
-                  <Pencil className="h-3 w-3" />
-                </button>
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => (editingWeeks ? setEditingWeeks(false) : openWeeksEditor())}
-            title="Edit Week 1–5 date ranges"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              editingWeeks || hasCustomWeeks
-                ? 'border-[#00D4FF]/60 bg-[#00D4FF]/10 text-[#00D4FF]'
-                : 'border-[#243B5E] bg-[#0F1E34] text-[#C6D8ED] hover:border-[#00D4FF]/50 hover:text-[#00D4FF]'
-            }`}
-          >
-            <Pencil className="h-3 w-3" />
-            <span>Edit Dates</span>
-          </button>
-        </div>
-
         {/* Inline Week Date Range Editor */}
         {editingWeeks && (
-          <div className="rounded-lg border border-[#00D4FF]/40 bg-[#071426] p-3 space-y-2.5">
+          <div className="rounded-lg border border-sky-300 bg-sky-50/70 p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-[#F8FBFF]">
+                <p className="text-xs font-bold text-black">
                   Update Week Date Ranges — {formatDisplayMonth(activeMonth)}
                 </p>
-                <p className="text-[11px] text-[#8FA8C8]">
+                <p className="text-[11px] text-black">
                   Enter day numbers (1–{totalDaysInMonth}). Set{' '}
-                  <span className="font-mono-num text-[#00D4FF]">0–0</span> to hide a week and
+                  <span className="font-mono-num text-black">0–0</span> to hide a week and
                   exclude its collection.
                 </p>
               </div>
@@ -1802,7 +1733,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                   setWeekEditError('');
                 }}
                 aria-label="Close week editor"
-                className="flex h-6 w-6 items-center justify-center rounded border border-[#243B5E] text-[#9CB3D1] hover:text-white cursor-pointer"
+                className="flex h-6 w-6 items-center justify-center rounded border border-slate-200 text-black hover:text-black cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1820,18 +1751,18 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                     key={key}
                     className={`rounded-lg border p-2 ${
                       isFocused
-                        ? 'border-[#00D4FF] bg-[#0B2242]'
+                        ? 'border-sky-500 bg-sky-100'
                         : isHiddenWeek
-                          ? 'border-[#1D3252]/70 bg-[#070E1A]/80 opacity-80'
-                          : 'border-[#1D3252] bg-[#0A182E]'
+                          ? 'border-slate-200 bg-white/80 opacity-80'
+                          : 'border-slate-200 bg-white'
                     }`}
                   >
                     <div className="mb-1.5 flex items-center justify-between gap-1">
-                      <p className="text-[11px] font-semibold text-[#00D4FF]">
+                      <p className="text-[11px] font-semibold text-black">
                         {WEEK_NUMBER_LABELS[key]}
                       </p>
                       {isHiddenWeek ? (
-                        <span className="text-[10px] font-medium text-[#738BA8]">Off</span>
+                        <span className="text-[10px] font-medium text-black">Off</span>
                       ) : (
                         <button
                           type="button"
@@ -1843,7 +1774,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                             }));
                           }}
                           title={`Set ${WEEK_NUMBER_LABELS[key]} to 0–0 (hide)`}
-                          className="text-[10px] text-[#738BA8] hover:text-rose-300 cursor-pointer"
+                          className="text-[10px] text-black hover:text-black cursor-pointer"
                         >
                           0–0
                         </button>
@@ -1865,9 +1796,9 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                         }}
                         placeholder="0"
                         aria-label={`${WEEK_NUMBER_LABELS[key]} start day`}
-                        className="w-full h-7 rounded border border-[#243B5E] bg-[#070E1A] px-2 text-center font-mono-num text-xs text-white outline-none focus:border-[#00D4FF]"
+                        className="w-full h-7 rounded border border-slate-300 bg-white px-2 text-center font-mono-num text-xs text-black outline-none focus:border-sky-500"
                       />
-                      <span className="text-xs text-[#738BA8]">–</span>
+                      <span className="text-xs text-black">–</span>
                       <input
                         type="number"
                         min={0}
@@ -1882,7 +1813,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                         }}
                         placeholder="0"
                         aria-label={`${WEEK_NUMBER_LABELS[key]} end day`}
-                        className="w-full h-7 rounded border border-[#243B5E] bg-[#070E1A] px-2 text-center font-mono-num text-xs text-white outline-none focus:border-[#00D4FF]"
+                        className="w-full h-7 rounded border border-slate-300 bg-white px-2 text-center font-mono-num text-xs text-black outline-none focus:border-sky-500"
                       />
                     </div>
                   </div>
@@ -1891,17 +1822,17 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             </div>
 
             {weekEditError && (
-              <p className="text-[11px] font-medium text-rose-300">{weekEditError}</p>
+              <p className="text-[11px] font-medium text-black">{weekEditError}</p>
             )}
             {!weekEditError && weekOverlapWarning && (
-              <p className="text-[11px] font-medium text-amber-300">{weekOverlapWarning}</p>
+              <p className="text-[11px] font-medium text-black">{weekOverlapWarning}</p>
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
               <button
                 type="button"
                 onClick={handleResetWeeks}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0B1628] px-2.5 text-xs font-medium text-[#9CB3D1] hover:text-white cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-black hover:text-black cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Reset Default</span>
@@ -1912,14 +1843,14 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                   setEditingWeeks(false);
                   setWeekEditError('');
                 }}
-                className="inline-flex h-8 items-center rounded-lg border border-[#243B5E] bg-[#0B1628] px-3 text-xs font-medium text-[#C6D8ED] hover:text-white cursor-pointer"
+                className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-black hover:text-black cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSaveWeeks}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#34F59B]/60 bg-[#34F59B]/15 px-3 text-xs font-bold text-[#34F59B] hover:bg-[#34F59B]/25 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-black hover:bg-emerald-600/25 cursor-pointer"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>Save Dates</span>
@@ -1927,140 +1858,12 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             </div>
           </div>
         )}
-
-        {/* Filter Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <div className="relative sm:col-span-4">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name, code, area, role..."
-              className="w-full h-8 rounded-lg border border-[#243B5E] bg-[#070E1A] pl-8 pr-2.5 text-xs text-[#F8FBFF] placeholder:text-[#647D9B] outline-none focus:border-[#00D4FF]"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <select
-              value={depotFilter}
-              onChange={(e) => setDepotFilter(e.target.value)}
-              aria-label="Filter by depot"
-              className="w-full h-8 rounded-lg border border-[#243B5E] bg-[#070E1A] px-2 text-xs text-[#F8FBFF] outline-none focus:border-[#00D4FF]"
-            >
-              <option value="ALL">All Depots</option>
-              {availableDepots.map((d) => (
-                <option key={d.key} value={d.key}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value as RoleFilterValue)}
-              aria-label="Filter by role"
-              className="w-full h-8 rounded-lg border border-[#243B5E] bg-[#070E1A] px-2 text-xs text-[#F8FBFF] outline-none focus:border-[#00D4FF]"
-            >
-              <option value="ALL">All Roles</option>
-              <option value="RSM">RSM</option>
-              <option value="RSC">RSC</option>
-              <option value="ASM">ASM</option>
-              <option value="AM_GROUP">AM / Sr. AM</option>
-              <option value="MPO_GROUP">MPO / Sr. MPO</option>
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <button
-              type="button"
-              onClick={() => setShowOnlyCollected((p) => !p)}
-              className={`w-full h-8 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                showOnlyCollected
-                  ? 'border-[#00D4FF]/60 bg-[#00D4FF]/15 text-[#00D4FF]'
-                  : 'border-[#243B5E] bg-[#070E1A] text-[#9CB3D1] hover:text-[#F8FBFF]'
-              }`}
-            >
-              {showOnlyCollected ? 'Collected Only' : 'All Staff'}
-            </button>
-          </div>
-
-          <div className="sm:col-span-2">
-            <button
-              type="button"
-              onClick={() => setIncludePending((p) => !p)}
-              className={`w-full h-8 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                includePending
-                  ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
-                  : 'border-[#243B5E] bg-[#070E1A] text-[#9CB3D1] hover:text-[#F8FBFF]'
-              }`}
-            >
-              {includePending ? 'Incl. Pending' : 'Approved Only'}
-            </button>
-          </div>
-        </div>
-
-        {/* Role Color Legend */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px]">
-          <span className="text-[#738BA8] font-medium mr-0.5">Colors:</span>
-          {(['RSM', 'RSC', 'ASM', 'SR_AM', 'AM'] as DetailedRoleKey[]).map(
-            (rk) => (
-              <span
-                key={rk}
-                className={`rounded px-1.5 py-0.5 ${ROLE_STYLES[rk].badgeClass}`}
-              >
-                {ROLE_STYLES[rk].label}
-              </span>
-            )
-          )}
-          <span className="rounded border border-emerald-400/50 bg-[#123D2B] px-1.5 py-0.5 font-semibold text-emerald-300">
-            Area Total
-          </span>
-          <span className="rounded border border-sky-400/60 bg-[#0E3A5E] px-1.5 py-0.5 font-bold text-sky-300">
-            Depot Total
-          </span>
-        </div>
-      </div>
-
-      {/* Compact KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="rounded-xl border border-[#1D3252] bg-[#0B1628] px-3.5 py-2.5">
-          <p className="text-[11px] text-[#8FA8C8]">
-            {activeWeekDef ? `${activeWeekDef.shortLabel} Collection` : 'Weekly Total'}
-          </p>
-          <p className="mt-0.5 font-mono-num text-lg font-bold text-[#34F59B]">
-            {formatTaka(activeKpi.total)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#1D3252] bg-[#0B1628] px-3.5 py-2.5">
-          <p className="text-[11px] text-[#8FA8C8]">Staff Shown / Deposits</p>
-          <p className="mt-0.5 font-mono-num text-lg font-bold text-[#F8FBFF]">
-            {activeKpi.totalStaff}{' '}
-            <span className="text-xs font-medium text-[#8FA8C8]">({activeKpi.txCount} dep.)</span>
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#1D3252] bg-[#0B1628] px-3.5 py-2.5">
-          <p className="text-[11px] text-[#8FA8C8]">Active Collectors</p>
-          <p className="mt-0.5 font-mono-num text-lg font-bold text-[#00D4FF]">
-            {activeKpi.collectors}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#1D3252] bg-[#0B1628] px-3.5 py-2.5">
-          <p className="text-[11px] text-[#8FA8C8]">Pending ({formatDisplayMonth(activeMonth)})</p>
-          <p className="mt-0.5 font-mono-num text-lg font-bold text-amber-300">
-            {activeKpi.pendingCount > 0
-              ? `${activeKpi.pendingCount} (${formatTaka(activeKpi.pendingTotal)})`
-              : '0'}
-          </p>
-        </div>
       </div>
 
       {/* Selected Week Day-by-Day Bar Breakdown */}
       {activeWeekDef && (
-        <div className="rounded-xl border border-[#1D3252] bg-[#0B1628] p-3.5">
-          <p className="mb-2.5 text-xs font-semibold text-[#E2ECF9]">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <p className="mb-2.5 text-xs font-semibold text-black">
             Daily Breakdown — {activeWeekDef.label}
           </p>
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
@@ -2070,19 +1873,19 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
               return (
                 <div
                   key={d.isoDate}
-                  className="flex flex-col items-center rounded-lg border border-[#1D3252] bg-[#070E1A] px-1 py-2"
+                  className="flex flex-col items-center rounded-lg border border-slate-200 bg-[#F8FAFC] px-1 py-2"
                 >
                   <div className="flex h-16 w-full items-end justify-center px-1.5">
                     <div
-                      className="w-full max-w-[26px] rounded-t bg-gradient-to-t from-[#00A3CC] to-[#34F59B] transition-all"
+                      className="w-full max-w-[26px] rounded-t bg-gradient-to-t from-sky-500 to-emerald-500 transition-all"
                       style={{
                         height: d.amount > 0 ? `${pct}%` : '2px',
                         opacity: d.amount > 0 ? 1 : 0.2,
                       }}
                     />
                   </div>
-                  <span className="mt-1.5 text-[10px] font-semibold text-[#9CB3D1]">{d.day}</span>
-                  <span className="mt-0.5 font-mono-num text-[9.5px] font-medium text-[#34F59B] truncate max-w-full">
+                  <span className="mt-1.5 text-[10px] font-semibold text-black">{d.day}</span>
+                  <span className="mt-0.5 font-mono-num text-[9.5px] font-medium text-black truncate max-w-full">
                     {d.amount > 0 ? `৳${fmtNum(d.amount)}` : '-'}
                   </span>
                 </div>
@@ -2093,17 +1896,17 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
       )}
 
       {/* Main Grouped Table */}
-      <div className="rounded-xl border border-[#1D3252] bg-[#0B1628] overflow-hidden">
+      <div className="border-y border-slate-200 bg-white overflow-hidden">
         {effectiveWeek === 'ALL' ? (
           weeks.length === 0 || groupedRows.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-              <Wallet className="h-9 w-9 text-[#4E698B] mb-2" />
-              <p className="text-sm font-semibold text-[#F8FBFF]">
+              <Wallet className="h-9 w-9 text-black mb-2" />
+              <p className="text-sm font-semibold text-black">
                 {weeks.length === 0
                   ? `All weeks are set to 0–0 for ${formatDisplayMonth(activeMonth)}`
                   : `No staff or collection found for ${formatDisplayMonth(activeMonth)}`}
               </p>
-              <p className="mt-1 text-xs text-[#8FA8C8] max-w-sm">
+              <p className="mt-1 text-xs text-black max-w-sm">
                 {weeks.length === 0
                   ? 'Click Edit Dates (or Reset Default) to turn any week back on.'
                   : 'Add members or switch off Collected Only to see all MPO, Sr. MPO, AM, Sr. AM, ASM, and RSM names.'}
@@ -2112,7 +1915,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                 <button
                   type="button"
                   onClick={() => openWeeksEditor()}
-                  className="mt-3 rounded-lg border border-[#00D4FF]/45 bg-[#00D4FF]/10 px-3.5 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#00D4FF]/20 cursor-pointer"
+                  className="mt-3 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-sky-100 cursor-pointer"
                 >
                   Edit Dates
                 </button>
@@ -2121,7 +1924,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                   <button
                     type="button"
                     onClick={onNavigateToDeposits}
-                    className="mt-3 rounded-lg border border-[#00D4FF]/45 bg-[#00D4FF]/10 px-3.5 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#00D4FF]/20 cursor-pointer"
+                    className="mt-3 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-sky-100 cursor-pointer"
                   >
                     Open Bank Deposits
                   </button>
@@ -2129,36 +1932,36 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
               )}
             </div>
           ) : (
-            <div className="max-h-[calc(100vh-270px)] min-h-[320px] overflow-auto">
+            <div className="max-h-[calc(100dvh-195px)] md:max-h-[calc(100dvh-125px)] min-h-[320px] overflow-auto">
               <table className="w-full border-separate border-spacing-0 text-xs">
                 <thead>
-                  <tr className="bg-[#071A36] text-[#D7E6F9]">
-                    <th className="sticky top-0 left-0 z-30 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]">
-                      Depot
-                    </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                      Area
-                    </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <tr className="bg-slate-50 text-black">
+                    <th className="sticky top-0 left-0 z-30 w-[72px] min-w-[72px] max-w-[72px] bg-slate-50 border-b border-r border-slate-300 px-2 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                       Code
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 left-[72px] z-30 w-[168px] min-w-[168px] max-w-[168px] bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_1px_4px_rgba(15,23,42,0.12)]">
                       Employee Name
                     </th>
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
+                      Depot
+                    </th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
+                      Area
+                    </th>
+                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2 py-2 text-center whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                       Role
                     </th>
                     {weeks.map((w) => (
                       <th
                         key={w.key}
-                        className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-right whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]"
                       >
                         <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => setSelectedWeek(w.key)}
                             title={`View ${w.label} details`}
-                            className="font-semibold text-[#00D4FF] hover:underline cursor-pointer"
+                            className="font-semibold text-black hover:underline cursor-pointer"
                           >
                             {w.label}
                           </button>
@@ -2167,14 +1970,14 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                             onClick={() => openWeeksEditor(w.key)}
                             title={`Edit ${WEEK_NUMBER_LABELS[w.key]} dates`}
                             aria-label={`Edit ${WEEK_NUMBER_LABELS[w.key]} dates`}
-                            className="inline-flex h-4 w-4 items-center justify-center rounded text-cyan-300/75 hover:bg-white/15 hover:text-[#00D4FF] cursor-pointer"
+                            className="inline-flex h-4 w-4 items-center justify-center rounded text-black hover:bg-slate-200 hover:text-black cursor-pointer"
                           >
                             <Pencil className="h-3 w-3" />
                           </button>
                         </div>
                       </th>
                     ))}
-                    <th className="sticky top-0 z-20 bg-[#071A36] border-b border-[#243B5E] px-3 py-2 text-right text-[#34F59B] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                    <th className="sticky top-0 right-0 z-30 w-[96px] min-w-[96px] max-w-[96px] bg-slate-50 border-b border-l border-slate-300 px-3 py-2 text-right text-black whitespace-nowrap shadow-[-2px_1px_4px_rgba(15,23,42,0.12)]">
                       Total
                     </th>
                   </tr>
@@ -2190,28 +1993,29 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                           className={
                             isNamedLeader
                               ? `group font-bold border-y ${style.trClass}`
-                              : 'bg-[#0E3A5E] font-bold text-sky-200 border-y border-sky-400/50'
+                              : 'bg-sky-50 font-bold text-black border-y border-sky-400/50'
                           }
                         >
                           {isNamedLeader ? (
                             <>
                               <td
-                                className={`sticky left-0 z-10 border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-[#CBD9EB] whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
+                                className={`sticky left-0 z-10 w-[72px] min-w-[72px] max-w-[72px] border-b border-r border-slate-200 px-2 py-2 font-mono-num text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
                               >
-                                {row.depotLabel}
-                              </td>
-                              <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-2 text-[#E2ECF9] whitespace-nowrap">
-                                {row.area} ({row.memberCount})
-                              </td>
-                              <td className="border-b border-r border-[#1D3252]/70 px-2 py-2 font-mono-num text-[#E2ECF9] whitespace-nowrap">
                                 {row.code}
                               </td>
                               <td
-                                className={`border-b border-r border-[#1D3252]/70 px-2.5 py-2 whitespace-nowrap ${style.nameClass}`}
+                                className={`sticky left-[72px] z-10 w-[168px] min-w-[168px] max-w-[168px] border-b border-r border-slate-200 px-2.5 py-2 truncate shadow-[2px_0_4px_rgba(15,23,42,0.10)] ${style.stickyBgClass} ${style.nameClass}`}
+                                title={row.name}
                               >
                                 {row.name}
                               </td>
-                              <td className="border-b border-r border-[#1D3252]/70 px-2 py-1.5 text-center whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap">
+                                {row.depotLabel}
+                              </td>
+                              <td className="border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap">
+                                {row.area}
+                              </td>
+                              <td className="border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
                                 <span
                                   className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}
                                 >
@@ -2220,22 +2024,32 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                               </td>
                             </>
                           ) : (
-                            <td
-                              colSpan={5}
-                              className="border-b border-r border-[#1E4F78] px-3 py-2 text-left tracking-wide whitespace-nowrap"
-                            >
-                              {row.name} · {row.count} deposits
-                            </td>
+                            <>
+                              <td
+                                colSpan={2}
+                                className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] bg-sky-50 border-b border-r border-sky-300 px-3 py-2 text-left tracking-wide whitespace-nowrap text-black shadow-[2px_0_4px_rgba(15,23,42,0.10)]"
+                              >
+                                {row.name}
+                              </td>
+                              <td
+                                colSpan={3}
+                                className="bg-sky-50 border-b border-r border-sky-300 px-2 py-2"
+                              />
+                            </>
                           )}
                           {weeks.map((w) => (
                             <td
                               key={w.key}
-                              className="border-b border-r border-[#1E4F78]/80 px-2.5 py-2 text-right font-mono-num whitespace-nowrap text-white"
+                              className="border-b border-r border-slate-300 px-2.5 py-2 text-right font-mono-num whitespace-nowrap text-black"
                             >
                               {row.weeks[w.key] > 0 ? fmtNum(row.weeks[w.key]) : '-'}
                             </td>
                           ))}
-                          <td className="border-b border-[#1E4F78]/80 px-3 py-2 text-right font-mono-num whitespace-nowrap text-[#34F59B]">
+                          <td
+                            className={`sticky right-0 z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-l border-sky-300 px-3 py-2 text-right font-mono-num whitespace-nowrap text-black shadow-[-2px_0_4px_rgba(15,23,42,0.10)] ${
+                              isNamedLeader ? style.stickyBgClass : 'bg-sky-50'
+                            }`}
+                          >
                             {fmtNum(row.total)}
                           </td>
                         </tr>
@@ -2251,28 +2065,29 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                           className={
                             isNamedLeader
                               ? `group font-semibold border-y ${style.trClass}`
-                              : 'bg-[#123D2B] font-semibold text-emerald-200 border-y border-emerald-400/35'
+                              : 'bg-emerald-50 font-semibold text-black border-y border-emerald-400/35'
                           }
                         >
                           {isNamedLeader ? (
                             <>
                               <td
-                                className={`sticky left-0 z-10 border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#CBD9EB] whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
+                                className={`sticky left-0 z-10 w-[72px] min-w-[72px] max-w-[72px] border-b border-r border-slate-200 px-2 py-1.5 font-mono-num text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
                               >
-                                {row.depotLabel}
-                              </td>
-                              <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#E2ECF9] whitespace-nowrap">
-                                {row.area} ({row.memberCount})
-                              </td>
-                              <td className="border-b border-r border-[#1D3252]/70 px-2 py-1.5 font-mono-num text-[#E2ECF9] whitespace-nowrap">
                                 {row.code}
                               </td>
                               <td
-                                className={`border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 whitespace-nowrap ${style.nameClass}`}
+                                className={`sticky left-[72px] z-10 w-[168px] min-w-[168px] max-w-[168px] border-b border-r border-slate-200 px-2.5 py-1.5 truncate shadow-[2px_0_4px_rgba(15,23,42,0.10)] ${style.stickyBgClass} ${style.nameClass}`}
+                                title={row.name}
                               >
                                 {row.name}
                               </td>
-                              <td className="border-b border-r border-[#1D3252]/70 px-2 py-1 text-center whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
+                                {row.depotLabel}
+                              </td>
+                              <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
+                                {row.area}
+                              </td>
+                              <td className="border-b border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap">
                                 <span
                                   className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}
                                 >
@@ -2281,22 +2096,32 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                               </td>
                             </>
                           ) : (
-                            <td
-                              colSpan={5}
-                              className="border-b border-r border-[#1E5640] px-3 py-1.5 text-left whitespace-nowrap"
-                            >
-                              {row.name}
-                            </td>
+                            <>
+                              <td
+                                colSpan={2}
+                                className="sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] bg-emerald-50 border-b border-r border-emerald-300 px-3 py-1.5 text-left whitespace-nowrap text-black shadow-[2px_0_4px_rgba(15,23,42,0.10)]"
+                              >
+                                {row.name}
+                              </td>
+                              <td
+                                colSpan={3}
+                                className="bg-emerald-50 border-b border-r border-emerald-300 px-2 py-1.5"
+                              />
+                            </>
                           )}
                           {weeks.map((w) => (
                             <td
                               key={w.key}
-                              className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap text-white"
+                              className="border-b border-r border-slate-200 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap text-black"
                             >
                               {row.weeks[w.key] > 0 ? fmtNum(row.weeks[w.key]) : '-'}
                             </td>
                           ))}
-                          <td className="border-b border-[#1D3252]/70 px-3 py-1.5 text-right font-mono-num whitespace-nowrap text-[#34F59B]">
+                          <td
+                            className={`sticky right-0 z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-l border-slate-200 px-3 py-1.5 text-right font-mono-num whitespace-nowrap text-black shadow-[-2px_0_4px_rgba(15,23,42,0.10)] ${
+                              isNamedLeader ? style.stickyBgClass : 'bg-emerald-50'
+                            }`}
+                          >
                             {fmtNum(row.total)}
                           </td>
                         </tr>
@@ -2307,22 +2132,23 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                     return (
                       <tr key={row.rowKey} className={`group transition-colors ${style.trClass}`}>
                         <td
-                          className={`sticky left-0 z-10 border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#CBD9EB] whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
+                          className={`sticky left-0 z-10 w-[72px] min-w-[72px] max-w-[72px] border-b border-r border-slate-200 px-2 py-1.5 font-mono-num text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
                         >
-                          {row.depotLabel}
-                        </td>
-                        <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#C6D8ED] whitespace-nowrap">
-                          {row.area}
-                        </td>
-                        <td className="border-b border-r border-[#1D3252]/70 px-2 py-1.5 font-mono-num text-[#9CB3D1] whitespace-nowrap">
                           {row.code}
                         </td>
                         <td
-                          className={`border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 whitespace-nowrap ${style.nameClass}`}
+                          className={`sticky left-[72px] z-10 w-[168px] min-w-[168px] max-w-[168px] border-b border-r border-slate-200 px-2.5 py-1.5 truncate shadow-[2px_0_4px_rgba(15,23,42,0.10)] ${style.stickyBgClass} ${style.nameClass}`}
+                          title={row.name}
                         >
                           {row.name}
                         </td>
-                        <td className="border-b border-r border-[#1D3252]/70 px-2 py-1 text-center whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
+                          {row.depotLabel}
+                        </td>
+                        <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
+                          {row.area}
+                        </td>
+                        <td className="border-b border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap">
                           <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}>
                             {style.label}
                           </span>
@@ -2332,8 +2158,8 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                           return (
                             <td
                               key={w.key}
-                              className={`border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap ${
-                                val > 0 ? 'text-[#F0F7FF] font-medium' : 'text-[#526B8A]'
+                              className={`border-b border-r border-slate-200 px-2.5 py-1.5 text-right font-mono-num whitespace-nowrap ${
+                                val > 0 ? 'text-black font-medium' : 'text-black'
                               }`}
                             >
                               {val > 0 ? fmtNum(val) : '-'}
@@ -2341,9 +2167,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                           );
                         })}
                         <td
-                          className={`border-b border-[#1D3252]/70 px-3 py-1.5 text-right font-mono-num font-bold whitespace-nowrap ${
-                            row.total > 0 ? 'text-[#34F59B]' : 'text-[#5E7899]'
-                          }`}
+                          className={`sticky right-0 z-10 w-[96px] min-w-[96px] max-w-[96px] border-b border-l border-slate-200 px-3 py-1.5 text-right font-mono-num font-bold whitespace-nowrap text-black shadow-[-2px_0_4px_rgba(15,23,42,0.10)] ${style.stickyBgClass}`}
                         >
                           {row.total > 0 ? fmtNum(row.total) : '0'}
                         </td>
@@ -2352,22 +2176,26 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                   })}
                 </tbody>
                 <tfoot>
-                  <tr className="font-bold text-[#FFFFFF]">
+                  <tr className="font-bold text-black">
                     <td
-                      colSpan={5}
-                      className="sticky bottom-0 left-0 z-30 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-3 py-2.5 text-left whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]"
+                      colSpan={2}
+                      className="sticky bottom-0 left-0 z-40 w-[240px] min-w-[240px] max-w-[240px] bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-2.5 py-2.5 text-left text-black whitespace-nowrap shadow-[2px_-2px_6px_rgba(0,0,0,0.14)]"
                     >
-                      GRAND TOTAL ({displayedStaffCount} staff · {weekTotals.txCount} deposits)
+                      GRAND TOTAL
                     </td>
+                    <td
+                      colSpan={3}
+                      className="sticky bottom-0 z-20 bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-2 py-2.5 shadow-[0_-2px_6px_rgba(0,0,0,0.14)]"
+                    />
                     {weeks.map((w) => (
                       <td
                         key={w.key}
-                        className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-2.5 py-2.5 text-right font-mono-num whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]"
+                        className="sticky bottom-0 z-20 bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-2.5 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]"
                       >
                         {fmtNum(weekTotals.totals[w.key])}
                       </td>
                     ))}
-                    <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-t-[#00D4FF] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                    <td className="sticky bottom-0 right-0 z-40 w-[96px] min-w-[96px] max-w-[96px] bg-slate-200 border-t-2 border-l border-t-black border-l-slate-400 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[-2px_-2px_6px_rgba(0,0,0,0.14)]">
                       {fmtNum(weekTotals.grandTotal)}
                     </td>
                   </tr>
@@ -2377,48 +2205,48 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
           )
         ) : weekFilteredSubs.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-            <Wallet className="h-9 w-9 text-[#4E698B] mb-2" />
-            <p className="text-sm font-semibold text-[#F8FBFF]">
+            <Wallet className="h-9 w-9 text-black mb-2" />
+            <p className="text-sm font-semibold text-black">
               No collections recorded in {activeWeekDef?.label}
             </p>
             <button
               type="button"
               onClick={() => setSelectedWeek('ALL')}
-              className="mt-3 rounded-lg border border-[#243B5E] bg-[#0F1E34] px-3.5 py-1.5 text-xs font-medium text-[#E2ECF9] hover:border-[#00D4FF] cursor-pointer"
+              className="mt-3 rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-1.5 text-xs font-medium text-black hover:border-sky-500 cursor-pointer"
             >
               Show All Weeks
             </button>
           </div>
         ) : (
-          <div className="max-h-[calc(100vh-270px)] min-h-[320px] overflow-auto">
+          <div className="max-h-[calc(100dvh-195px)] md:max-h-[calc(100dvh-125px)] min-h-[320px] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
-                <tr className="bg-[#071A36] text-[#D7E6F9]">
-                  <th className="sticky top-0 left-0 z-30 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]">
+                <tr className="bg-slate-50 text-black">
+                  <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_1px_4px_rgba(15,23,42,0.12)]">
                     Depot
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Area
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Date
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Code
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Employee Name
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2 py-2 text-center whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Role
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Bank / Channel
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-r border-[#243B5E] px-2 py-2 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-300 px-2 py-2 text-center whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Status
                   </th>
-                  <th className="sticky top-0 z-20 bg-[#071A36] border-b border-[#243B5E] px-3 py-2 text-right text-[#34F59B] whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                  <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-300 px-3 py-2 text-right text-black whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                     Amount
                   </th>
                 </tr>
@@ -2429,44 +2257,44 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                   return (
                     <tr key={s.id} className={style.trClass}>
                       <td
-                        className={`border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#CBD9EB] whitespace-nowrap ${style.borderLeftClass}`}
+                        className={`border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap ${style.borderLeftClass}`}
                       >
                         {s.depotLabel}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#C6D8ED] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
                         {s.displayArea}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#E5EFFB] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
                         {formatDisplayDate(s.date)}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2 py-1.5 font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2 py-1.5 font-mono-num text-black whitespace-nowrap">
                         {s.displayCode}
                       </td>
                       <td
-                        className={`border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 whitespace-nowrap ${style.nameClass}`}
+                        className={`border-b border-r border-slate-200 px-2.5 py-1.5 whitespace-nowrap ${style.nameClass}`}
                       >
                         {s.displayName}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2 py-1 text-center whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap">
                         <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}>
                           {style.label}
                         </span>
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2.5 py-1.5 text-[#C6D8ED] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
                         {s.bankName || '-'}
                       </td>
-                      <td className="border-b border-r border-[#1D3252]/70 px-2 py-1.5 text-center whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                             s.approvalStatus === 'APPROVED'
-                              ? 'bg-[#34F59B]/15 text-[#34F59B]'
-                              : 'bg-amber-500/15 text-amber-300'
+                              ? 'bg-emerald-50 text-black'
+                              : 'bg-amber-500/15 text-black'
                           }`}
                         >
                           {s.approvalStatus}
                         </span>
                       </td>
-                      <td className="border-b border-[#1D3252]/70 px-3 py-1.5 text-right font-mono-num font-bold text-[#34F59B] whitespace-nowrap">
+                      <td className="border-b border-slate-200 px-3 py-1.5 text-right font-mono-num font-bold text-black whitespace-nowrap">
                         {fmtNum(Number(s.amount) || 0)}
                       </td>
                     </tr>
@@ -2474,14 +2302,14 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                 })}
               </tbody>
               <tfoot>
-                <tr className="font-bold text-[#FFFFFF]">
+                <tr className="font-bold text-black">
                   <td
                     colSpan={8}
-                    className="sticky bottom-0 left-0 z-30 bg-[#123159] border-t-2 border-r border-t-[#00D4FF] border-r-[#2B4C77] px-3 py-2 text-left whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]"
+                    className="sticky bottom-0 left-0 z-30 bg-slate-200 border-t-2 border-r border-t-black border-r-slate-400 px-3 py-2.5 text-left text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]"
                   >
                     {activeWeekDef?.label} Total ({weekFilteredSubs.length} deposits)
                   </td>
-                  <td className="sticky bottom-0 z-20 bg-[#123159] border-t-2 border-t-[#00D4FF] px-3 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.45)]">
+                  <td className="sticky bottom-0 z-20 bg-slate-200 border-t-2 border-t-black px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap shadow-[0_-2px_6px_rgba(0,0,0,0.14)]">
                     {fmtNum(activeKpi.total)}
                   </td>
                 </tr>

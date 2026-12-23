@@ -352,17 +352,17 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
   };
 
   return (
-    <div className="divide-y divide-[#1E3352]">
+    <div className="divide-y divide-slate-200">
       {/* Voice Summary Controls */}
       <div className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-[#F8FBFF]">Voice Summary Report</h3>
+          <h3 className="text-base font-semibold text-black">Voice Summary Report</h3>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={isLoadingVoice && activeSpeakKey === 'summary'}
               onClick={handleSpeakSummary}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-3.5 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[38px] cursor-pointer"
             >
               {isLoadingVoice && activeSpeakKey === 'summary' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -381,7 +381,7 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
               <button
                 type="button"
                 onClick={stopPlayback}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#FB7185]/40 px-3 py-2 text-xs font-medium text-[#FB7185] min-h-[38px] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-medium text-black min-h-[38px] cursor-pointer"
               >
                 <Square className="h-3.5 w-3.5" />
                 <span>Stop</span>
@@ -391,13 +391,13 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
         </div>
 
         {voiceError && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-black">
             <span>{voiceError}</span>
             {lastSpokenText && (
               <button
                 type="button"
                 onClick={() => speakWithBrowserFemaleVoice(lastSpokenText)}
-                className="rounded-md border border-[#00D4FF]/50 bg-[#091322] px-2.5 py-1 text-xs font-medium text-[#00D4FF] cursor-pointer"
+                className="rounded-md border border-sky-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-black cursor-pointer"
               >
                 Browser Voice দিয়ে শুনুন
               </button>
@@ -407,7 +407,7 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <p className="text-xs font-medium text-[#9CB3D1] mb-1.5">Voice Persona</p>
+            <p className="text-xs font-medium text-black mb-1.5">Voice Persona</p>
             <div className="flex flex-wrap gap-1.5">
               {VOICE_PERSONAS.map((v) => (
                 <button
@@ -416,8 +416,8 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                   onClick={() => onUpdatePrefs({ ...prefs, selectedVoice: v.id })}
                   className={`rounded-md border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                     prefs.selectedVoice === v.id
-                      ? 'border-[#00D4FF] bg-[#162B47] text-[#00D4FF]'
-                      : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
+                      ? 'border-sky-500 bg-sky-50 text-black'
+                      : 'border-slate-200 bg-slate-50 text-black'
                   }`}
                 >
                   {v.name} · {v.label}
@@ -427,15 +427,15 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
           </div>
 
           <div>
-            <p className="text-xs font-medium text-[#9CB3D1] mb-1.5">Report Scope</p>
+            <p className="text-xs font-medium text-black mb-1.5">Report Scope</p>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setVoiceScope('all_dues')}
                 className={`rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                   voiceScope === 'all_dues'
-                    ? 'border-[#00D4FF] bg-[#162B47] text-[#00D4FF]'
-                    : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
+                    ? 'border-sky-500 bg-sky-50 text-black'
+                    : 'border-slate-200 bg-slate-50 text-black'
                 }`}
               >
                 All Due Members
@@ -445,8 +445,8 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                 onClick={() => setVoiceScope('single')}
                 className={`rounded-md border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                   voiceScope === 'single'
-                    ? 'border-[#00D4FF] bg-[#162B47] text-[#00D4FF]'
-                    : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
+                    ? 'border-sky-500 bg-sky-50 text-black'
+                    : 'border-slate-200 bg-slate-50 text-black'
                 }`}
               >
                 Single Member
@@ -455,7 +455,7 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                 <select
                   value={selectedMemberId || dueQueue[0]?.member.id || ''}
                   onChange={(e) => setSelectedMemberId(e.target.value)}
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs text-[#F8FBFF]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-black"
                 >
                   {dueQueue.map((q) => (
                     <option key={q.member.id} value={q.member.id}>
@@ -472,15 +472,15 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
       {/* Follow-up Call Schedule */}
       <div className="p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-[#F8FBFF]">Follow-Up Reminder Schedule</h4>
-          <label className="inline-flex items-center gap-2 text-xs text-[#D4E2F4] cursor-pointer">
+          <h4 className="text-sm font-semibold text-black">Follow-Up Reminder Schedule</h4>
+          <label className="inline-flex items-center gap-2 text-xs text-black cursor-pointer">
             <input
               type="checkbox"
               checked={prefs.autoScheduleEnabled}
               onChange={(e) =>
                 onUpdatePrefs({ ...prefs, autoScheduleEnabled: e.target.checked })
               }
-              className="h-4 w-4 accent-[#00D4FF]"
+              className="h-4 w-4 accent-sky-600"
             />
             <span>Active</span>
           </label>
@@ -496,8 +496,8 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                 onClick={() => toggleDay(w.day)}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium cursor-pointer ${
                   active
-                    ? 'border-[#34F59B] bg-[#34F59B]/15 text-[#34F59B]'
-                    : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
+                    ? 'border-emerald-500 bg-emerald-50 text-black'
+                    : 'border-slate-200 bg-slate-50 text-black'
                 }`}
               >
                 {w.label}
@@ -514,8 +514,8 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
               onClick={() => onUpdatePrefs({ ...prefs, scheduledHour: hr, scheduledMinute: 0 })}
               className={`rounded-md border px-2.5 py-1 font-mono-num text-xs cursor-pointer ${
                 prefs.scheduledHour === hr
-                  ? 'border-[#00D4FF] bg-[#162B47] text-[#00D4FF]'
-                  : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
+                  ? 'border-sky-500 bg-sky-50 text-black'
+                  : 'border-slate-200 bg-slate-50 text-black'
               }`}
             >
               {hr > 12 ? `${hr - 12}:00 PM` : hr === 12 ? '12:00 PM' : `${hr}:00 AM`}
@@ -527,14 +527,14 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
       {/* Due Members Follow-Up Queue */}
       <div className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3 mb-3">
-          <h4 className="text-sm font-semibold text-[#F8FBFF]">
+          <h4 className="text-sm font-semibold text-black">
             Due Collection Queue ({dueQueue.length})
           </h4>
           {Object.keys(prefs.callStatuses).length > 0 && (
             <button
               type="button"
               onClick={() => onUpdatePrefs({ ...prefs, callStatuses: {} })}
-              className="inline-flex items-center gap-1 text-xs text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs text-black hover:text-black cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Queue</span>
@@ -543,11 +543,11 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
         </div>
 
         {dueQueue.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[#34F59B]">
+          <p className="py-6 text-center text-sm text-black">
             No members have pending dues in this period.
           </p>
         ) : (
-          <div className="divide-y divide-[#172842]">
+          <div className="divide-y divide-slate-200">
             {dueQueue.map(({ member, summary }) => {
               const status = prefs.callStatuses[member.id] || 'PENDING';
               const rowKey = `member:${member.id}`;
@@ -560,15 +560,15 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 py-3"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-[#F8FBFF]">
+                    <p className="text-sm font-semibold text-black">
                       {member.name} {member.code ? `(${member.code})` : ''}
                     </p>
-                    <p className="text-xs text-[#9CB3D1]">
+                    <p className="text-xs text-black">
                       {member.designation || 'MPO'} · {member.area || member.depot} ·{' '}
-                      <span className="font-mono-num font-semibold text-[#FB7185]">
+                      <span className="font-mono-num font-semibold text-black">
                         Dues {formatTaka(summary.dues)}
                       </span>{' '}
-                      · <span className="text-[#00D4FF]">{status}</span>
+                      · <span className="text-black">{status}</span>
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -589,16 +589,16 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer ${
                         isRowSpeaking || isRowLoading
-                          ? 'border-[#00D4FF] bg-[#162B47] text-[#00D4FF]'
-                          : 'border-[#243B5E] bg-[#091322] text-[#D4E2F4]'
+                          ? 'border-sky-500 bg-sky-50 text-black'
+                          : 'border-slate-200 bg-slate-50 text-black'
                       }`}
                     >
                       {isRowLoading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00D4FF]" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-black" />
                       ) : isRowSpeaking ? (
-                        <Square className="h-3.5 w-3.5 text-[#FB7185]" />
+                        <Square className="h-3.5 w-3.5 text-black" />
                       ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-[#00D4FF]" />
+                        <Volume2 className="h-3.5 w-3.5 text-black" />
                       )}
                       <span>{isRowSpeaking ? 'Stop' : 'Voice'}</span>
                     </button>
@@ -606,7 +606,7 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                       <a
                         href={`tel:${member.phone}`}
                         onClick={() => setQueueStatus(member.id, 'CALLED')}
-                        className="inline-flex items-center gap-1 rounded-md bg-[#34F59B] px-2.5 py-1.5 text-xs font-semibold text-[#052315]"
+                        className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white"
                       >
                         <PhoneCall className="h-3.5 w-3.5" />
                         <span>Call</span>
@@ -615,14 +615,14 @@ export const VoiceCallCenterPanel: React.FC<VoiceCallCenterPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setQueueStatus(member.id, 'ANSWERED')}
-                      className="rounded-md border border-[#34F59B]/40 px-2.5 py-1.5 text-xs text-[#34F59B] cursor-pointer"
+                      className="rounded-md border border-emerald-300 px-2.5 py-1.5 text-xs text-black cursor-pointer"
                     >
                       Answered
                     </button>
                     <button
                       type="button"
                       onClick={() => setQueueStatus(member.id, 'SKIPPED')}
-                      className="rounded-md border border-[#243B5E] px-2.5 py-1.5 text-xs text-[#9CB3D1] cursor-pointer"
+                      className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-black cursor-pointer"
                     >
                       Skip
                     </button>

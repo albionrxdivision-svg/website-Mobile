@@ -2,14 +2,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import {
-  ChevronLeft,
-  ChevronRight,
+  Bell,
   Cloud,
+  Download,
+  LogIn,
   LogOut,
+  MessageSquareText,
   ShieldCheck,
+  UserCheck,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AccountsTab } from './components/AccountsTab';
+import { ActivityToastBanner } from './components/ActivityToastBanner';
 import { AdminDeletePasswordModal } from './components/AdminDeletePasswordModal';
 import { AppLoginScreen } from './components/AppLoginScreen';
 import { AuthorizedDomainAlert } from './components/AuthorizedDomainAlert';
@@ -28,6 +32,12 @@ import { PopupPayload, PopupVariant, SuccessPopup } from './components/SuccessPo
 import { NationalForecastTab } from './components/NationalForecastTab';
 import { StoreTab } from './components/StoreTab';
 import { WeeklyCollectionTab } from './components/WeeklyCollectionTab';
+import {
+  ActivityNotification,
+  ActivityNotificationTone,
+  formatNotificationTime,
+  verifyAdminPermissionPassword,
+} from './utils/adminPermission';
 import {
   appendSecurityAuditLog,
   CyberSecurityConfig,
@@ -135,10 +145,11 @@ import {
   buildTransactionFromDeposit,
   calculateDepotNetSummary,
   currentYearMonth,
+  formatDisplayDate,
   formatDisplayMonth,
+  formatTaka,
   getLiveWebsiteBaseUrl,
   normalizeCodeKey,
-  shiftYearMonth,
   todayIso,
 } from './utils/depotCalculators';
 import {
@@ -555,6 +566,8 @@ export default function App() {
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState<boolean>(false);
   const [reportCategory, setReportCategory] = useState<ReportCategory>('monthly');
   const [isReportsPopupOpen, setIsReportsPopupOpen] = useState<boolean>(false);
+  const [headerPopover, setHeaderPopover] = useState<'none' | 'notifications' | 'account'>('none');
+  const headerPopoverRef = useRef<HTMLDivElement | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
   const [reportScope, setReportScope] = useState<ReportScope>('selected_month');
   const [memberQueryCode, setMemberQueryCode] = useState<string>('');
@@ -659,6 +672,83 @@ export default function App() {
     },
     []
   );
+
+  const [activityNotifications, setActivityNotifications] = useState<ActivityNotification[]>([]);
+  const [activeToast, setActiveToast] = useState<ActivityNotification | null>(null);
+  const lastDownloadRef = useRef<{ file: string; at: number }>({ file: '', at: 0 });
+  const activitySeqRef = useRef(0);
+
+  const pushActivityNotification = useCallback(
+    (
+      kind: 'sms' | 'download',
+      tone: ActivityNotificationTone,
+      title: string,
+      message: string
+    ) => {
+      const now = Date.now();
+      activitySeqRef.current += 1;
+      const entry: ActivityNotification = {
+        id: `act_${now}_${activitySeqRef.current}`,
+        kind,
+        tone,
+        title,
+        message,
+        timeLabel: formatNotificationTime(now),
+        createdAtMs: now,
+      };
+      setActiveToast(entry);
+      setActivityNotifications((prev) => [entry, ...prev].slice(0, 25));
+    },
+    []
+  );
+
+  const pushSmsNotification = useCallback(
+    (title: string, message: string, tone: 'delete' | 'edit' | 'update' = 'update') => {
+      pushActivityNotification('sms', tone, title, message);
+    },
+    [pushActivityNotification]
+  );
+
+  const pushDownloadNotification = useCallback(
+    (rawFileName: string) => {
+      const cleanName = (rawFileName || 'file').trim() || 'file';
+      const now = Date.now();
+      if (
+        lastDownloadRef.current.file === cleanName &&
+        now - lastDownloadRef.current.at < 450
+      ) {
+        return;
+      }
+      lastDownloadRef.current = { file: cleanName, at: now };
+      pushActivityNotification(
+        'download',
+        'download',
+        'Download Complete',
+        `${cleanName} downloaded successfully.`
+      );
+    },
+    [pushActivityNotification]
+  );
+
+  // Intercept every <a download="..."> click (including detached anchors used by CSV/PNG/Excel/PDF/JSON exports)
+  useEffect(() => {
+    const originalClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function patchedAnchorClick(this: HTMLAnchorElement) {
+      if (this.hasAttribute('download')) {
+        const dlName =
+          this.getAttribute('download')?.trim() ||
+          this.getAttribute('href')?.split('/').pop()?.split('?')[0] ||
+          'file';
+        window.setTimeout(() => {
+          pushDownloadNotification(dlName);
+        }, 0);
+      }
+      return originalClick.call(this);
+    };
+    return () => {
+      HTMLAnchorElement.prototype.click = originalClick;
+    };
+  }, [pushDownloadNotification]);
 
   const cloudUserRef = useRef<User | null>(null);
   cloudUserRef.current = cloudUser;
@@ -1405,13 +1495,36 @@ export default function App() {
     [appState.transactions, appState.memberTakaJoma]
   );
 
-  const pendingDepositCount = useMemo(
+  const pendingDepositItems = useMemo(
     () =>
-      appState.memberTakaJoma.filter(
-        (d) => (d.approvalStatus || '').toUpperCase() === 'PENDING'
-      ).length,
+      appState.memberTakaJoma
+        .filter((d) => (d.approvalStatus || '').toUpperCase() === 'PENDING')
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '')),
     [appState.memberTakaJoma]
   );
+
+  const pendingDepositCount = pendingDepositItems.length;
+
+  useEffect(() => {
+    if (headerPopover === 'none') return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        headerPopoverRef.current &&
+        !headerPopoverRef.current.contains(event.target as Node)
+      ) {
+        setHeaderPopover('none');
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHeaderPopover('none');
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [headerPopover]);
 
   const handleNavigate = useCallback(
     (tab: PortalTab, subPage?: SettingsSubPage, nextReportCategory?: ReportCategory) => {
@@ -1450,94 +1563,102 @@ export default function App() {
     }
 
     if (editingId) {
-      let updatedMember: Member | undefined;
-      let oldCodeLower = '';
-      const updatedSalesRecords: MonthlySalesRecord[] = [];
-      const updatedDeposits: MemberTakaJoma[] = [];
+      const targetExisting = appStateRef.current.members.find((m) => m.id === editingId);
+      const editLabel = targetExisting
+        ? `${targetExisting.name || 'Member'}${targetExisting.code ? ` (Code: ${targetExisting.code})` : ''}`
+        : memberInput.name || 'Member';
+      await requestAdminDeleteConfirm(
+        'Edit / Update Member',
+        `Enter Admin permission password to save changes for ${editLabel}.`,
+        async () => {
+          let updatedMember: Member | undefined;
+          let oldCodeLower = '';
+          const updatedSalesRecords: MonthlySalesRecord[] = [];
+          const updatedDeposits: MemberTakaJoma[] = [];
 
-      persistState((prev) => {
-        const existing = prev.members.find((m) => m.id === editingId);
-        oldCodeLower = normalizeMemberCode(existing?.code).toLowerCase();
-        const codeChanged = Boolean(oldCodeLower && oldCodeLower !== cleanCode.toLowerCase());
+          persistState((prev) => {
+            const existing = prev.members.find((m) => m.id === editingId);
+            oldCodeLower = normalizeMemberCode(existing?.code).toLowerCase();
+            const codeChanged = Boolean(oldCodeLower && oldCodeLower !== cleanCode.toLowerCase());
 
-        const nextMembers = prev.members.map((m) => {
-          if (m.id !== editingId) return m;
-          const nextIsDefault =
-            memberInput.isDefaultPassword !== undefined
-              ? memberInput.isDefaultPassword
-              : m.isDefaultPassword;
-          const nextPasswordHash =
-            memberInput.passwordHash !== undefined
-              ? memberInput.passwordHash
-              : nextIsDefault
-                ? ''
-                : m.passwordHash;
-          updatedMember = {
-            ...m,
-            ...memberInput,
-            code: cleanCode,
-            passwordHash: nextPasswordHash,
-            isDefaultPassword: nextIsDefault,
-            id: m.id,
-            createdAtMs: m.createdAtMs || Date.now(),
-          };
-          return updatedMember;
-        });
+            const nextMembers = prev.members.map((m) => {
+              if (m.id !== editingId) return m;
+              const nextIsDefault =
+                memberInput.isDefaultPassword !== undefined
+                  ? memberInput.isDefaultPassword
+                  : m.isDefaultPassword;
+              const nextPasswordHash =
+                memberInput.passwordHash !== undefined
+                  ? memberInput.passwordHash
+                  : nextIsDefault
+                    ? ''
+                    : m.passwordHash;
+              updatedMember = {
+                ...m,
+                ...memberInput,
+                code: cleanCode,
+                passwordHash: nextPasswordHash,
+                isDefaultPassword: nextIsDefault,
+                id: m.id,
+                createdAtMs: m.createdAtMs || Date.now(),
+              };
+              return updatedMember;
+            });
 
-        const nextSales = codeChanged
-          ? prev.monthlySales.map((s) => {
-              if (normalizeMemberCode(s.code).toLowerCase() === oldCodeLower) {
-                const patched = { ...s, code: cleanCode, updatedAtMs: Date.now() };
-                updatedSalesRecords.push(patched);
-                return patched;
+            const nextSales = codeChanged
+              ? prev.monthlySales.map((s) => {
+                  if (normalizeMemberCode(s.code).toLowerCase() === oldCodeLower) {
+                    const patched = { ...s, code: cleanCode, updatedAtMs: Date.now() };
+                    updatedSalesRecords.push(patched);
+                    return patched;
+                  }
+                  return s;
+                })
+              : prev.monthlySales;
+
+            const nextDeposits = codeChanged
+              ? prev.memberTakaJoma.map((d) => {
+                  const matchesMember =
+                    d.memberId === editingId ||
+                    normalizeMemberCode(d.code).toLowerCase() === oldCodeLower;
+                  if (matchesMember) {
+                    const patched = { ...d, code: cleanCode };
+                    updatedDeposits.push(patched);
+                    return patched;
+                  }
+                  return d;
+                })
+              : prev.memberTakaJoma;
+
+            return {
+              ...prev,
+              members: nextMembers,
+              monthlySales: nextSales,
+              memberTakaJoma: nextDeposits,
+            };
+          });
+
+          const activeUid = cloudUserRef.current?.uid;
+          if (activeUid && updatedMember) {
+            const memberToSync = updatedMember;
+            const salesToSync = [...updatedSalesRecords];
+            const depsToSync = [...updatedDeposits];
+            void (async () => {
+              try {
+                await writeCloudMember(activeUid, memberToSync);
+                await Promise.allSettled([
+                  ...salesToSync.map((rec) => writeCloudMonthlySales(activeUid, rec)),
+                  ...depsToSync.map((dep) => writeCloudTakaJoma(activeUid, dep)),
+                ]);
+              } catch (err) {
+                setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
               }
-              return s;
-            })
-          : prev.monthlySales;
-
-        const nextDeposits = codeChanged
-          ? prev.memberTakaJoma.map((d) => {
-              const matchesMember =
-                d.memberId === editingId ||
-                normalizeMemberCode(d.code).toLowerCase() === oldCodeLower;
-              if (matchesMember) {
-                const patched = { ...d, code: cleanCode };
-                updatedDeposits.push(patched);
-                return patched;
-              }
-              return d;
-            })
-          : prev.memberTakaJoma;
-
-        return {
-          ...prev,
-          members: nextMembers,
-          monthlySales: nextSales,
-          memberTakaJoma: nextDeposits,
-        };
-      });
-
-      const activeUid = cloudUserRef.current?.uid;
-      if (activeUid && updatedMember) {
-        const memberToSync = updatedMember;
-        const salesToSync = [...updatedSalesRecords];
-        const depsToSync = [...updatedDeposits];
-        void (async () => {
-          try {
-            await writeCloudMember(activeUid, memberToSync);
-            await Promise.allSettled([
-              ...salesToSync.map((rec) => writeCloudMonthlySales(activeUid, rec)),
-              ...depsToSync.map((dep) => writeCloudTakaJoma(activeUid, dep)),
-            ]);
-          } catch (err) {
-            setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sync failed.'));
+            })();
           }
-        })();
-      }
-      showPopup(
-        'Updated Successfully!',
-        `${updatedMember?.name || memberInput.name || 'Member'} info has been updated.`,
-        'edit'
+          const updMsg = `${updatedMember?.name || memberInput.name || 'Member'} info has been updated.`;
+          showPopup('Updated Successfully!', updMsg, 'edit');
+          pushSmsNotification('Member Updated', updMsg, 'edit');
+        }
       );
       return;
     }
@@ -1615,34 +1736,45 @@ export default function App() {
   };
 
   const handleToggleMemberActive = async (id: string) => {
-    let updated: Member | undefined;
-    persistState((prev) => ({
-      ...prev,
-      members: prev.members.map((m) => {
-        if (m.id !== id) return m;
-        const nextActive = !(m.active ?? m.isActive ?? true);
-        updated = { ...m, active: nextActive, isActive: nextActive };
-        return updated;
-      }),
-    }));
-    const activeUid = cloudUserRef.current?.uid;
-    if (activeUid && updated) {
-      const memberToSync = updated;
-      void (async () => {
-        try {
-          await writeCloudMember(activeUid, memberToSync);
-        } catch (err) {
-          setCloudError(extractCloudErrorMessage(err, 'Cloud member update failed.'));
+    const target = appStateRef.current.members.find((m) => m.id === id);
+    if (!target) return;
+    const willActivate = !(target.active ?? target.isActive ?? true);
+    await requestAdminDeleteConfirm(
+      willActivate ? 'Update Member Status' : 'Update Member Status',
+      `Enter Admin permission password to ${willActivate ? 'activate' : 'deactivate'} ${target.name || 'this member'}.`,
+      async () => {
+        let updated: Member | undefined;
+        persistState((prev) => ({
+          ...prev,
+          members: prev.members.map((m) => {
+            if (m.id !== id) return m;
+            const nextActive = !(m.active ?? m.isActive ?? true);
+            updated = { ...m, active: nextActive, isActive: nextActive };
+            return updated;
+          }),
+        }));
+        const activeUid = cloudUserRef.current?.uid;
+        if (activeUid && updated) {
+          const memberToSync = updated;
+          void (async () => {
+            try {
+              await writeCloudMember(activeUid, memberToSync);
+            } catch (err) {
+              setCloudError(extractCloudErrorMessage(err, 'Cloud member update failed.'));
+            }
+          })();
         }
-      })();
-    }
-    if (updated) {
-      showPopup(
-        updated.active ? 'Member Activated!' : 'Member Deactivated!',
-        `${updated.name || 'Member'} status updated.`,
-        'edit'
-      );
-    }
+        if (updated) {
+          const msg = `${updated.name || 'Member'} marked as ${updated.active ? 'active' : 'inactive'}.`;
+          showPopup(
+            updated.active ? 'Member Activated!' : 'Member Deactivated!',
+            msg,
+            'edit'
+          );
+          pushSmsNotification('Member Status Updated', msg, 'update');
+        }
+      }
+    );
   };
 
   const handleDeleteMember = async (id: string) => {
@@ -1660,6 +1792,7 @@ export default function App() {
           members: prev.members.filter((m) => m.id !== id),
         }));
         showPopup('Deleted Successfully!', `${label} has been deleted.`, 'delete');
+        pushSmsNotification('Member Deleted', `${label} deleted successfully.`, 'delete');
         const activeUid = cloudUserRef.current?.uid;
         if (activeUid) {
           void (async () => {
@@ -1712,6 +1845,11 @@ export default function App() {
         transactions: prev.transactions.filter((t) => t.id !== id),
       }));
       showPopup('Deleted Successfully!', 'Ledger entry removed.', 'delete');
+      pushSmsNotification(
+        'Transaction Deleted',
+        `${target?.category || target?.note || 'Ledger entry'}${amountLabel ? ` (${amountLabel})` : ''} deleted.`,
+        'delete'
+      );
       const activeUid = cloudUserRef.current?.uid;
       if (activeUid) {
         void (async () => {
@@ -1800,14 +1938,20 @@ export default function App() {
         };
       });
 
+      const statusMsg = `${currentDep?.name || 'Deposit'} marked as ${nextStatus.toLowerCase()}.`;
       showPopup(
         nextStatus === 'APPROVED'
           ? 'Approved!'
           : nextStatus === 'REJECTED'
             ? 'Rejected!'
             : 'Status Updated!',
-        `${currentDep?.name || 'Deposit'} marked as ${nextStatus.toLowerCase()}.`,
+        statusMsg,
         nextStatus === 'APPROVED' ? 'success' : nextStatus === 'REJECTED' ? 'delete' : 'edit'
+      );
+      pushSmsNotification(
+        nextStatus === 'REJECTED' ? 'Deposit Rejected' : 'Deposit Status Updated',
+        statusMsg,
+        nextStatus === 'REJECTED' ? 'delete' : 'update'
       );
       const activeUid = cloudUserRef.current?.uid;
       if (activeUid) {
@@ -1826,16 +1970,18 @@ export default function App() {
       }
     };
 
-    if (nextStatus === 'REJECTED' && hadLinkedTx) {
-      await requestAdminDeleteConfirm(
-        'Reject Approved Deposit',
-        `Rejecting ${currentDep?.name || 'this deposit'} (৳${(Number(currentDep?.amount) || 0).toLocaleString('en-IN')}) will remove its linked ledger income entry. Enter Admin password to confirm.`,
-        executeStatusChange
-      );
-      return;
-    }
+    const actionTitle =
+      nextStatus === 'REJECTED'
+        ? 'Reject Deposit'
+        : nextStatus === 'APPROVED'
+          ? 'Update Deposit Status (Approve)'
+          : 'Update Deposit Status';
+    const actionDesc =
+      nextStatus === 'REJECTED' && hadLinkedTx
+        ? `Rejecting ${currentDep?.name || 'this deposit'} (৳${(Number(currentDep?.amount) || 0).toLocaleString('en-IN')}) will remove its linked ledger income entry. Enter Admin permission password to confirm.`
+        : `Enter Admin permission password to update ${currentDep?.name || 'this deposit'} (৳${(Number(currentDep?.amount) || 0).toLocaleString('en-IN')}) to ${nextStatus.toLowerCase()}.`;
 
-    await executeStatusChange();
+    await requestAdminDeleteConfirm(actionTitle, actionDesc, executeStatusChange);
   };
 
   const handleUpdateDeposit = async (
@@ -1919,11 +2065,9 @@ export default function App() {
           : prev.transactions.filter((t) => t.id !== linkedTxId),
       }));
 
-      showPopup(
-        'Updated Successfully!',
-        `${updatedDep.name || 'Deposit'} — ৳${(Number(updatedDep.amount) || 0).toLocaleString('en-IN')} updated.`,
-        'edit'
-      );
+      const updMsg = `${updatedDep.name || 'Deposit'} — ৳${(Number(updatedDep.amount) || 0).toLocaleString('en-IN')} updated.`;
+      showPopup('Updated Successfully!', updMsg, 'edit');
+      pushSmsNotification('Deposit Updated', updMsg, 'edit');
       const activeUid = cloudUserRef.current?.uid;
       if (activeUid) {
         void (async () => {
@@ -1943,16 +2087,14 @@ export default function App() {
       }
     };
 
-    if (hadLinkedTx && !validLinkedTx) {
-      await requestAdminDeleteConfirm(
-        'Remove Linked Ledger Entry',
-        `Saving this edit for ${updatedDep.name || 'this deposit'} will remove its linked ledger income entry. Enter Admin password to confirm.`,
-        executeUpdate
-      );
-      return;
-    }
+    const editTitle =
+      hadLinkedTx && !validLinkedTx ? 'Remove Linked Ledger Entry' : 'Edit / Update Deposit';
+    const editDesc =
+      hadLinkedTx && !validLinkedTx
+        ? `Saving this edit for ${updatedDep.name || 'this deposit'} will remove its linked ledger income entry. Enter Admin permission password to confirm.`
+        : `Enter Admin permission password to update ${updatedDep.name || 'this deposit'} (৳${(Number(updatedDep.amount) || 0).toLocaleString('en-IN')}).`;
 
-    await executeUpdate();
+    await requestAdminDeleteConfirm(editTitle, editDesc, executeUpdate);
   };
 
   const handleDeleteDeposit = async (id: string) => {
@@ -1971,6 +2113,11 @@ export default function App() {
         transactions: prev.transactions.filter((t) => t.id !== linkedTxId),
       }));
       showPopup('Deleted Successfully!', `${target?.name || 'Deposit'} entry deleted.`, 'delete');
+      pushSmsNotification(
+        'Deposit Deleted',
+        `${target?.name || 'Deposit'}${amountLabel ? ` (${amountLabel})` : ''} deleted successfully.`,
+        'delete'
+      );
       const activeUid = cloudUserRef.current?.uid;
       if (activeUid) {
         void (async () => {
@@ -1988,40 +2135,60 @@ export default function App() {
   };
 
   const handleSaveSalesRecord = async (record: MonthlySalesRecord) => {
-    const now = Date.now();
-    let finalRecord = record;
-    persistState((prev) => {
-      const idx = findMatchingSalesIndex(prev.monthlySales, record);
-      const next = [...prev.monthlySales];
-      if (idx >= 0) {
-        finalRecord = mergeSalesInPlace(next[idx], record, now);
-        next[idx] = finalRecord;
-      } else {
-        finalRecord = {
-          ...record,
-          createdAtMs: record.createdAtMs ?? now,
-          updatedAtMs: now,
-        };
-        next.push(finalRecord);
-      }
-      return { ...prev, monthlySales: next };
-    });
-    showPopup(
-      'Saved Successfully!',
-      `${finalRecord.name || 'Sales record'} (${formatDisplayMonth(finalRecord.yearMonth)}) saved.`,
-      'success'
-    );
-    const activeUid = cloudUserRef.current?.uid;
-    if (activeUid) {
-      const toSync = finalRecord;
-      void (async () => {
-        try {
-          await writeCloudMonthlySales(activeUid, toSync);
-        } catch (err) {
-          setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sales write failed.'));
+    const existingMatchIdx = findMatchingSalesIndex(appStateRef.current.monthlySales, record);
+    const isUpdate = existingMatchIdx >= 0;
+
+    const executeSave = async () => {
+      const now = Date.now();
+      let finalRecord = record;
+      persistState((prev) => {
+        const idx = findMatchingSalesIndex(prev.monthlySales, record);
+        const next = [...prev.monthlySales];
+        if (idx >= 0) {
+          finalRecord = mergeSalesInPlace(next[idx], record, now);
+          next[idx] = finalRecord;
+        } else {
+          finalRecord = {
+            ...record,
+            createdAtMs: record.createdAtMs ?? now,
+            updatedAtMs: now,
+          };
+          next.push(finalRecord);
         }
-      })();
+        return { ...prev, monthlySales: next };
+      });
+      const saveMsg = `${finalRecord.name || 'Sales record'} (${formatDisplayMonth(finalRecord.yearMonth)}) ${isUpdate ? 'updated' : 'saved'}.`;
+      showPopup(
+        isUpdate ? 'Updated Successfully!' : 'Saved Successfully!',
+        saveMsg,
+        isUpdate ? 'edit' : 'success'
+      );
+      if (isUpdate) {
+        pushSmsNotification('Sales Updated', saveMsg, 'update');
+      }
+      const activeUid = cloudUserRef.current?.uid;
+      if (activeUid) {
+        const toSync = finalRecord;
+        void (async () => {
+          try {
+            await writeCloudMonthlySales(activeUid, toSync);
+          } catch (err) {
+            setCloudError(extractCloudErrorMessage(err, 'Saved locally; cloud sales write failed.'));
+          }
+        })();
+      }
+    };
+
+    if (isUpdate) {
+      await requestAdminDeleteConfirm(
+        'Update Sales Record',
+        `Enter Admin permission password to update ${record.name || 'this sales row'} (${formatDisplayMonth(record.yearMonth)}).`,
+        executeSave
+      );
+      return;
     }
+
+    await executeSave();
   };
 
   const handleBulkSaveSales = async (
@@ -2092,6 +2259,11 @@ export default function App() {
           `Cleared ${targetIds.length} sales records for ${formatDisplayMonth(yearMonth)}.`,
           'delete'
         );
+        pushSmsNotification(
+          'Monthly Sales Cleared',
+          `Deleted ${targetIds.length} sales records for ${formatDisplayMonth(yearMonth)}.`,
+          'delete'
+        );
         const activeUid = cloudUserRef.current?.uid;
         if (activeUid) {
           void Promise.allSettled(
@@ -2121,6 +2293,11 @@ export default function App() {
         monthlySales: prev.monthlySales.filter((s) => s.id !== id),
       }));
       showPopup('Deleted Successfully!', `${target?.name || 'Sales row'} deleted.`, 'delete');
+      pushSmsNotification(
+        'Sales Row Deleted',
+        `${target?.name || 'Sales row'} (${formatDisplayMonth(target?.yearMonth || '')}) deleted.`,
+        'delete'
+      );
       const activeUid = cloudUserRef.current?.uid;
       if (activeUid) {
         void (async () => {
@@ -3260,25 +3437,41 @@ export default function App() {
         }
         persistState(() => cloneDefaultAppState());
         showPopup('Cleared!', 'Local data removed. Safety backup saved for restore.', 'delete');
+        pushSmsNotification(
+          'Local Data Reset',
+          'All local records cleared (safety backup saved).',
+          'delete'
+        );
       }
     );
   };
 
   const handleUpdateOnlinePayment = async (onlinePaymentConfig: OnlinePaymentConfig) => {
-    persistState((prev) => ({ ...prev, onlinePaymentConfig }));
-    showPopup('Settings Saved!', 'Online payment details updated successfully.', 'edit');
-    const activeUid = cloudUserRef.current?.uid;
-    if (activeUid) {
-      void (async () => {
-        try {
-          await writeCloudOnlinePaymentConfig(activeUid, onlinePaymentConfig);
-        } catch (err) {
-          setCloudError(
-            extractCloudErrorMessage(err, 'Saved locally; online payment cloud sync failed.')
-          );
+    await requestAdminDeleteConfirm(
+      'Update Online Payment Settings',
+      'Enter Admin permission password to save online payment changes.',
+      async () => {
+        persistState((prev) => ({ ...prev, onlinePaymentConfig }));
+        showPopup('Settings Saved!', 'Online payment details updated successfully.', 'edit');
+        pushSmsNotification(
+          'Payment Settings Updated',
+          'Online payment configuration saved.',
+          'update'
+        );
+        const activeUid = cloudUserRef.current?.uid;
+        if (activeUid) {
+          void (async () => {
+            try {
+              await writeCloudOnlinePaymentConfig(activeUid, onlinePaymentConfig);
+            } catch (err) {
+              setCloudError(
+                extractCloudErrorMessage(err, 'Saved locally; online payment cloud sync failed.')
+              );
+            }
+          })();
         }
-      })();
-    }
+      }
+    );
   };
 
   const handleUpdateAdminAuth = async (options: {
@@ -3344,6 +3537,7 @@ export default function App() {
     );
 
     showPopup('Credentials Updated!', 'Admin login settings saved successfully.', 'edit');
+    pushSmsNotification('Admin Settings Updated', 'Admin login credentials updated.', 'update');
     const activeUid = cloudUserRef.current?.uid;
     if (activeUid) {
       void (async () => {
@@ -3633,10 +3827,10 @@ export default function App() {
 
   if (isApkAuthBridge) {
     return (
-      <div className="min-h-dvh bg-[#070E1A] text-[#F8FBFF] flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-6 space-y-5 shadow-2xl">
+      <div className="min-h-dvh bg-[#F8FAFC] text-black flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-xl">
           <div className="space-y-1 text-center">
-            <h1 className="text-lg font-bold text-[#F8FBFF]">RANGPUR DEPOT</h1>
+            <h1 className="text-lg font-bold text-black">RANGPUR DEPOT</h1>
           </div>
 
           <button
@@ -3666,7 +3860,7 @@ export default function App() {
                 setCloudBusy(false);
               }
             }}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#00D4FF] px-4 py-3 text-sm font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[46px] cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[46px] cursor-pointer"
           >
             <Cloud className="h-4 w-4" />
             <span>{cloudBusy ? 'Connecting Google...' : 'Continue with Google'}</span>
@@ -3675,7 +3869,7 @@ export default function App() {
           {apkBridgeReturnUrl && (
             <a
               href={apkBridgeReturnUrl}
-              className="w-full inline-flex items-center justify-center rounded-xl border border-[#34F59B]/40 bg-[#34F59B]/10 px-4 py-2.5 text-xs font-semibold text-[#34F59B]"
+              className="w-full inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-black"
             >
               Return to Mobile App
             </a>
@@ -3692,11 +3886,11 @@ export default function App() {
       ? new URL(webAuthBridgeParams.origin).origin
       : '';
     return (
-      <div className="min-h-dvh bg-[#070E1A] text-[#F8FBFF] flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-6 space-y-5 shadow-2xl">
+      <div className="min-h-dvh bg-[#F8FAFC] text-black flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-xl">
           <div className="space-y-1 text-center">
-            <h1 className="text-lg font-bold text-[#F8FBFF]">RANGPUR DEPOT</h1>
-            <p className="text-xs text-[#94A3B8]">
+            <h1 className="text-lg font-bold text-black">RANGPUR DEPOT</h1>
+            <p className="text-xs text-black">
               {webAuthBridgeParams.scope === 'drive'
                 ? 'Connect Google account & Google Drive'
                 : 'Sign in with Google'}
@@ -3704,11 +3898,11 @@ export default function App() {
           </div>
 
           {!trustedOrigin ? (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 text-center">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-black text-center">
               Untrusted return origin. Close this window and try again from the official site.
             </div>
           ) : webAuthBridgeDone ? (
-            <div className="rounded-xl border border-[#34F59B]/40 bg-[#34F59B]/10 px-4 py-3 text-xs text-[#34F59B] text-center font-medium">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-black text-center font-medium">
               Connected! Closing window...
             </div>
           ) : (
@@ -3752,7 +3946,7 @@ export default function App() {
                   setCloudBusy(false);
                 }
               }}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#00D4FF] px-4 py-3 text-sm font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[46px] cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[46px] cursor-pointer"
             >
               <Cloud className="h-4 w-4" />
               <span>{cloudBusy ? 'Connecting Google...' : 'Continue with Google'}</span>
@@ -3846,16 +4040,16 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#070E1A] text-[#F8FBFF]">
+    <div className="min-h-dvh bg-[#F8FAFC] text-black">
       {gmpQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+        <div className="bg-amber-50 border-b border-amber-200 text-black px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
+              className="underline font-semibold text-black hover:text-black"
             >
               maps developer site
             </a>{' '}
@@ -3884,78 +4078,291 @@ export default function App() {
       />
 
       <div className="md:pl-60 print:pl-0 min-h-dvh flex flex-col">
-        <main className="w-full flex-1 px-2 sm:px-3 pt-2.5 pb-20 md:pb-6">
+        <main className="w-full flex-1 px-0 pt-0 pb-20 md:pb-6">
 
-          {/* Slim Workspace Controls Strip */}
+          {/* Frozen Top Bar */}
           <section
-            aria-label="Workspace controls"
-            className="no-print mb-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#1E3352] bg-[#0E1B2E] px-3 py-1.5"
+            aria-label="Top header"
+            className="no-print sticky top-0 z-40 flex h-[48px] items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-4 shadow-xs"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Month Navigator */}
-              <div className="inline-flex items-center rounded-lg border border-[#243B5E] bg-[#091322]">
-                <button
-                  type="button"
-                  aria-label="Previous month"
-                  onClick={() => setSelectedMonth((m) => shiftYearMonth(m, -1))}
-                  className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <input
-                  type="month"
-                  aria-label="Select month"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value || currentYearMonth())}
-                  className="bg-transparent px-1 text-xs font-medium text-[#F8FBFF] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  aria-label="Next month"
-                  onClick={() => setSelectedMonth((m) => shiftYearMonth(m, 1))}
-                  className="flex h-8 w-8 items-center justify-center text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Period Scope Toggle */}
-              <div className="inline-flex items-center rounded-lg border border-[#243B5E] bg-[#091322] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setReportScope('selected_month')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    reportScope === 'selected_month'
-                      ? 'bg-[#162B47] text-[#00D4FF]'
-                      : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
-                  }`}
-                >
-                  {formatDisplayMonth(selectedMonth)}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReportScope('all_time')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    reportScope === 'all_time'
-                      ? 'bg-[#162B47] text-[#00D4FF]'
-                      : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
-                  }`}
-                >
-                  All Time
-                </button>
-              </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="md:hidden text-sm font-bold tracking-tight text-black whitespace-nowrap">
+                RANGPUR DEPOT
+              </span>
+              <span className="hidden md:inline text-sm font-bold tracking-tight text-black whitespace-nowrap">
+                {activeTab === 'home'
+                  ? 'Dashboard'
+                  : activeTab === 'rangpur_report'
+                    ? 'Rangpur Depot Report'
+                    : activeTab === 'weekly_collection'
+                      ? 'Weekly Collection'
+                      : activeTab === 'national_forecast'
+                        ? 'National Forecast'
+                        : activeTab === 'store'
+                          ? 'Stock'
+                          : activeTab === 'ledger'
+                            ? 'Transaction'
+                            : activeTab === 'reports'
+                              ? 'Reports'
+                              : activeTab === 'accounts'
+                                ? 'Accounts'
+                                : 'Settings'}
+              </span>
             </div>
 
-            <div className="flex md:hidden items-center justify-end">
+            {/* Sliding Animated Company Name in Blank Header Space */}
+            <div
+              aria-label="ALBION LABORATORIES LIMITED"
+              className="albion-marquee-wrap flex-1 min-w-0 mx-1 sm:mx-2"
+            >
+              <span className="albion-marquee-track text-[13px] sm:text-base md:text-lg font-black tracking-[0.08em] uppercase leading-none">
+                {'ALBION LABORATORIES LIMITED'.split('').map((ch, idx) => (
+                  <span key={idx} className="albion-char">
+                    {ch === ' ' ? '\u00A0' : ch}
+                  </span>
+                ))}
+              </span>
+            </div>
+
+            {/* Right Header Icons: Notification & Login / Account */}
+            <div ref={headerPopoverRef} className="relative flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() => handleAppLogout('manual')}
-                title="Logout"
-                className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 px-2.5 py-1 text-[11px] font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 cursor-pointer"
+                aria-label={`Notifications${pendingDepositCount > 0 ? ` (${pendingDepositCount} pending)` : ''}`}
+                title="Notifications"
+                aria-expanded={headerPopover === 'notifications'}
+                onClick={() =>
+                  setHeaderPopover((prev) => (prev === 'notifications' ? 'none' : 'notifications'))
+                }
+                className={`relative flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                  headerPopover === 'notifications'
+                    ? 'border-amber-400 bg-amber-50 text-black'
+                    : 'border-slate-300 bg-white text-black hover:bg-slate-100'
+                }`}
               >
-                <LogOut className="h-3 w-3" />
-                <span>Logout</span>
+                <Bell className="h-4 w-4" />
+                {pendingDepositCount + activityNotifications.length > 0 && (
+                  <span className="absolute -right-1 -top-1 flex min-w-[16px] h-4 items-center justify-center rounded-full bg-rose-600 px-1 font-mono-num text-[9px] font-bold leading-none text-white">
+                    {pendingDepositCount + activityNotifications.length > 99
+                      ? '99+'
+                      : pendingDepositCount + activityNotifications.length}
+                  </span>
+                )}
               </button>
+
+              <button
+                type="button"
+                aria-label={cloudUser ? 'Account & Logout' : 'Login'}
+                title={cloudUser ? cloudUser.email || 'Account' : 'Login'}
+                aria-expanded={headerPopover === 'account'}
+                onClick={() =>
+                  setHeaderPopover((prev) => (prev === 'account' ? 'none' : 'account'))
+                }
+                className={`relative flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                  headerPopover === 'account'
+                    ? 'border-sky-400 bg-sky-50 text-black'
+                    : 'border-slate-300 bg-white text-black hover:bg-slate-100'
+                }`}
+              >
+                {cloudUser ? (
+                  <>
+                    <UserCheck className="h-4 w-4" />
+                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-white bg-emerald-600" />
+                  </>
+                ) : (
+                  <LogIn className="h-4 w-4" />
+                )}
+              </button>
+
+              {/* Notification Popover */}
+              {headerPopover === 'notifications' && (
+                <div
+                  role="dialog"
+                  aria-label="Notifications panel"
+                  className="fixed right-2 top-[52px] sm:absolute sm:right-0 sm:top-[calc(100%+6px)] z-50 w-[min(92vw,340px)] rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-black"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                    <p className="text-xs font-bold text-black">
+                      Notifications ({pendingDepositCount + activityNotifications.length})
+                    </p>
+                    <div className="flex items-center gap-2.5">
+                      {activityNotifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setActivityNotifications([])}
+                          className="text-[11px] font-semibold text-black underline underline-offset-2 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                      {pendingDepositCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderPopover('none');
+                            handleNavigate('home');
+                          }}
+                          className="text-[11px] font-semibold text-black underline underline-offset-2 cursor-pointer"
+                        >
+                          View All
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-200">
+                    {pendingDepositItems.length === 0 && activityNotifications.length === 0 ? (
+                      <p className="px-4 py-6 text-center text-xs text-black">
+                        No pending notifications.
+                      </p>
+                    ) : (
+                      <>
+                        {pendingDepositItems.slice(0, 6).map((dep) => (
+                          <div key={dep.id} className="px-3.5 py-2.5 space-y-1.5 bg-white hover:bg-amber-50/40">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-semibold text-black truncate">
+                                {dep.name} {dep.code ? `(${dep.code})` : ''}
+                              </p>
+                              <span className="font-mono-num text-xs font-bold text-black shrink-0">
+                                {formatTaka(dep.amount)}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-black truncate">
+                              {formatDisplayDate(dep.date)} · {dep.bankName || 'Cash'}
+                            </p>
+                            <div className="flex items-center gap-1.5 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void handleUpdateDepositStatus(dep.id, 'APPROVED');
+                                }}
+                                className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void handleUpdateDepositStatus(dep.id, 'REJECTED');
+                                }}
+                                className="rounded border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-rose-100 cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        {activityNotifications.map((item) => (
+                          <div
+                            key={item.id}
+                            className={`flex items-start gap-2.5 px-3.5 py-2.5 ${
+                              item.kind === 'download'
+                                ? 'bg-sky-50/60'
+                                : item.tone === 'delete'
+                                  ? 'bg-rose-50/50'
+                                  : 'bg-emerald-50/50'
+                            }`}
+                          >
+                            <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-black">
+                              {item.kind === 'download' ? (
+                                <Download className="h-3.5 w-3.5 text-sky-700" />
+                              ) : (
+                                <MessageSquareText
+                                  className={`h-3.5 w-3.5 ${
+                                    item.tone === 'delete' ? 'text-rose-700' : 'text-emerald-700'
+                                  }`}
+                                />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-[11px] font-bold text-black truncate">
+                                  {item.kind === 'download' ? 'Notification' : 'SMS'} · {item.title}
+                                </p>
+                                <span className="font-mono-num text-[10px] text-black shrink-0">
+                                  {item.timeLabel}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-black leading-snug break-words">
+                                {item.message}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Login / Account Popover */}
+              {headerPopover === 'account' && (
+                <div
+                  role="dialog"
+                  aria-label="Account menu"
+                  className="fixed right-2 top-[52px] sm:absolute sm:right-0 sm:top-[calc(100%+6px)] z-50 w-[min(90vw,260px)] rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden text-black"
+                >
+                  <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                    <p className="text-xs font-bold text-black">
+                      {cloudUser ? 'Signed In' : 'Not Signed In'}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-black">
+                      {cloudUser ? cloudUser.email || 'Google Account Connected' : 'Local Mode'}
+                    </p>
+                  </div>
+                  <div className="p-2 space-y-1.5">
+                    {!cloudUser ? (
+                      <button
+                        type="button"
+                        disabled={cloudBusy}
+                        onClick={() => {
+                          setHeaderPopover('none');
+                          void handleGoogleSignIn();
+                        }}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer"
+                      >
+                        <LogIn className="h-3.5 w-3.5" />
+                        <span>{cloudBusy ? 'Connecting...' : 'Login with Google'}</span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderPopover('none');
+                            handleNavigate('settings', 'cloud_sync');
+                          }}
+                          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-black hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Cloud className="h-3.5 w-3.5" />
+                          <span>Account &amp; Sync</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderPopover('none');
+                            void handleGoogleSignOut();
+                          }}
+                          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-black hover:bg-slate-100 cursor-pointer"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          <span>Google Sign Out</span>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderPopover('none');
+                        handleAppLogout('manual');
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-black hover:bg-rose-100 cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>App Logout</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 
@@ -3965,7 +4372,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setDriveError('')}
-                className="absolute right-2.5 top-2.5 rounded border border-[#FB7185]/40 bg-[#091322] px-2 py-0.5 text-[11px] font-medium text-[#FDA4AF] hover:bg-[#13243C] cursor-pointer"
+                className="absolute right-2.5 top-2.5 rounded border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-black hover:bg-rose-50 cursor-pointer"
               >
                 Dismiss
               </button>
@@ -3982,6 +4389,10 @@ export default function App() {
               netSummary={netSummary}
               selectedMonth={selectedMonth}
               scope={reportScope}
+              onChangeMonth={(ym) => {
+                setSelectedMonth(ym);
+                setReportScope('selected_month');
+              }}
               onAddMember={handleSaveMember}
               onUpdateDepositStatus={handleUpdateDepositStatus}
               onDeleteDeposit={handleDeleteDeposit}
@@ -4208,12 +4619,10 @@ export default function App() {
 
       <AdminDeletePasswordModal
         isOpen={Boolean(pendingDeleteAction)}
-        title={pendingDeleteAction?.title || 'Admin Password Required'}
+        title={pendingDeleteAction?.title || 'Admin Permission Required'}
         description={pendingDeleteAction?.description || ''}
         adminLoginId={appState.adminAuth.loginId || 'rangpur'}
-        onVerifyPassword={(password) =>
-          verifyAdminPassword(password, appStateRef.current.adminAuth)
-        }
+        onVerifyPassword={(password) => verifyAdminPermissionPassword(password)}
         onConfirm={async () => {
           const current = pendingDeleteAction;
           if (!current) return;
@@ -4230,18 +4639,22 @@ export default function App() {
 
       {privacyBlurred && (
         <div
-          className="no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#070E1A]/90 backdrop-blur-xl text-center p-6"
+          className="no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white/95 backdrop-blur-xl text-center p-6"
           onClick={() => setPrivacyBlurred(false)}
         >
-          <ShieldCheck className="h-12 w-12 text-[#00D4FF] mb-3" />
-          <p className="text-base font-bold text-[#F8FBFF]">Privacy Shield Active</p>
-          <p className="text-xs text-[#9CB3D1] mt-1">
+          <ShieldCheck className="h-12 w-12 text-black mb-3" />
+          <p className="text-base font-bold text-black">Privacy Shield Active</p>
+          <p className="text-xs text-black mt-1">
             Click anywhere or return to this tab to continue.
           </p>
         </div>
       )}
 
       <OfflineIndicator />
+      <ActivityToastBanner
+        notification={activeToast}
+        onDismiss={() => setActiveToast(null)}
+      />
       <SuccessPopup popup={popup} onClose={() => setPopup(null)} />
     </div>
   );

@@ -68,8 +68,8 @@ export const REPORT_CATEGORIES: ReportMenuItem[] = [
     shortLabel: 'RSM',
     subtitle: 'Area-wise sales, deposit & dues by RSM / Zonal',
     Icon: Briefcase,
-    iconColorClass: 'text-rose-300',
-    badgeClass: 'border border-rose-400/60 bg-[#54162C] text-rose-200',
+    iconColorClass: 'text-black',
+    badgeClass: 'border border-rose-200 bg-rose-50 text-black',
   },
   {
     id: 'rsc_wise',
@@ -77,8 +77,8 @@ export const REPORT_CATEGORIES: ReportMenuItem[] = [
     shortLabel: 'RSC',
     subtitle: 'Area-wise sales, deposit & dues by RSC',
     Icon: Compass,
-    iconColorClass: 'text-cyan-300',
-    badgeClass: 'border border-cyan-400/60 bg-[#0B4354] text-cyan-200',
+    iconColorClass: 'text-black',
+    badgeClass: 'border border-sky-200 bg-sky-50 text-black',
   },
   {
     id: 'am_wise',
@@ -86,8 +86,8 @@ export const REPORT_CATEGORIES: ReportMenuItem[] = [
     shortLabel: 'AM',
     subtitle: 'Area-wise sales, deposit & dues by Area Manager',
     Icon: MapPin,
-    iconColorClass: 'text-amber-300',
-    badgeClass: 'border border-amber-400/60 bg-[#4A2F08] text-amber-200',
+    iconColorClass: 'text-black',
+    badgeClass: 'border border-amber-200 bg-amber-50 text-black',
   },
   {
     id: 'region_wise',
@@ -145,31 +145,31 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Reports Menu"
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[86dvh] flex flex-col rounded-xl border border-[#1E3352] bg-[#0B1628] shadow-2xl overflow-hidden"
+        className="w-full max-w-lg max-h-[86dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Slim Popup Header matching TopBar proportions */}
-        <div className="flex h-[48px] items-center justify-between gap-3 border-b border-[#1D3252] bg-[#070E1A] px-3.5 shrink-0">
+        <div className="flex h-[48px] items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-3.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="text-sm font-bold text-[#F8FBFF]">Reports</h2>
-            <span className="truncate text-[11px] text-[#738BA8]">· {periodLabel}</span>
+            <h2 className="text-sm font-bold text-black">Reports</h2>
+            <span className="truncate text-[11px] text-black">· {periodLabel}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Reports menu"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#243B5E] bg-[#091322] text-[#9CB3D1] hover:text-[#F8FBFF] hover:border-[#00D4FF]/60 cursor-pointer"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-black hover:text-black hover:border-sky-300 hover:bg-sky-50 cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
         {/* Slim Flush Options List matching Settings popup */}
-        <div className="overflow-y-auto divide-y divide-[#1E3352] bg-[#091322]">
+        <div className="overflow-y-auto divide-y divide-slate-200 bg-white">
           {REPORT_CATEGORIES.map((item) => {
             const Icon = item.Icon;
             const isSelected = isReportsTabActive && selectedCategory === item.id;
@@ -180,13 +180,13 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
                 onClick={() => onSelectCategory(item.id)}
                 className={`flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors min-h-[44px] cursor-pointer ${
                   isSelected
-                    ? 'bg-[#132642] text-[#00D4FF]'
-                    : 'hover:bg-[#0F1E34] text-[#F8FBFF]'
+                    ? 'bg-sky-50 text-black'
+                    : 'hover:bg-slate-50 text-black'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md border border-[#243B5E] bg-[#0E1B2E] shrink-0">
-                    <Icon className={`h-3.5 w-3.5 ${item.iconColorClass || 'text-[#00D4FF]'}`} />
+                  <div className={`flex h-7 w-7 items-center justify-center rounded-md border shrink-0 ${isSelected ? 'border-sky-200 bg-white' : 'border-slate-200 bg-slate-50'}`}>
+                    <Icon className={`h-3.5 w-3.5 ${item.iconColorClass || 'text-black'}`} />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-xs sm:text-sm font-medium">{item.title}</p>
@@ -198,9 +198,9 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
                       {item.shortLabel}
                     </span>
                   ) : (
-                    <span className="hidden sm:inline text-[11px] text-[#738BA8]">{item.shortLabel}</span>
+                    <span className="hidden sm:inline text-[11px] text-black">{item.shortLabel}</span>
                   )}
-                  <ChevronRight className="h-3.5 w-3.5 text-[#657D9D]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-black" />
                 </div>
               </button>
             );

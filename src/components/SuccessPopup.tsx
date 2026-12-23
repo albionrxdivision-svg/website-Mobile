@@ -32,41 +32,41 @@ const VARIANT_CONFIG: Record<
   success: {
     ringBg: 'bg-emerald-500/15',
     ringBorder: 'border-emerald-400/50',
-    iconColor: 'text-[#34F59B]',
+    iconColor: 'text-black',
     glow: 'shadow-[0_0_40px_rgba(52,245,155,0.28)]',
     cardBorder: 'border-emerald-400/40',
-    barColor: 'bg-gradient-to-r from-[#34F59B] to-[#00D4FF]',
-    titleColor: 'text-[#F8FBFF]',
+    barColor: 'bg-gradient-to-r from-emerald-500 to-sky-500',
+    titleColor: 'text-black',
     badgeBg: 'bg-emerald-500/20',
   },
   edit: {
     ringBg: 'bg-sky-500/15',
-    ringBorder: 'border-[#00D4FF]/50',
-    iconColor: 'text-[#00D4FF]',
+    ringBorder: 'border-sky-300',
+    iconColor: 'text-black',
     glow: 'shadow-[0_0_40px_rgba(0,212,255,0.28)]',
-    cardBorder: 'border-[#00D4FF]/40',
-    barColor: 'bg-gradient-to-r from-[#00D4FF] to-[#38BDF8]',
-    titleColor: 'text-[#F8FBFF]',
-    badgeBg: 'bg-[#00D4FF]/20',
+    cardBorder: 'border-sky-300',
+    barColor: 'bg-gradient-to-r from-sky-600 to-sky-400',
+    titleColor: 'text-black',
+    badgeBg: 'bg-sky-100',
   },
   delete: {
     ringBg: 'bg-rose-500/15',
     ringBorder: 'border-rose-400/50',
-    iconColor: 'text-[#FB7185]',
+    iconColor: 'text-black',
     glow: 'shadow-[0_0_40px_rgba(251,113,133,0.28)]',
     cardBorder: 'border-rose-400/40',
     barColor: 'bg-gradient-to-r from-[#FB7185] to-[#F97316]',
-    titleColor: 'text-[#F8FBFF]',
+    titleColor: 'text-black',
     badgeBg: 'bg-rose-500/20',
   },
   error: {
     ringBg: 'bg-amber-500/15',
     ringBorder: 'border-amber-400/50',
-    iconColor: 'text-amber-300',
+    iconColor: 'text-black',
     glow: 'shadow-[0_0_40px_rgba(251,191,36,0.25)]',
     cardBorder: 'border-amber-400/40',
     barColor: 'bg-gradient-to-r from-amber-400 to-rose-400',
-    titleColor: 'text-[#F8FBFF]',
+    titleColor: 'text-black',
     badgeBg: 'bg-amber-500/20',
   },
 };
@@ -135,7 +135,7 @@ export const SuccessPopup: React.FC<SuccessPopupProps> = ({ popup, onClose }) =>
       role="status"
       aria-live="polite"
       onClick={handleDismiss}
-      className={`no-print fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#040914]/45 backdrop-blur-[2px] ${
+      className={`no-print fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[2px] ${
         closing ? 'popup-backdrop-out' : 'popup-backdrop-in'
       }`}
     >
@@ -144,7 +144,7 @@ export const SuccessPopup: React.FC<SuccessPopupProps> = ({ popup, onClose }) =>
           e.stopPropagation();
           handleDismiss();
         }}
-        className={`relative w-full max-w-[320px] overflow-hidden rounded-2xl border ${cfg.cardBorder} bg-[#0E1B2E]/98 px-6 pb-6 pt-7 text-center ${cfg.glow} cursor-pointer select-none ${
+        className={`relative w-full max-w-[320px] overflow-hidden rounded-2xl border ${cfg.cardBorder} bg-white/95 px-6 pb-6 pt-7 text-center ${cfg.glow} cursor-pointer select-none ${
           closing ? 'popup-card-out' : 'popup-card-in'
         }`}
       >
@@ -155,7 +155,7 @@ export const SuccessPopup: React.FC<SuccessPopupProps> = ({ popup, onClose }) =>
             handleDismiss();
           }}
           aria-label="Close notification"
-          className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-[#9CB3D1] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-black hover:bg-slate-100 hover:text-black transition-colors cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -197,7 +197,7 @@ export const SuccessPopup: React.FC<SuccessPopupProps> = ({ popup, onClose }) =>
           {renderedPopup.title}
         </h3>
         {renderedPopup.message && (
-          <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-[#9CB3D1]">
+          <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-black">
             {renderedPopup.message}
           </p>
         )}

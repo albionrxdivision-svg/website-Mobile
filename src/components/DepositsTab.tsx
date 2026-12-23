@@ -432,16 +432,16 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
   };
 
   return (
-    <div className="divide-y divide-[#1E3352]">
+    <div className="divide-y divide-slate-200">
       {/* Online Payment Channels (Nagad / Bkash / IBBL / Transfer) */}
       {enabledOnlineAccounts.length > 0 && (
         <section>
-          <div className="px-4 py-3 sm:px-5 border-b border-[#1E3352]">
-            <h2 className="text-sm font-semibold text-[#F8FBFF]">
+          <div className="px-4 py-3 sm:px-5 border-b border-slate-200">
+            <h2 className="text-sm font-semibold text-black">
               Depot Online Payment Numbers
             </h2>
           </div>
-          <div className="divide-y divide-[#1E3352] bg-[#091322]">
+          <div className="divide-y divide-slate-200 bg-slate-50">
             {enabledOnlineAccounts.map((acc) => {
               const channelLabel =
                 acc.channel === 'NAGAD'
@@ -454,20 +454,20 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                   key={acc.id}
                   type="button"
                   onClick={() => handleCopyAccount(acc.id, acc.accountNumber)}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#0F1E34] transition-colors min-h-[48px] cursor-pointer"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-100 transition-colors min-h-[48px] cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#00D4FF]">
+                    <p className="text-xs font-semibold text-black">
                       {channelLabel} · {acc.accountType}
                     </p>
-                    <p className="mt-0.5 truncate font-mono-num text-xs text-[#F8FBFF]">
+                    <p className="mt-0.5 truncate font-mono-num text-xs text-black">
                       {acc.accountNumber}
                     </p>
                   </div>
                   {copiedId === acc.id ? (
-                    <Check className="h-4 w-4 text-[#34F59B] shrink-0" />
+                    <Check className="h-4 w-4 text-black shrink-0" />
                   ) : (
-                    <Copy className="h-4 w-4 text-[#738BA8] shrink-0" />
+                    <Copy className="h-4 w-4 text-black shrink-0" />
                   )}
                 </button>
               );
@@ -478,31 +478,31 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
 
       {/* Member Deposit Form: Date, Code, Name, Bank, Slip, Amount */}
       <section className="p-4 sm:p-5">
-        <h2 className="text-base font-semibold text-[#F8FBFF]">Member Deposit Form</h2>
+        <h2 className="text-base font-semibold text-black">Member Deposit Form</h2>
         <form
           onSubmit={handleSubmit}
           className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
         >
           <div>
-            <label className="block text-xs font-medium text-[#9CB3D1] mb-1">Date</label>
+            <label className="block text-xs font-medium text-black mb-1">Date</label>
             <input
               type="date"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#9CB3D1] mb-1">Code</label>
+            <label className="block text-xs font-medium text-black mb-1">Code</label>
             <input
               type="text"
               list="deposit-member-codes"
               value={code}
               onChange={(e) => handleCodeChange(e.target.value)}
               placeholder="Enter Code (e.g. 2501)"
-              className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
             />
             <datalist id="deposit-member-codes">
               {codeOptions.map((item) => (
@@ -515,7 +515,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-medium text-[#9CB3D1]">Name</label>
+              <label className="block text-xs font-medium text-black">Name</label>
               {isCustomName && orderedMembers.length > 0 && (
                 <button
                   type="button"
@@ -524,7 +524,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                     setName('');
                     setMemberId('');
                   }}
-                  className="text-[11px] font-medium text-[#00D4FF] hover:underline cursor-pointer"
+                  className="text-[11px] font-medium text-black hover:underline cursor-pointer"
                 >
                   Select from list
                 </button>
@@ -535,7 +535,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                 required
                 value={memberId}
                 onChange={(e) => handleMemberNameSelect(e.target.value)}
-                className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
               >
                 <option value="">Select Member Name...</option>
                 {orderedMembers.map((m) => (
@@ -553,17 +553,17 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Member Name"
-                className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
               />
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#9CB3D1] mb-1">Bank</label>
+            <label className="block text-xs font-medium text-black mb-1">Bank</label>
             <select
               value={selectedBank}
               onChange={(e) => setSelectedBank(e.target.value)}
-              className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
             >
               {ALL_PAYMENT_METHODS.map((item) => (
                 <option key={item.shortCode} value={item.enName}>
@@ -574,9 +574,9 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#9CB3D1] mb-1">Slip</label>
+            <label className="block text-xs font-medium text-black mb-1">Slip</label>
             {slipPreviewUrl ? (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#00D4FF]/60 bg-[#091322] px-2.5 py-1.5 min-h-[42px]">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-300 bg-slate-50 px-2.5 py-1.5 min-h-[42px]">
                 <button
                   type="button"
                   onClick={() => setViewerPhotoUrl(slipPreviewUrl)}
@@ -585,9 +585,9 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                   <img
                     src={slipPreviewUrl}
                     alt="Slip preview"
-                    className="h-7 w-7 rounded object-cover border border-[#243B5E] shrink-0"
+                    className="h-7 w-7 rounded object-cover border border-slate-200 shrink-0"
                   />
-                  <span className="truncate text-xs font-medium text-[#00D4FF]">
+                  <span className="truncate text-xs font-medium text-black">
                     Slip Photo
                   </span>
                 </button>
@@ -595,7 +595,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                   <label
                     title="Change slip photo"
                     aria-label="Change slip photo"
-                    className="flex h-7 w-7 items-center justify-center rounded-md border border-[#243B5E] bg-[#0E1B2E] text-[#D4E2F4] hover:text-[#00D4FF] cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-black hover:text-black cursor-pointer"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <input
@@ -615,15 +615,15 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                       setSlipScanInfo('');
                     }}
                     aria-label="Remove slip photo"
-                    className="flex h-7 w-7 items-center justify-center rounded-md border border-[#FB7185]/40 bg-[#0E1B2E] text-[#FB7185] hover:bg-[#FB7185]/15 cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-md border border-rose-200 bg-white text-black hover:bg-rose-50 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
             ) : (
-              <label className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#2A4369] bg-[#091322] px-3 py-2 text-xs font-medium text-[#D4E2F4] hover:border-[#00D4FF] hover:text-[#00D4FF] transition-colors min-h-[42px] cursor-pointer">
-                <Upload className="h-4 w-4 text-[#00D4FF] shrink-0" />
+              <label className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-black hover:border-sky-500 hover:text-black transition-colors min-h-[42px] cursor-pointer">
+                <Upload className="h-4 w-4 text-black shrink-0" />
                 <span>{slipUploading ? 'Scanning slip...' : 'Upload Slip Photo'}</span>
                 <input
                   type="file"
@@ -637,7 +637,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#9CB3D1] mb-1">Amount</label>
+            <label className="block text-xs font-medium text-black mb-1">Amount</label>
             <input
               type="number"
               min="1"
@@ -646,7 +646,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0"
-              className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
             />
           </div>
 
@@ -658,8 +658,8 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                 onClick={() => setSelectedBank(item.enName)}
                 className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[38px] ${
                   selectedBank === item.enName
-                    ? 'border-[#00D4FF] bg-[#162B47] text-[#00D4FF]'
-                    : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1] hover:text-[#F8FBFF]'
+                    ? 'border-sky-500 bg-sky-50 text-black'
+                    : 'border-slate-200 bg-slate-50 text-black hover:text-black'
                 }`}
               >
                 {item.enName}
@@ -671,19 +671,19 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
             <button
               type="submit"
               disabled={slipUploading}
-              className="w-full rounded-lg bg-[#34F59B] px-4 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] disabled:opacity-60 min-h-[42px] cursor-pointer"
+              className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 min-h-[42px] cursor-pointer"
             >
               {slipUploading ? 'Scanning Slip...' : 'Submit Deposit'}
             </button>
           </div>
         </form>
         {slipError && (
-          <p className="mt-3 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+          <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-black">
             {slipError}
           </p>
         )}
         {slipScanInfo && !slipError && (
-          <p className="mt-3 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-2 text-xs text-[#34F59B]">
+          <p className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-black">
             {slipScanInfo}
           </p>
         )}
@@ -692,14 +692,14 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
       {/* Submissions & Day-Wise View */}
       <section className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-base font-semibold text-[#F8FBFF]">Transaction Records</h2>
+          <h2 className="text-base font-semibold text-black">Transaction Records</h2>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
               <button
                 type="button"
                 onClick={() => setViewMode('submissions')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === 'submissions' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                  viewMode === 'submissions' ? 'bg-sky-50 text-black' : 'text-black hover:text-black'
                 }`}
               >
                 All Slips ({submissions.length})
@@ -708,7 +708,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                 type="button"
                 onClick={() => setViewMode('daywise')}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === 'daywise' ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                  viewMode === 'daywise' ? 'bg-sky-50 text-black' : 'text-black hover:text-black'
                 }`}
               >
                 Day-Wise Summary ({dayWiseList.length})
@@ -719,24 +719,24 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
 
         {viewMode === 'daywise' ? (
           dayWiseList.length === 0 ? (
-            <p className="mt-6 text-center text-sm text-[#9CB3D1] py-6">No deposits recorded yet.</p>
+            <p className="mt-6 text-center text-sm text-black py-6">No deposits recorded yet.</p>
           ) : (
-            <div className="mt-4 divide-y divide-[#172842]">
+            <div className="mt-4 divide-y divide-slate-200">
               {dayWiseList.map((day) => (
                 <div key={day.date} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                   <div>
-                    <p className="text-sm font-semibold text-[#F8FBFF]">{formatDisplayDate(day.date)}</p>
-                    <p className="mt-0.5 text-xs text-[#9CB3D1]">
+                    <p className="text-sm font-semibold text-black">{formatDisplayDate(day.date)}</p>
+                    <p className="mt-0.5 text-xs text-black">
                       {day.entryCount} slips · {day.memberCount} {day.memberCount === 1 ? 'member' : 'members'}
                       {day.pendingCount > 0 ? ` · ${day.pendingCount} pending` : ''}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-mono-num text-sm font-bold text-[#34F59B]">
+                    <p className="font-mono-num text-sm font-bold text-black">
                       {formatTaka(day.approvedAmount)}
                     </p>
                     {day.pendingAmount > 0 && (
-                      <p className="font-mono-num text-xs text-amber-300">
+                      <p className="font-mono-num text-xs text-black">
                         Pending {formatTaka(day.pendingAmount)}
                       </p>
                     )}
@@ -746,23 +746,23 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
             </div>
           )
         ) : submissions.length === 0 ? (
-          <p className="mt-6 text-center text-sm text-[#9CB3D1] py-6">
+          <p className="mt-6 text-center text-sm text-black py-6">
             No Taka Joma slips submitted yet.
           </p>
         ) : (
           <>
-            <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-[#1E3352]">
+            <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-slate-200">
               <table className="w-full border-collapse text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-                    <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Date</th>
-                    <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Code</th>
-                    <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Name</th>
-                    <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Bank</th>
-                    <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Slip</th>
-                    <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Amount</th>
-                    <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Status</th>
-                    <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">Action</th>
+                  <tr className="bg-slate-50 text-xs font-semibold text-black">
+                    <th className="border-b border-r border-slate-200 px-3 py-2.5">Date</th>
+                    <th className="border-b border-r border-slate-200 px-3 py-2.5">Code</th>
+                    <th className="border-b border-r border-slate-200 px-3 py-2.5">Name</th>
+                    <th className="border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
+                    <th className="border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
+                    <th className="border-b border-r border-slate-200 px-3 py-2.5 text-right">Amount</th>
+                    <th className="border-b border-r border-slate-200 px-3 py-2.5">Status</th>
+                    <th className="border-b border-slate-200 px-3 py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -770,67 +770,67 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                     const status = (dep.approvalStatus || 'APPROVED').toUpperCase() as TakaJomaStatus;
                     const bankLabel = classifyPaymentMethodLabel(dep.bankName || 'Cash').channelLabel;
                     return (
-                      <tr key={dep.id} className="hover:bg-[#13243C]/60">
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs text-[#9CB3D1] whitespace-nowrap">
+                      <tr key={dep.id} className="hover:bg-slate-100/80">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                           {formatDisplayDate(dep.date)}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 font-mono-num text-xs font-semibold text-[#00D4FF] whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs font-semibold text-black whitespace-nowrap">
                           {dep.code || '-'}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 font-medium text-[#F8FBFF] whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 font-medium text-black whitespace-nowrap">
                           {dep.name}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#D4E2F4] whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
                           {bankLabel}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1]">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black">
                           <SlipPhotoCell
                             slipHash={dep.slipHash}
                             fallbackText={dep.note}
                             onOpenPhoto={setViewerPhotoUrl}
                           />
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold text-[#F8FBFF] whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num font-semibold text-black whitespace-nowrap">
                           {formatTaka(dep.amount)}
                         </td>
-                        <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs font-medium whitespace-nowrap">
+                        <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs font-medium whitespace-nowrap">
                           {status === 'APPROVED' && (
-                            <span className="inline-flex items-center gap-1 text-[#34F59B]">
+                            <span className="inline-flex items-center gap-1 text-black">
                               <CheckCircle2 className="h-3.5 w-3.5" /> Approved
                             </span>
                           )}
                           {status === 'PENDING' && (
-                            <span className="inline-flex items-center gap-1 text-amber-300">
+                            <span className="inline-flex items-center gap-1 text-black">
                               <Clock3 className="h-3.5 w-3.5" /> Pending
                             </span>
                           )}
                           {status === 'REJECTED' && (
-                            <span className="inline-flex items-center gap-1 text-[#FB7185]">
+                            <span className="inline-flex items-center gap-1 text-black">
                               <XCircle className="h-3.5 w-3.5" /> Rejected
                             </span>
                           )}
                         </td>
-                        <td className="border-b border-[#172842] px-3 py-2.5 text-right whitespace-nowrap">
+                        <td className="border-b border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             {status === 'PENDING' ? (
                               <>
                                 <button
                                   type="button"
                                   onClick={() => onUpdateStatus(dep.id, 'APPROVED')}
-                                  className="rounded-md bg-[#34F59B] px-2.5 py-1 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] cursor-pointer"
+                                  className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                                 >
                                   Approve
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => onUpdateStatus(dep.id, 'REJECTED')}
-                                  className="rounded-md border border-[#FB7185]/40 px-2.5 py-1 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 cursor-pointer"
+                                  className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-black hover:bg-rose-50 cursor-pointer"
                                 >
                                   Reject
                                 </button>
                               </>
                             ) : (
-                              <span className="text-xs text-[#738BA8]">Done</span>
+                              <span className="text-xs text-black">Done</span>
                             )}
                             {onUpdateDeposit && (
                               <button
@@ -838,7 +838,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                                 onClick={() => startEditDeposit(dep)}
                                 aria-label="Edit deposit slip"
                                 title="Edit deposit slip by Code"
-                                className="rounded-md p-1.5 text-[#738BA8] hover:text-[#00D4FF] cursor-pointer"
+                                className="rounded-md p-1.5 text-black hover:text-black cursor-pointer"
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
@@ -849,7 +849,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                                 onClick={() => void onDeleteDeposit(dep.id)}
                                 aria-label="Delete deposit slip"
                                 title="Delete deposit slip"
-                                className="rounded-md p-1.5 text-[#738BA8] hover:text-[#FB7185] cursor-pointer"
+                                className="rounded-md p-1.5 text-black hover:text-black cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -863,7 +863,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
               </table>
             </div>
 
-            <div className="md:hidden mt-4 divide-y divide-[#172842]">
+            <div className="md:hidden mt-4 divide-y divide-slate-200">
               {[...submissions].reverse().map((dep) => {
                 const status = (dep.approvalStatus || 'APPROVED').toUpperCase() as TakaJomaStatus;
                 const bankLabel = classifyPaymentMethodLabel(dep.bankName || 'Cash').channelLabel;
@@ -873,15 +873,15 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           {dep.code && (
-                            <span className="font-mono-num text-xs font-bold text-[#00D4FF] shrink-0">
+                            <span className="font-mono-num text-xs font-bold text-black shrink-0">
                               {dep.code}
                             </span>
                           )}
-                          <p className="truncate text-sm font-semibold text-[#F8FBFF]">
+                          <p className="truncate text-sm font-semibold text-black">
                             {dep.name}
                           </p>
                         </div>
-                        <p className="mt-0.5 text-xs text-[#9CB3D1]">
+                        <p className="mt-0.5 text-xs text-black">
                           {formatDisplayDate(dep.date)} · {bankLabel}
                         </p>
                         {(dep.slipHash || dep.note) && (
@@ -895,16 +895,16 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                         )}
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="font-mono-num text-sm font-bold text-[#F8FBFF]">
+                        <p className="font-mono-num text-sm font-bold text-black">
                           {formatTaka(dep.amount)}
                         </p>
                         <p
                           className={`text-xs font-medium ${
                             status === 'APPROVED'
-                              ? 'text-[#34F59B]'
+                              ? 'text-black'
                               : status === 'PENDING'
-                                ? 'text-amber-300'
-                                : 'text-[#FB7185]'
+                                ? 'text-black'
+                                : 'text-black'
                           }`}
                         >
                           {status}
@@ -918,14 +918,14 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                             <button
                               type="button"
                               onClick={() => onUpdateStatus(dep.id, 'APPROVED')}
-                              className="flex-1 rounded-lg bg-[#34F59B] py-2 text-xs font-semibold text-[#052315] min-h-[40px] cursor-pointer"
+                              className="flex-1 rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white min-h-[40px] cursor-pointer"
                             >
                               Approve
                             </button>
                             <button
                               type="button"
                               onClick={() => onUpdateStatus(dep.id, 'REJECTED')}
-                              className="flex-1 rounded-lg border border-[#FB7185]/40 py-2 text-xs font-medium text-[#FB7185] min-h-[40px] cursor-pointer"
+                              className="flex-1 rounded-lg border border-rose-200 py-2 text-xs font-medium text-black min-h-[40px] cursor-pointer"
                             >
                               Reject
                             </button>
@@ -936,7 +936,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                             type="button"
                             onClick={() => startEditDeposit(dep)}
                             aria-label="Edit deposit slip"
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#00D4FF]/40 px-3 py-2 text-xs font-medium text-[#00D4FF] hover:bg-[#00D4FF]/10 min-h-[40px] cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-sky-300 px-3 py-2 text-xs font-medium text-black hover:bg-sky-50 min-h-[40px] cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             <span>Edit</span>
@@ -947,7 +947,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                             type="button"
                             onClick={() => void onDeleteDeposit(dep.id)}
                             aria-label="Delete deposit slip"
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#FB7185]/40 px-3 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[40px] cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-medium text-black hover:bg-rose-50 min-h-[40px] cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Delete</span>
@@ -965,14 +965,14 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
 
       {editingDepositId && editDepositDraft && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Edit Deposit Record"
         >
-          <div className="w-full max-w-lg rounded-xl border border-[#243B5E] bg-[#0B1729] p-5 shadow-2xl">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#1E3352]">
-              <h3 className="text-sm font-semibold text-[#F8FBFF]">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+              <h3 className="text-sm font-semibold text-black">
                 Edit Deposit Record (Code Based)
               </h3>
               <button
@@ -980,7 +980,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                 onClick={cancelEditDeposit}
                 disabled={savingDepositEdit}
                 aria-label="Close edit dialog"
-                className="rounded-md p-1 text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                className="rounded-md p-1 text-black hover:text-black cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -988,7 +988,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
             <form onSubmit={(e) => void saveEditDeposit(e)} className="mt-4 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-xs font-medium text-black mb-1">
                     Date
                   </label>
                   <input
@@ -1000,11 +1000,11 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                         prev ? { ...prev, date: e.target.value } : prev
                       )
                     }
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-xs font-medium text-black mb-1">
                     Code
                   </label>
                   <input
@@ -1013,13 +1013,13 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                     value={editDepositDraft.code}
                     onChange={(e) => handleEditDraftCodeChange(e.target.value)}
                     placeholder="Employee Code"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#00D4FF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black focus:border-sky-500 focus:outline-none min-h-[40px]"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-xs font-medium text-black mb-1">
                     Name
                   </label>
                   <input
@@ -1031,11 +1031,11 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                         prev ? { ...prev, name: e.target.value } : prev
                       )
                     }
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-xs font-medium text-black mb-1">
                     Payment Method / Bank
                   </label>
                   <select
@@ -1045,7 +1045,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                         prev ? { ...prev, bankName: e.target.value } : prev
                       )
                     }
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[40px]"
                   >
                     {!ALL_PAYMENT_METHODS.some(
                       (item) => item.enName === editDepositDraft.bankName
@@ -1064,7 +1064,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-xs font-medium text-black mb-1">
                     Amount
                   </label>
                   <input
@@ -1078,11 +1078,11 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                         prev ? { ...prev, amount: e.target.value } : prev
                       )
                     }
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black focus:border-sky-500 focus:outline-none min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-xs font-medium text-black mb-1">
                     Note / Slip Ref
                   </label>
                   <input
@@ -1094,12 +1094,12 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                       )
                     }
                     placeholder="Optional note or TrxID"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[40px]"
                   />
                 </div>
               </div>
               {editDepositError && (
-                <p className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-black">
                   {editDepositError}
                 </p>
               )}
@@ -1108,14 +1108,14 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                   type="button"
                   onClick={cancelEditDeposit}
                   disabled={savingDepositEdit}
-                  className="rounded-lg border border-[#243B5E] px-4 py-2 text-xs font-medium text-[#9CB3D1] hover:text-[#F8FBFF] min-h-[38px] cursor-pointer"
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-black hover:text-black min-h-[38px] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingDepositEdit}
-                  className="rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#04182B] hover:bg-[#4EE3FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+                  className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-[#04182B] hover:bg-[#4EE3FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
                 >
                   {savingDepositEdit ? 'Saving...' : 'Save Changes'}
                 </button>

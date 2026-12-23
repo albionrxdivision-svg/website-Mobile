@@ -29,7 +29,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onLogout,
 }) => {
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-[#1D3252] bg-[#070E1A]/95 backdrop-blur-md">
+    <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
       <div className="flex w-full h-[52px] md:h-[56px] items-center justify-between gap-3 px-3 sm:px-4">
         {/* Mobile Brand Wordmark */}
         <button
@@ -37,14 +37,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={() => window.location.reload()}
           title="Refresh app"
           aria-label="Refresh RANGPUR DEPOT"
-          className="md:hidden text-left text-base font-bold tracking-tight text-[#F8FBFF] hover:text-[#00D4FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00D4FF]"
+          className="md:hidden text-left text-base font-bold tracking-tight text-black hover:text-black transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600"
         >
           RANGPUR DEPOT
         </button>
 
         {/* Desktop Active Section Heading (aligned left) */}
         <div className="hidden md:flex items-center gap-3 min-w-0">
-          <h1 className="text-base font-semibold tracking-tight text-[#F8FBFF] truncate">
+          <h1 className="text-base font-semibold tracking-tight text-black truncate">
             {TAB_TITLES[activeTab]}
           </h1>
         </div>
@@ -59,7 +59,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onLogout}
             title="Logout"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 px-2.5 py-1.5 text-xs font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 min-h-[34px] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-rose-100 min-h-[34px] cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Logout</span>

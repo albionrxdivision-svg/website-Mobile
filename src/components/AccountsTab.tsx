@@ -105,16 +105,16 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
   return (
     <div className="w-full">
-      <div className="w-full rounded-xl border border-[#1E3352] bg-[#0E1B2E] overflow-hidden divide-y divide-[#1E3352]">
+      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         {/* Payment Method Wise Total Header + Channel Summaries */}
         <section>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 border-b border-[#1E3352]">
-            <h2 className="text-lg font-semibold text-[#F8FBFF]">Payment Method Wise Total</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 border-b border-slate-200 bg-white">
+            <h2 className="text-lg font-semibold text-black">Payment Method Wise Total</h2>
             <div className="text-left sm:text-right">
-              <p className="text-xs text-[#9CB3D1]">Combined Balance</p>
+              <p className="text-xs text-black">Combined Balance</p>
               <p
                 className={`font-mono-num text-xl sm:text-2xl font-bold ${
-                  accountsBreakdown.grandTotalBalance >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                  accountsBreakdown.grandTotalBalance >= 0 ? 'text-black' : 'text-black'
                 }`}
               >
                 {formatTaka(accountsBreakdown.grandTotalBalance)}
@@ -122,37 +122,37 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 divide-x divide-[#1E3352] bg-[#091322]">
-            <div className="p-3 sm:p-4 min-w-0">
+          <div className="grid grid-cols-3 divide-x divide-slate-200">
+            <div className="p-3 sm:p-4 min-w-0 bg-emerald-50/75">
               <div className="flex items-center justify-between gap-1">
-                <span className="truncate text-[11px] sm:text-xs font-medium text-[#9CB3D1]">Cash</span>
-                <Banknote className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#34F59B] shrink-0" />
+                <span className="truncate text-[11px] sm:text-xs font-medium text-black">Cash</span>
+                <Banknote className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-black shrink-0" />
               </div>
-              <p className="mt-1.5 sm:mt-2 truncate font-mono-num text-sm sm:text-xl font-bold text-[#F8FBFF]">
+              <p className="mt-1.5 sm:mt-2 truncate font-mono-num text-sm sm:text-xl font-bold text-black">
                 {formatTaka(accountsBreakdown.cashSummary.balance)}
               </p>
             </div>
 
-            <div className="p-3 sm:p-4 min-w-0">
+            <div className="p-3 sm:p-4 min-w-0 bg-pink-50/75">
               <div className="flex items-center justify-between gap-1">
-                <span className="truncate text-[11px] sm:text-xs font-medium text-[#9CB3D1]">
+                <span className="truncate text-[11px] sm:text-xs font-medium text-black">
                   Mobile Banking
                 </span>
-                <Smartphone className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#F472B6] shrink-0" />
+                <Smartphone className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-black shrink-0" />
               </div>
-              <p className="mt-1.5 sm:mt-2 truncate font-mono-num text-sm sm:text-xl font-bold text-[#F472B6]">
+              <p className="mt-1.5 sm:mt-2 truncate font-mono-num text-sm sm:text-xl font-bold text-black">
                 {formatTaka(accountsBreakdown.mobileBankSummary.balance)}
               </p>
             </div>
 
-            <div className="p-3 sm:p-4 min-w-0">
+            <div className="p-3 sm:p-4 min-w-0 bg-sky-50/75">
               <div className="flex items-center justify-between gap-1">
-                <span className="truncate text-[11px] sm:text-xs font-medium text-[#9CB3D1]">
+                <span className="truncate text-[11px] sm:text-xs font-medium text-black">
                   Bank Accounts
                 </span>
-                <Landmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#00D4FF] shrink-0" />
+                <Landmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-black shrink-0" />
               </div>
-              <p className="mt-1.5 sm:mt-2 truncate font-mono-num text-sm sm:text-xl font-bold text-[#00D4FF]">
+              <p className="mt-1.5 sm:mt-2 truncate font-mono-num text-sm sm:text-xl font-bold text-black">
                 {formatTaka(accountsBreakdown.bankSummary.balance)}
               </p>
             </div>
@@ -162,28 +162,28 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         {/* Bank-Wise Total Cards flush in One Horizontal Line */}
         {accountsBreakdown.bankWiseChannels.length > 0 && (
           <section>
-            <div className="px-4 py-2.5 sm:px-5 border-b border-[#1E3352]">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#9CB3D1]">
+            <div className="px-4 py-2.5 sm:px-5 border-b border-slate-200 bg-slate-50">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-black">
                 Bank Wise Total
               </h3>
             </div>
-            <div className="flex flex-nowrap overflow-x-auto divide-x divide-[#1E3352] bg-[#091322]">
+            <div className="flex flex-nowrap overflow-x-auto divide-x divide-slate-200 bg-white">
               {accountsBreakdown.bankWiseChannels.map((bank) => (
                 <button
                   key={bank.label}
                   type="button"
                   onClick={() => setSelectedMethod(bank.label)}
-                  className="min-w-[180px] sm:min-w-[205px] shrink-0 p-3.5 text-left hover:bg-[#0F1E34] transition-colors cursor-pointer"
+                  className="min-w-[180px] sm:min-w-[205px] shrink-0 p-3.5 text-left hover:bg-sky-50/60 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-medium text-[#F8FBFF]">
+                    <span className="truncate text-xs font-medium text-black">
                       {bank.label}
                     </span>
-                    <Landmark className="h-3.5 w-3.5 text-[#00D4FF] shrink-0" />
+                    <Landmark className="h-3.5 w-3.5 text-black shrink-0" />
                   </div>
                   <p
                     className={`mt-1.5 truncate font-mono-num text-base sm:text-lg font-bold ${
-                      bank.balance >= 0 ? 'text-[#00D4FF]' : 'text-[#FB7185]'
+                      bank.balance >= 0 ? 'text-black' : 'text-black'
                     }`}
                   >
                     {formatTaka(bank.balance)}
@@ -195,15 +195,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         )}
 
         {/* Every Payment Method Row */}
-        <section className="p-4 sm:p-5">
-          <h3 className="text-base font-semibold text-[#F8FBFF] mb-3">All Active Payment Methods</h3>
+        <section className="p-4 sm:p-5 bg-white">
+          <h3 className="text-base font-semibold text-black mb-3">All Active Payment Methods</h3>
 
         {accountsBreakdown.paymentMethodTotals.length === 0 ? (
-          <p className="py-8 text-center text-sm text-[#9CB3D1]">
+          <p className="py-8 text-center text-sm text-black">
             No payment entries recorded yet. Add ledger entries or approve Taka Joma deposits.
           </p>
         ) : (
-          <div className="divide-y divide-[#172842]">
+          <div className="divide-y divide-slate-200">
             {accountsBreakdown.paymentMethodTotals.map((method) => {
               const Icon =
                 method.accountType === 'cash'
@@ -213,27 +213,33 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     : Landmark;
               const iconColor =
                 method.accountType === 'cash'
-                  ? 'text-[#34F59B]'
+                  ? 'text-black'
                   : method.accountType === 'mobile_bank'
-                    ? 'text-[#F472B6]'
-                    : 'text-[#00D4FF]';
+                    ? 'text-black'
+                    : 'text-black';
+              const iconBg =
+                method.accountType === 'cash'
+                  ? 'border-emerald-200 bg-emerald-50'
+                  : method.accountType === 'mobile_bank'
+                    ? 'border-pink-200 bg-pink-50'
+                    : 'border-sky-200 bg-sky-50';
 
               return (
                 <button
                   key={method.label}
                   type="button"
                   onClick={() => setSelectedMethod(method.label)}
-                  className="flex w-full items-center justify-between gap-3 py-3.5 px-2 text-left hover:bg-[#13243C]/60 rounded-lg transition-colors min-h-[60px] cursor-pointer"
+                  className="flex w-full items-center justify-between gap-3 py-3.5 px-2 text-left hover:bg-slate-50 rounded-lg transition-colors min-h-[60px] cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#243B5E] bg-[#091322] shrink-0">
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl border shrink-0 ${iconBg}`}>
                       <Icon className={`h-4 w-4 ${iconColor}`} />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#F8FBFF]">
+                      <p className="truncate text-sm font-semibold text-black">
                         {method.label}
                       </p>
-                      <p className="mt-0.5 truncate text-xs text-[#9CB3D1]">
+                      <p className="mt-0.5 truncate text-xs text-black">
                         {method.txCount} {method.txCount === 1 ? 'entry' : 'entries'}
                         {method.expense > 0
                           ? ` · In ${formatTaka(method.income)} / Out ${formatTaka(method.expense)}`
@@ -243,7 +249,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   </div>
                   <p
                     className={`font-mono-num text-sm sm:text-base font-bold shrink-0 ${
-                      method.balance >= 0 ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                      method.balance >= 0 ? 'text-black' : 'text-black'
                     }`}
                   >
                     {formatTaka(method.balance)}
@@ -258,37 +264,37 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
       {/* Channel Detail Drawer / Modal */}
       {selectedMethod && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-[#243B5E] bg-[#0E1B2E] p-6 shadow-2xl max-h-[86dvh] overflow-y-auto">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#2A4369] sm:hidden" />
-            <div className="flex items-center justify-between gap-4 pb-3 border-b border-[#172842]">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[86dvh] overflow-y-auto">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
+            <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-200">
               <div>
-                <h3 className="text-base font-bold text-[#F8FBFF]">{selectedMethod}</h3>
-                <p className="text-xs text-[#9CB3D1]">{methodEntries.length} matching entries</p>
+                <h3 className="text-base font-bold text-black">{selectedMethod}</h3>
+                <p className="text-xs text-black">{methodEntries.length} matching entries</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedMethod(null)}
                 aria-label="Close channel entries"
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-[#9CB3D1] hover:bg-[#172A45] cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-black hover:bg-slate-100 hover:text-black cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-3 divide-y divide-[#172842]">
+            <div className="mt-3 divide-y divide-slate-200">
               {methodEntries.map((entry) => (
                 <div key={entry.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-[#F8FBFF]">{entry.title}</p>
-                    <p className="truncate text-xs text-[#9CB3D1]">
+                    <p className="truncate font-medium text-black">{entry.title}</p>
+                    <p className="truncate text-xs text-black">
                       {formatDisplayDate(entry.date)} · {entry.subtitle}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <p
                       className={`font-mono-num font-semibold ${
-                        entry.isIncome ? 'text-[#34F59B]' : 'text-[#FB7185]'
+                        entry.isIncome ? 'text-black' : 'text-black'
                       }`}
                     >
                       {entry.isIncome ? '+' : '-'}
@@ -300,7 +306,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         onClick={() => void handleDeleteEntry(entry)}
                         aria-label={`Delete ${entry.title}`}
                         title="Delete entry"
-                        className="rounded-md p-1.5 text-[#738BA8] hover:text-[#FB7185] cursor-pointer"
+                        className="rounded-md p-1.5 text-black hover:text-black hover:bg-rose-50 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

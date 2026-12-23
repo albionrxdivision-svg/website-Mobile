@@ -223,22 +223,22 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={`Signature for ${SIGNATURE_ROLE_LABELS[role]}`}
     >
-      <div className="w-full max-w-md rounded-2xl border border-[#1D3252] bg-[#0A1526] text-[#F8FBFF] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#1D3252] bg-[#07162B] px-4 py-3">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white text-black shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
-            <PenTool className="h-4 w-4 shrink-0 text-[#00D4FF]" />
-            <h3 className="text-sm font-bold truncate">{SIGNATURE_ROLE_LABELS[role]}</h3>
+            <PenTool className="h-4 w-4 shrink-0 text-black" />
+            <h3 className="text-sm font-bold truncate text-black">{SIGNATURE_ROLE_LABELS[role]}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close signature modal"
-            className="rounded-lg p-1 text-[#8FA8C8] hover:text-white cursor-pointer"
+            className="rounded-lg p-1 text-black hover:bg-slate-200/70 hover:text-black cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -246,7 +246,7 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
 
         <div className="p-4 space-y-3">
           {existingDataUrl && (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               <img
                 src={existingDataUrl}
                 alt={`${SIGNATURE_ROLE_LABELS[role]} current signature`}
@@ -255,7 +255,7 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
               <button
                 type="button"
                 onClick={onRemove}
-                className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-black hover:bg-rose-100 cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
                 <span>Remove</span>
@@ -265,13 +265,13 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#CBD9EB]">
+              <span className="text-[11px] font-medium text-black">
                 Draw signature below
               </span>
               <button
                 type="button"
                 onClick={handleClearCanvas}
-                className="inline-flex items-center gap-1 text-[11px] text-[#9CB3D1] hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-black hover:text-black cursor-pointer"
               >
                 <Eraser className="h-3 w-3" />
                 <span>Clear</span>
@@ -286,13 +286,13 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               onPointerLeave={handlePointerUp}
-              className="w-full h-[132px] touch-none rounded-lg border border-[#243B5E] bg-white cursor-crosshair"
+              className="w-full h-[132px] touch-none rounded-lg border border-slate-300 bg-white cursor-crosshair"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
             <div>
-              <label className="block text-[11px] font-medium text-[#CBD9EB] mb-1">
+              <label className="block text-[11px] font-medium text-black mb-1">
                 Date (Handwritten style)
               </label>
               <input
@@ -300,10 +300,10 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
                 value={dateText}
                 onChange={(e) => setDateText(e.target.value)}
                 placeholder={defaultDate}
-                className="w-full rounded-lg border border-[#243B5E] bg-[#07111F] px-2.5 py-1.5 text-xs text-white focus:border-[#00D4FF] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-black focus:border-sky-600 focus:outline-none"
               />
             </div>
-            <div className="flex h-[32px] items-center justify-center rounded-lg border border-slate-300 bg-white px-2">
+            <div className="flex h-[32px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2">
               <span className={`${SIGNATURE_HANDWRITING_STYLES[role].className} leading-none select-none`}>
                 {dateText.trim() || defaultDate}
               </span>
@@ -321,28 +321,28 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
             <button
               type="button"
               onClick={() => uploadRef.current?.click()}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0F1E34] px-3 py-2 text-xs font-medium text-[#D7E6F9] hover:border-[#00D4FF] cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-black hover:bg-slate-50 hover:border-sky-400 cursor-pointer"
             >
-              <Upload className="h-3.5 w-3.5 text-[#00D4FF]" />
+              <Upload className="h-3.5 w-3.5 text-black" />
               <span>Upload Signature Image</span>
             </button>
           </div>
 
-          {uploadError && <p className="text-[11px] text-[#FDA4AF]">{uploadError}</p>}
+          {uploadError && <p className="text-[11px] text-black font-medium">{uploadError}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#1D3252] bg-[#07162B] px-4 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#243B5E] bg-[#0F1E34] px-3 py-1.5 text-xs font-medium text-[#CBD9EB] cursor-pointer"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-slate-100 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSaveDrawn}
-            className="rounded-lg bg-[#00D4FF] px-3.5 py-1.5 text-xs font-bold text-[#041423] hover:bg-[#38E0FF] cursor-pointer"
+            className="rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
           >
             Save Signature
           </button>

@@ -399,24 +399,24 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
   const renderRoleColorLegend = () => (
     <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
-      <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-[#4A2F08] px-2.5 py-1 font-bold text-amber-200">
+      <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-amber-50 px-2.5 py-1 font-bold text-black">
         <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
         AM
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-[#331B5E] px-2.5 py-1 font-bold text-violet-200">
+      <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-violet-50 px-2.5 py-1 font-bold text-black">
         <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
         ASM
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-[#0B4354] px-2.5 py-1 font-bold text-cyan-200">
+      <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-cyan-50 px-2.5 py-1 font-bold text-black">
         <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
         RSC
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-[#54162C] px-2.5 py-1 font-bold text-rose-200">
+      <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-rose-50 px-2.5 py-1 font-bold text-black">
         <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
         RSM / Zonal
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded border border-[#243B5E] bg-[#091322] px-2.5 py-1 font-semibold text-[#D4E2F4]">
-        <span className="h-2.5 w-2.5 rounded-full bg-[#38BDF8]" />
+      <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-black">
+        <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
         MPO
       </span>
     </div>
@@ -430,37 +430,37 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     showSalesTpCol = false
   ) => {
     if (rows.length === 0) {
-      return <p className="py-8 text-center text-sm text-[#9CB3D1]">{emptyLabel}</p>;
+      return <p className="py-8 text-center text-sm text-black">{emptyLabel}</p>;
     }
     return (
-      <div className="max-h-[72dvh] overflow-auto rounded-lg border border-[#1E3352]">
+      <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200">
         <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
           <thead>
-            <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-              <th className="sticky top-0 left-0 z-30 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
+            <tr className="bg-slate-50 text-xs font-semibold text-black">
+              <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
                 Group / Area
               </th>
-              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">
+              <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                 Leader · Team
               </th>
-              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+              <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                 %
               </th>
-              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+              <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                 {showSalesTpCol ? 'Sale Value' : 'Sales'}
               </th>
               {showSalesTpCol && (
-                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+                <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                   Sales TP
                 </th>
               )}
-              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+              <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                 Approved Deposit
               </th>
-              <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">
+              <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                 Dues
               </th>
-              <th className="no-print sticky top-0 right-0 z-30 bg-[#091322] border-b border-l border-[#1E3352] px-2.5 py-2.5 text-center whitespace-nowrap shadow-[-3px_0_6px_rgba(7,14,26,0.45)]">
+              <th className="no-print sticky top-0 right-0 z-30 bg-slate-50 border-b border-l border-slate-200 px-2.5 py-2.5 text-center whitespace-nowrap shadow-[-3px_0_6px_rgba(7,14,26,0.45)]">
                 PNG
               </th>
             </tr>
@@ -475,7 +475,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               const depotTheme = colorByDepot ? getDepotVisualTheme(grp.key, depotIdx) : null;
               const stickyCellBg = depotTheme
                 ? depotTheme.stickyCellClass
-                : 'bg-[#0E1B2E] group-hover:bg-[#13243C]';
+                : 'bg-white group-hover:bg-slate-100';
               const areaMap = new Map<string, typeof grp.members>();
               for (const m of grp.members) {
                 const areaLabel = m.area.trim();
@@ -498,17 +498,17 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   <tr
                     onClick={() => toggleGroup(grp.key)}
                     className={`group ${
-                      depotTheme ? depotTheme.tableRowClass : 'bg-[#0E1B2E] hover:bg-[#13243C]'
+                      depotTheme ? depotTheme.tableRowClass : 'bg-white hover:bg-slate-100'
                     } transition-colors cursor-pointer`}
                   >
                     <td
-                      className={`sticky left-0 z-10 border-b border-r border-[#172842] px-3 py-2.5 font-semibold text-[#F8FBFF] whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)] ${stickyCellBg}`}
+                      className={`sticky left-0 z-10 border-b border-r border-slate-200 px-3 py-2.5 font-semibold text-black whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)] ${stickyCellBg}`}
                     >
                       <span className="inline-flex items-center gap-2">
                         {isOpen ? (
-                          <ChevronDown className="h-4 w-4 text-[#00D4FF] shrink-0" />
+                          <ChevronDown className="h-4 w-4 text-black shrink-0" />
                         ) : (
-                          <ChevronRight className="h-4 w-4 text-[#738BA8] shrink-0" />
+                          <ChevronRight className="h-4 w-4 text-black shrink-0" />
                         )}
                         {depotTheme ? (
                           <span className="inline-flex items-center gap-2">
@@ -522,40 +522,40 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         )}
                       </span>
                     </td>
-                    <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
+                    <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
                       {grp.leaderLabel} · {grp.memberCount} {grp.memberCount === 1 ? 'member' : 'members'}
                     </td>
                     <td
-                      className={`border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
-                        depotTheme ? depotTheme.accentTextClass : 'text-[#00D4FF]'
+                      className={`border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
+                        depotTheme ? depotTheme.accentTextClass : 'text-black'
                       }`}
                     >
                       {grp.collectionPercent}%
                     </td>
-                    <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                    <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                       {formatTaka(grp.totalTpPlusVat)}
                     </td>
                     {showSalesTpCol && (
-                      <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                         {formatTaka(grp.totalTpSales)}
                       </td>
                     )}
-                    <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                    <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                       {formatTaka(grp.approvedJoma)}
                     </td>
                     <td
-                      className={`border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
+                      className={`border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
                         grp.advance > 0
-                          ? 'text-[#34F59B]'
+                          ? 'text-black'
                           : grp.dues > 0
-                            ? 'text-[#FB7185]'
-                            : 'text-[#9CB3D1]'
+                            ? 'text-black'
+                            : 'text-black'
                       }`}
                     >
                       {grp.advance > 0 ? `Adv: ${formatTaka(grp.advance)}` : formatTaka(grp.dues)}
                     </td>
                     <td
-                      className={`no-print sticky right-0 z-10 border-b border-l border-[#172842] px-2.5 py-2 text-center whitespace-nowrap shadow-[-3px_0_6px_rgba(7,14,26,0.45)] ${stickyCellBg}`}
+                      className={`no-print sticky right-0 z-10 border-b border-l border-slate-200 px-2.5 py-2 text-center whitespace-nowrap shadow-[-3px_0_6px_rgba(7,14,26,0.45)] ${stickyCellBg}`}
                     >
                       <button
                         type="button"
@@ -571,7 +571,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           });
                         }}
                         title={`Download ${grp.title} PNG`}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#00D4FF]/40 bg-[#091322] px-2 py-1 text-[11px] font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-black hover:bg-slate-100 cursor-pointer"
                       >
                         <ImageDown className="h-3.5 w-3.5" />
                         <span>PNG</span>
@@ -580,7 +580,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   </tr>
                   {isOpen && grp.members.length > 0 && (
                     <tr>
-                      <td colSpan={showSalesTpCol ? 8 : 7} className="border-b border-[#1E3352] bg-[#070E1A]/85 p-3">
+                      <td colSpan={showSalesTpCol ? 8 : 7} className="border-b border-slate-200 bg-white/85 p-3">
                         <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <button
@@ -595,14 +595,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                   mpoOnlyTotals: showMpoFooter,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-md border border-[#00D4FF]/50 bg-[#091322] px-2.5 py-1 text-[11px] font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-sky-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-slate-100 cursor-pointer"
                             >
                               <ImageDown className="h-3.5 w-3.5" />
                               <span>PNG: {grp.title}</span>
                             </button>
                             {showAreaChips && (
                               <>
-                                <span className="text-[11px] font-medium text-[#9CB3D1] ml-1">
+                                <span className="text-[11px] font-medium text-black ml-1">
                                   Area PNG:
                                 </span>
                                 {areaEntries.map((ae) => (
@@ -618,7 +618,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                         mpoOnlyTotals: true,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-md border border-[#34F59B]/40 bg-[#091322] px-2 py-1 text-[11px] font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-black hover:bg-slate-100 cursor-pointer"
                                   >
                                     <ImageDown className="h-3 w-3" />
                                     <span>{ae.areaName}</span>
@@ -628,17 +628,17 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                             )}
                           </div>
                         </div>
-                        <div className="max-h-[46dvh] overflow-auto rounded-lg border border-[#1E3352]">
+                        <div className="max-h-[46dvh] overflow-auto rounded-lg border border-slate-200">
                           <table className="w-full border-separate border-spacing-0 text-left text-xs">
                             <thead>
-                              <tr className="bg-[#091322] text-[#9CB3D1] font-semibold">
-                                <th className="sticky top-0 left-0 z-30 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">Member</th>
-                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Role</th>
-                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Area</th>
-                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 whitespace-nowrap">Code</th>
-                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Sales (TP+VAT)</th>
-                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Approved Deposit</th>
-                                <th className="sticky top-0 z-20 bg-[#091322] border-b border-[#1E3352] px-3 py-2 text-right whitespace-nowrap">Dues</th>
+                              <tr className="bg-slate-50 text-black font-semibold">
+                                <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">Member</th>
+                                <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 whitespace-nowrap">Role</th>
+                                <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 whitespace-nowrap">Area</th>
+                                <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 whitespace-nowrap">Code</th>
+                                <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 text-right whitespace-nowrap">Sales (TP+VAT)</th>
+                                <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 text-right whitespace-nowrap">Approved Deposit</th>
+                                <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-3 py-2 text-right whitespace-nowrap">Dues</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -651,24 +651,24 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                   roleStyle.tier === 'RSM';
                                 const stickyMemberBg =
                                   roleStyle.tier === 'AM'
-                                    ? 'bg-[#4A2F08]'
+                                    ? 'bg-amber-50'
                                     : roleStyle.tier === 'ASM'
-                                      ? 'bg-[#331B5E]'
+                                      ? 'bg-violet-50'
                                       : roleStyle.tier === 'RSC'
-                                        ? 'bg-[#0B4354]'
+                                        ? 'bg-cyan-50'
                                         : roleStyle.tier === 'RSM'
-                                          ? 'bg-[#54162C]'
+                                          ? 'bg-rose-50'
                                           : mIdx % 2 === 0
-                                            ? 'bg-[#091322]'
-                                            : 'bg-[#0D1A2E]';
+                                            ? 'bg-slate-50'
+                                            : 'bg-white';
                                 return (
                                   <tr key={m.memberId} className={`${roleStyle.trClass} transition-colors`}>
                                     <td
-                                      className={`sticky left-0 z-10 border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)] ${stickyMemberBg} ${roleStyle.firstCellBorderClass}`}
+                                      className={`sticky left-0 z-10 border-b border-r border-slate-200 px-3 py-2 font-medium text-black whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)] ${stickyMemberBg} ${roleStyle.firstCellBorderClass}`}
                                     >
                                       {m.name}
                                     </td>
-                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-[#9CB3D1] whitespace-nowrap">
+                                    <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                                       <span
                                         className={
                                           isLeaderTier
@@ -679,25 +679,25 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                         {m.designation || 'MPO'}
                                       </span>
                                     </td>
-                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-[#D4E2F4] whitespace-nowrap">
+                                    <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                                       {m.area || m.depot || '-'}
                                     </td>
-                                    <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                                    <td className="border-b border-r border-slate-200 px-3 py-2 font-mono-num text-black whitespace-nowrap">
                                       {m.code || '-'}
                                     </td>
-                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#D4E2F4] whitespace-nowrap">
+                                    <td className="border-b border-r border-slate-200 px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                                       {formatTaka(m.totalSales)}
                                     </td>
-                                    <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                                    <td className="border-b border-r border-slate-200 px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                                       {formatTaka(m.approvedJoma)}
                                     </td>
                                     <td
-                                      className={`border-b border-[#172842] px-3 py-2 text-right font-mono-num font-semibold whitespace-nowrap ${
+                                      className={`border-b border-slate-200 px-3 py-2 text-right font-mono-num font-semibold whitespace-nowrap ${
                                         m.advance > 0
-                                          ? 'text-[#34F59B]'
+                                          ? 'text-black'
                                           : m.dues > 0
-                                            ? 'text-[#FB7185]'
-                                            : 'text-[#9CB3D1]'
+                                            ? 'text-black'
+                                            : 'text-black'
                                       }`}
                                     >
                                       {m.advance > 0 ? `Adv: ${formatTaka(m.advance)}` : formatTaka(m.dues)}
@@ -717,31 +717,31 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           </tbody>
           {showMpoFooter && (
             <tfoot>
-              <tr className="bg-[#091322] font-bold text-xs sm:text-sm">
-                <td className="sticky bottom-0 left-0 z-30 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF] whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
+              <tr className="bg-slate-50 font-bold text-xs sm:text-sm">
+                <td className="sticky bottom-0 left-0 z-30 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-black whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
                   Total MPO ({mpoTotals.memberCount})
                 </td>
-                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
+                <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
                   MPO Sales Total Only
                 </td>
-                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                   {mpoTotals.collectionPercent}%
                 </td>
-                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                   {formatTaka(mpoTotals.totalTpPlusVat)}
                 </td>
                 {showSalesTpCol && (
-                  <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                  <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                     {formatTaka(mpoTotals.totalTpSales)}
                   </td>
                 )}
-                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                   {formatTaka(mpoTotals.approvedJoma)}
                 </td>
-                <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#FB7185] whitespace-nowrap">
+                <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                   {formatTaka(mpoTotals.dues)}
                 </td>
-                <td className="no-print sticky bottom-0 right-0 z-30 bg-[#091322] border-t-2 border-l border-[#243B5E] px-2.5 py-2.5 text-center shadow-[-3px_0_6px_rgba(7,14,26,0.45)]" />
+                <td className="no-print sticky bottom-0 right-0 z-30 bg-slate-50 border-t-2 border-l border-slate-200 px-2.5 py-2.5 text-center shadow-[-3px_0_6px_rgba(7,14,26,0.45)]" />
               </tr>
             </tfoot>
           )}
@@ -752,15 +752,15 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
   return (
     <div className="w-full">
-      <div className="w-full rounded-xl border border-[#1E3352] bg-[#0E1B2E] overflow-hidden divide-y divide-[#1E3352]">
+      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         {/* Compact Reports Header with Pop-up Switcher & Action Exports */}
         <section className="no-print px-3 py-2 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#243B5E] bg-[#091322] shrink-0">
-                <activeCategoryMeta.Icon className="h-4 w-4 text-[#00D4FF]" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 shrink-0">
+                <activeCategoryMeta.Icon className="h-4 w-4 text-black" />
               </div>
-              <h2 className="truncate text-sm sm:text-base font-bold text-[#F8FBFF]">
+              <h2 className="truncate text-sm sm:text-base font-bold text-black">
                 {activeCategoryMeta.title}
               </h2>
             </div>
@@ -770,7 +770,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('settings', 'sales_upload')}
-                  className="rounded-lg bg-[#00D4FF] px-3 py-1.5 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] min-h-[34px] cursor-pointer"
+                  className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 min-h-[34px] cursor-pointer"
                 >
                   + Add / Import Excel Sales
                 </button>
@@ -778,7 +778,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenReportsPopup}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:border-[#00D4FF]/60 hover:bg-[#13243C] min-h-[34px] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-black hover:border-sky-300 hover:bg-slate-100 min-h-[34px] cursor-pointer"
               >
                 <BarChart3 className="h-3.5 w-3.5" />
                 <span>Reports Menu</span>
@@ -786,25 +786,25 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadActivePng}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[34px] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
               >
-                <ImageDown className="h-3.5 w-3.5 text-[#00D4FF]" />
+                <ImageDown className="h-3.5 w-3.5 text-black" />
                 <span>PNG</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportSalesCsv}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[34px] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5 text-[#34F59B]" />
+                <Download className="h-3.5 w-3.5 text-black" />
                 <span>CSV</span>
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[34px] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
               >
-                <Printer className="h-3.5 w-3.5 text-[#9CB3D1]" />
+                <Printer className="h-3.5 w-3.5 text-black" />
                 <span>Print PDF</span>
               </button>
             </div>
@@ -814,25 +814,25 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         <section className="print-surface">
           {/* 1. Monthly Report */}
           {selectedCategory === 'monthly' && (
-            <div className="divide-y divide-[#1E3352]">
-              <div className="grid grid-cols-3 divide-x divide-[#1E3352] bg-[#091322]">
+            <div className="divide-y divide-slate-200">
+              <div className="grid grid-cols-3 divide-x divide-slate-200 bg-slate-50">
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Transaction Income</p>
-                  <p className="mt-1 truncate font-mono-num text-sm sm:text-xl font-bold text-[#34F59B]">
+                  <p className="truncate text-[11px] sm:text-xs text-black">Transaction Income</p>
+                  <p className="mt-1 truncate font-mono-num text-sm sm:text-xl font-bold text-black">
                     {formatTaka(monthlyAnalytics.income)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Transaction Expense</p>
-                  <p className="mt-1 truncate font-mono-num text-sm sm:text-xl font-bold text-[#FB7185]">
+                  <p className="truncate text-[11px] sm:text-xs text-black">Transaction Expense</p>
+                  <p className="mt-1 truncate font-mono-num text-sm sm:text-xl font-bold text-black">
                     {formatTaka(monthlyAnalytics.expense)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Net Balance</p>
+                  <p className="truncate text-[11px] sm:text-xs text-black">Net Balance</p>
                   <p
                     className={`mt-1 truncate font-mono-num text-sm sm:text-xl font-bold ${
-                      monthlyAnalytics.net >= 0 ? 'text-[#00D4FF]' : 'text-[#FB7185]'
+                      monthlyAnalytics.net >= 0 ? 'text-black' : 'text-black'
                     }`}
                   >
                     {formatTaka(monthlyAnalytics.net)}
@@ -841,44 +841,44 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               </div>
 
               {/* Income vs Expense Ratio Bar */}
-              <div className="bg-[#091322] px-4 py-3.5 sm:px-5">
-                <div className="flex items-center justify-between text-xs text-[#9CB3D1] mb-2">
+              <div className="bg-slate-50 px-4 py-3.5 sm:px-5">
+                <div className="flex items-center justify-between text-xs text-black mb-2">
                   <span>Income vs Expense Ratio</span>
-                  <span className="font-mono-num text-[#F8FBFF]">
+                  <span className="font-mono-num text-black">
                     {monthlyAnalytics.incomeRatio}% Income · {100 - monthlyAnalytics.incomeRatio}% Expense
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#FB7185]/35">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-rose-600/35">
                   <div
-                    className="h-full bg-[#34F59B] transition-all"
+                    className="h-full bg-emerald-600 transition-all"
                     style={{ width: `${monthlyAnalytics.incomeRatio}%` }}
                   />
                 </div>
               </div>
 
               {/* Monthly Sales & Deposit Summary (Total MPO Only) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#1E3352] bg-[#091322]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 bg-slate-50">
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Total MPO TP Sales</p>
-                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-[#F8FBFF]">
+                  <p className="truncate text-[11px] sm:text-xs text-black">Total MPO TP Sales</p>
+                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-black">
                     {formatTaka(monthlyAnalytics.tpSales)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Total MPO Sales (TP+VAT)</p>
-                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-[#00D4FF]">
+                  <p className="truncate text-[11px] sm:text-xs text-black">Total MPO Sales (TP+VAT)</p>
+                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-black">
                     {formatTaka(monthlyAnalytics.tpPlusVat)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Approved Deposit</p>
-                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-[#34F59B]">
+                  <p className="truncate text-[11px] sm:text-xs text-black">Approved Deposit</p>
+                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-black">
                     {formatTaka(netSummary.totalDeposits)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
-                  <p className="truncate text-[11px] sm:text-xs text-[#9CB3D1]">Pending Deposit</p>
-                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-amber-300">
+                  <p className="truncate text-[11px] sm:text-xs text-black">Pending Deposit</p>
+                  <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-black">
                     {formatTaka(netSummary.pendingDeposits)}
                   </p>
                 </div>
@@ -887,12 +887,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               {/* Top Expense Categories */}
               {monthlyAnalytics.topExpenseCategories.length > 0 && (
                 <div className="p-4 sm:p-5">
-                  <h3 className="text-sm font-semibold text-[#F8FBFF] mb-2.5">Top Expense Categories</h3>
-                  <div className="divide-y divide-[#172842] border border-[#1E3352] bg-[#091322] px-4 rounded-lg">
+                  <h3 className="text-sm font-semibold text-black mb-2.5">Top Expense Categories</h3>
+                  <div className="divide-y divide-slate-200 border border-slate-200 bg-slate-50 px-4 rounded-lg">
                     {monthlyAnalytics.topExpenseCategories.map(([cat, amt]) => (
                       <div key={cat} className="flex items-center justify-between py-2.5 text-sm">
-                        <span className="text-[#D4E2F4]">{cat}</span>
-                        <span className="font-mono-num font-semibold text-[#FB7185]">{formatTaka(amt)}</span>
+                        <span className="text-black">{cat}</span>
+                        <span className="font-mono-num font-semibold text-black">{formatTaka(amt)}</span>
                       </div>
                     ))}
                   </div>
@@ -905,7 +905,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {selectedCategory === 'mpo_wise' && (
             <div className="p-4 sm:p-5">
               <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
+                <div className="flex items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
                   {(
                     [
                       { id: 'all_team', label: 'Area & Depot Hierarchy' },
@@ -917,7 +917,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       type="button"
                       onClick={() => setMpoViewMode(opt.id)}
                       className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                        mpoViewMode === opt.id ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1]'
+                        mpoViewMode === opt.id ? 'bg-sky-50 text-black' : 'text-black'
                       }`}
                     >
                       {opt.label}
@@ -927,20 +927,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 {renderRoleColorLegend()}
               </div>
               {mpoReport.items.length === 0 ? (
-                <p className="py-8 text-center text-sm text-[#9CB3D1]">No MPO records found.</p>
+                <p className="py-8 text-center text-sm text-black">No MPO records found.</p>
               ) : (
-                <div className="max-h-[72dvh] overflow-auto rounded-lg border border-[#1E3352]">
+                <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200">
                   <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
                     <thead>
-                      <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-                        <th className="sticky top-0 left-0 z-30 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">Member</th>
-                        <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">Role</th>
-                        <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">Area</th>
-                        <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 whitespace-nowrap">Depot</th>
-                        <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">TP (Info)</th>
-                        <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">TP+VAT</th>
-                        <th className="sticky top-0 z-20 bg-[#091322] border-b border-r border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">Approved Deposit</th>
-                        <th className="sticky top-0 z-20 bg-[#091322] border-b border-[#1E3352] px-3 py-2.5 text-right whitespace-nowrap">Dues / Advance</th>
+                      <tr className="bg-slate-50 text-xs font-semibold text-black">
+                        <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">Member</th>
+                        <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Role</th>
+                        <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Area</th>
+                        <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Depot</th>
+                        <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">TP (Info)</th>
+                        <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">TP+VAT</th>
+                        <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">Approved Deposit</th>
+                        <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">Dues / Advance</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -954,11 +954,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         return (
                           <tr key={row.memberId} className={`${roleStyle.trClass} transition-colors`}>
                             <td
-                              className={`border-b border-r border-[#172842] px-3 py-2.5 font-medium text-[#F8FBFF] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                              className={`border-b border-r border-slate-200 px-3 py-2.5 font-medium text-black whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
                             >
                               {row.name} {row.code ? `(${row.code})` : ''}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
                               <span
                                 className={
                                   isLeaderTier
@@ -969,10 +969,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                 {row.designation || 'MPO'}
                               </span>
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#D4E2F4] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
                               {row.area || '-'}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs whitespace-nowrap">
                               {row.depot ? (
                                 <span
                                   className={`inline-flex items-center gap-1.5 font-semibold ${
@@ -993,25 +993,25 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                   {row.depot}
                                 </span>
                               ) : (
-                                <span className="text-[#9CB3D1]">-</span>
+                                <span className="text-black">-</span>
                               )}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                               {formatTaka(row.uploadedTpSales)}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                               {formatTaka(row.totalSales)}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                               {formatTaka(row.approvedJoma)}
                             </td>
                             <td
-                              className={`border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
+                              className={`border-b border-slate-200 px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap ${
                                 row.advance > 0
-                                  ? 'text-[#34F59B]'
+                                  ? 'text-black'
                                   : row.dues > 0
-                                    ? 'text-[#FB7185]'
-                                    : 'text-[#9CB3D1]'
+                                    ? 'text-black'
+                                    : 'text-black'
                               }`}
                             >
                               {row.advance > 0 ? `Adv ${formatTaka(row.advance)}` : formatTaka(row.dues)}
@@ -1021,26 +1021,26 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       })}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-[#091322] font-bold text-xs sm:text-sm">
-                        <td className="sticky bottom-0 left-0 z-30 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-[#F8FBFF] whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
+                      <tr className="bg-slate-50 font-bold text-xs sm:text-sm">
+                        <td className="sticky bottom-0 left-0 z-30 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-black whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
                           Total MPO ({mpoWiseTotals.memberCount})
                         </td>
                         <td
                           colSpan={3}
-                          className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-xs text-[#00D4FF] whitespace-nowrap"
+                          className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap"
                         >
                           {mpoWiseTotals.collectionPercent}% Collected
                         </td>
-                        <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                           {formatTaka(mpoWiseTotals.totalTpSales)}
                         </td>
-                        <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                           {formatTaka(mpoWiseTotals.totalTpPlusVat)}
                         </td>
-                        <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                           {formatTaka(mpoWiseTotals.approvedJoma)}
                         </td>
-                        <td className="sticky bottom-0 z-20 bg-[#091322] border-t-2 border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#FB7185] whitespace-nowrap">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                           {formatTaka(mpoWiseTotals.dues)}
                         </td>
                       </tr>
@@ -1065,7 +1065,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       allScopedItems,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 cursor-pointer"
                 >
                   <ImageDown className="h-3.5 w-3.5" />
                   <span>Depot Wise PNG</span>
@@ -1080,7 +1080,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       allScopedItems,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 cursor-pointer"
                 >
                   <ImageDown className="h-3.5 w-3.5" />
                   <span>Area-Wise PNG</span>
@@ -1104,7 +1104,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       allScopedItems,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 cursor-pointer"
                 >
                   <ImageDown className="h-3.5 w-3.5" />
                   <span>Group / Depot PNG</span>
@@ -1119,7 +1119,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       allScopedItems,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/45 bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 cursor-pointer"
                 >
                   <ImageDown className="h-3.5 w-3.5" />
                   <span>Area-Wise PNG</span>
@@ -1133,7 +1133,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {selectedCategory === 'asm_name_wise' && (
             <div className="p-4 sm:p-5 space-y-4">
               <div className="no-print flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352]">
+                <div className="flex items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
                   {(
                     [
                       { id: 'depot_team', label: 'Including Depot Team' },
@@ -1145,7 +1145,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       type="button"
                       onClick={() => setAsmNameScope(opt.id)}
                       className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                        asmNameScope === opt.id ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1]'
+                        asmNameScope === opt.id ? 'bg-sky-50 text-black' : 'text-black'
                       }`}
                     >
                       {opt.label}
@@ -1153,7 +1153,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   ))}
                 </div>
                 {asmNameReport.fallbackNotice && (
-                  <p className="text-xs text-amber-300">{asmNameReport.fallbackNotice}</p>
+                  <p className="text-xs text-black">{asmNameReport.fallbackNotice}</p>
                 )}
               </div>
               {renderGroupedRows(
@@ -1172,7 +1172,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             selectedCategory === 'am_wise') && (
             <div className="p-4 sm:p-5 space-y-4">
               <div className="no-print flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#091322] p-1 border border-[#1E3352] w-fit">
+                <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200 w-fit">
                   {(
                     [
                       { id: 'RSM', label: 'RSM' },
@@ -1186,7 +1186,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       type="button"
                       onClick={() => setRoleOverride({ category: selectedCategory, role: role.id })}
                       className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                        areaRoleFilter === role.id ? 'bg-[#162B47] text-[#00D4FF]' : 'text-[#9CB3D1]'
+                        areaRoleFilter === role.id ? 'bg-sky-50 text-black' : 'text-black'
                       }`}
                     >
                       {role.label}
@@ -1194,7 +1194,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   ))}
                 </div>
                 {areaRoleReport.fallbackShowingAllAreas && (
-                  <p className="text-xs text-amber-300">
+                  <p className="text-xs text-black">
                     No members with {areaRoleFilter} designation yet — showing all areas.
                   </p>
                 )}
@@ -1214,19 +1214,19 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {selectedCategory === 'da_commission' && (
             <div className="p-4 sm:p-5">
               {daSummaries.length === 0 ? (
-                <p className="py-8 text-center text-sm text-[#9CB3D1]">
+                <p className="py-8 text-center text-sm text-black">
                   No DA / Distribution members found. Add a DA member under Settings → Distribution Member.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-[#1E3352]">
+                <div className="overflow-x-auto rounded-lg border border-slate-200">
                   <table className="w-full border-collapse text-left text-xs sm:text-sm">
                     <thead>
-                      <tr className="bg-[#091322] text-xs font-semibold text-[#F8FBFF]">
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">DA Member</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5">Matched Code</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Members</th>
-                        <th className="border-b border-r border-[#1E3352] px-3 py-2.5 text-right">Total TP+VAT</th>
-                        <th className="border-b border-[#1E3352] px-3 py-2.5 text-right">2% Commission</th>
+                      <tr className="bg-slate-50 text-xs font-semibold text-black">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5">DA Member</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5">Matched Code</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 text-right">Members</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 text-right">Total TP+VAT</th>
+                        <th className="border-b border-slate-200 px-3 py-2.5 text-right">2% Commission</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1235,20 +1235,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           isDaDesignation(da.daMember.designation) ||
                           isDaDesignation(da.daMember.role);
                         return (
-                          <tr key={da.daMember.id} className="hover:bg-[#13243C]/60">
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 font-semibold text-[#F8FBFF] whitespace-nowrap">
+                          <tr key={da.daMember.id} className="hover:bg-slate-100/80">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 font-semibold text-black whitespace-nowrap">
                               {da.daMember.name} ({da.daMember.code || da.daMember.designation || 'DA'})
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-xs text-[#9CB3D1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
                               {da.area || da.daMember.designation || 'Unassigned'}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                               {isDa ? da.mpoRows.length : '—'}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2.5 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                               {isDa ? formatTaka(da.totalMpoTpPlusVatSales) : '—'}
                             </td>
-                            <td className="border-b border-[#172842] px-3 py-2.5 text-right font-mono-num font-bold text-[#00D4FF] whitespace-nowrap">
+                            <td className="border-b border-slate-200 px-3 py-2.5 text-right font-mono-num font-bold text-black whitespace-nowrap">
                               {isDa ? formatTaka(da.totalTwoPercentCommission) : '—'}
                             </td>
                           </tr>
@@ -1265,7 +1265,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {selectedCategory === 'sales_sheet' && (
             <div className="p-4 sm:p-5">
               {monthlyAnalytics.scopedSales.length === 0 ? (
-                <p className="py-8 text-center text-sm text-[#9CB3D1]">
+                <p className="py-8 text-center text-sm text-black">
                   No monthly sales records found for {scope === 'selected_month' ? formatDisplayMonth(selectedMonth) : 'All Time'}.
                 </p>
               ) : (
@@ -1277,7 +1277,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         aria-label="Filter sales sheet by Depot"
                         value={monthlyAnalytics.effectiveSalesDepot}
                         onChange={(e) => setSalesDepotFilter(e.target.value)}
-                        className="mb-3 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[34px] cursor-pointer"
+                        className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black focus:border-sky-500 focus:outline-none min-h-[34px] cursor-pointer"
                       >
                         {monthlyAnalytics.availableSalesDepots.map((d) => (
                           <option key={d.key} value={d.key}>
@@ -1290,21 +1290,21 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       </select>
                     )}
                   </div>
-                  <div className="max-h-[72dvh] overflow-auto rounded-lg border border-[#1E3352] bg-[#091322]">
+                  <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
                     <table className="w-full border-separate border-spacing-0 text-left text-xs">
                       <thead>
-                        <tr className="bg-[#0B2D3D] text-[#7FE9F6] font-bold">
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-2.5 py-2.5 text-center whitespace-nowrap">SN</th>
+                        <tr className="bg-sky-50 text-black font-bold">
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-center whitespace-nowrap">SN</th>
                           {scope === 'all_time' && (
-                            <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Month</th>
+                            <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Month</th>
                           )}
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Employee Name</th>
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Code</th>
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Designation</th>
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Zone</th>
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Area</th>
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 text-right whitespace-nowrap">Sale Value</th>
-                          <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-[#1E3E52] px-3 py-2.5 text-right whitespace-nowrap">Sales TP</th>
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Employee Name</th>
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Code</th>
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Designation</th>
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Zone</th>
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Area</th>
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">Sale Value</th>
+                          <th className="sticky top-0 z-20 bg-sky-50 border-b border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">Sales TP</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1318,22 +1318,22 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                           return (
                             <tr key={s.id} className={`${roleStyle.trClass} transition-colors`}>
                               <td
-                                className={`border-b border-r border-[#172842] px-2.5 py-2 text-center font-mono-num text-[#9CB3D1] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                                className={`border-b border-r border-slate-200 px-2.5 py-2 text-center font-mono-num text-black whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
                               >
                                 {idx + 1}
                               </td>
                               {scope === 'all_time' && (
-                                <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#9CB3D1] whitespace-nowrap">
+                                <td className="border-b border-r border-slate-200 px-3 py-2 font-mono-num text-black whitespace-nowrap">
                                   {s.yearMonth}
                                 </td>
                               )}
-                              <td className="border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-3 py-2 font-medium text-black whitespace-nowrap">
                                 {s.name || '-'}
                               </td>
-                              <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#E0ECFA] whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-3 py-2 font-mono-num text-black whitespace-nowrap">
                                 {s.code || '-'}
                               </td>
-                              <td className="border-b border-r border-[#172842] px-3 py-2 whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-3 py-2 whitespace-nowrap">
                                 {isLeaderTier ? (
                                   <span
                                     className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${roleStyle.badgeClass}`}
@@ -1341,21 +1341,21 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                                     {s.designation || '-'}
                                   </span>
                                 ) : (
-                                  <span className="text-[#D4E2F4]">{s.designation || '-'}</span>
+                                  <span className="text-black">{s.designation || '-'}</span>
                                 )}
                               </td>
-                              <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#E2E8F0] whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                                 {s.zone || '-'}
                               </td>
-                              <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#CBD5E1] whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                                 {s.area || ''}
                               </td>
-                              <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
+                              <td className="border-b border-r border-slate-200 px-3 py-2 text-right font-mono-num font-semibold text-black whitespace-nowrap">
                                 {(Number(s.tpPlusVat) || 0).toLocaleString('en-IN', {
                                   maximumFractionDigits: 2,
                                 })}
                               </td>
-                              <td className="border-b border-[#172842] px-3 py-2 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                              <td className="border-b border-slate-200 px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                                 {(Number(s.tpSales) || 0).toLocaleString('en-IN', {
                                   minimumFractionDigits: (Number(s.tpSales) || 0) % 1 === 0 ? 0 : 2,
                                   maximumFractionDigits: 2,
@@ -1366,21 +1366,21 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         })}
                       </tbody>
                       <tfoot>
-                        <tr className="bg-[#0B2238] font-bold text-[#F8FBFF]">
+                        <tr className="bg-slate-50 font-bold text-black">
                           <td
                             colSpan={scope === 'all_time' ? 7 : 6}
-                            className="sticky bottom-0 z-20 bg-[#0B2238] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right text-xs text-[#9CB3D1]"
+                            className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right text-xs text-black"
                           >
                             {monthlyAnalytics.filteredToMpo
                               ? `Total MPO (${monthlyAnalytics.mpoCount} MPOs)`
                               : `Total (${monthlyAnalytics.scopedSales.length} rows)`}
                           </td>
-                          <td className="sticky bottom-0 z-20 bg-[#0B2238] border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                          <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                             {monthlyAnalytics.tpPlusVat.toLocaleString('en-IN', {
                               maximumFractionDigits: 2,
                             })}
                           </td>
-                          <td className="sticky bottom-0 z-20 bg-[#0B2238] border-t-2 border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                          <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                             {monthlyAnalytics.tpSales.toLocaleString('en-IN', {
                               minimumFractionDigits: monthlyAnalytics.tpSales % 1 === 0 ? 0 : 2,
                               maximumFractionDigits: 2,

@@ -509,17 +509,17 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
   const activeError = panelError || driveError;
 
   return (
-    <div className="divide-y divide-[#1E3352]">
+    <div className="divide-y divide-slate-200">
       <section className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#243B5E] bg-[#091322]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
               <HardDrive
-                className={`h-4 w-4 ${isDriveConnected ? 'text-[#34F59B]' : 'text-[#00D4FF]'}`}
+                className={`h-4 w-4 ${isDriveConnected ? 'text-black' : 'text-black'}`}
               />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-[#F8FBFF]">
+              <h3 className="text-base font-semibold text-black">
                 Google Drive Data Storage
               </h3>
             </div>
@@ -528,13 +528,13 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
           <span
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${
               isDriveConnected
-                ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#34F59B]'
-                : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
+                ? 'border-emerald-300 bg-emerald-50 text-black'
+                : 'border-slate-200 bg-slate-50 text-black'
             }`}
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                isDriveConnected ? 'bg-[#34F59B]' : 'bg-[#657D9D]'
+                isDriveConnected ? 'bg-emerald-600' : 'bg-[#657D9D]'
               }`}
             />
             {isDriveConnected
@@ -547,35 +547,35 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
 
         {/* Summary of Local Data Ready for Google Drive */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div className="rounded-lg border border-[#1E3352] bg-[#091322] px-3 py-2">
-            <p className="text-[11px] text-[#738BA8]">Members</p>
-            <p className="font-mono-num text-base font-bold text-[#F8FBFF]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <p className="text-[11px] text-black">Members</p>
+            <p className="font-mono-num text-base font-bold text-black">
               {appState.members.length}
             </p>
           </div>
-          <div className="rounded-lg border border-[#1E3352] bg-[#091322] px-3 py-2">
-            <p className="text-[11px] text-[#738BA8]">Ledger Entries</p>
-            <p className="font-mono-num text-base font-bold text-[#00D4FF]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <p className="text-[11px] text-black">Ledger Entries</p>
+            <p className="font-mono-num text-base font-bold text-black">
               {appState.transactions.length}
             </p>
           </div>
-          <div className="rounded-lg border border-[#1E3352] bg-[#091322] px-3 py-2">
-            <p className="text-[11px] text-[#738BA8]">Taka Joma Slips</p>
-            <p className="font-mono-num text-base font-bold text-[#34F59B]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <p className="text-[11px] text-black">Taka Joma Slips</p>
+            <p className="font-mono-num text-base font-bold text-black">
               {appState.memberTakaJoma.length}
             </p>
           </div>
-          <div className="rounded-lg border border-[#1E3352] bg-[#091322] px-3 py-2">
-            <p className="text-[11px] text-[#738BA8]">Monthly Sales</p>
-            <p className="font-mono-num text-base font-bold text-[#F8FBFF]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <p className="text-[11px] text-black">Monthly Sales</p>
+            <p className="font-mono-num text-base font-bold text-black">
               {appState.monthlySales.length}
             </p>
           </div>
         </div>
 
         {!isDriveConnected ? (
-          <div className="rounded-xl border border-[#243B5E] bg-[#091322] p-4 space-y-3">
-            <p className="text-xs text-[#D4E2F4] leading-relaxed">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <p className="text-xs text-black leading-relaxed">
               {cloudUser
                 ? `Signed in as ${cloudUser.email || 'Google user'}, connect Google Drive storage once to keep your data auto-backed up and synced until you disconnect.`
                 : 'Sign in with your Google account to automatically save, sync, and restore your Rangpur Depot data directly in Google Drive.'}
@@ -637,7 +637,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                     setPanelError('');
                     void onConnectDrive('');
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
                 >
                   <span>Use Another Gmail</span>
                 </button>
@@ -646,12 +646,12 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
           </div>
         ) : (
           <div className="space-y-3">
-            <label className="flex items-start justify-between gap-3 rounded-xl border border-[#1E3352] bg-[#091322] p-3.5 cursor-pointer max-w-xl">
+            <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 cursor-pointer w-full">
               <div className="space-y-0.5">
-                <span className="block text-xs font-semibold text-[#F8FBFF]">
+                <span className="block text-xs font-semibold text-black">
                   Auto-Sync Depot Data to Google Drive
                 </span>
-                <span className="block text-[11px] text-[#9CB3D1]">
+                <span className="block text-[11px] text-black">
                   Automatically backs up any new changes to Google Drive and keeps your Drive account connected until you click Disconnect Drive.
                 </span>
               </div>
@@ -664,7 +664,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                     autoBackupEnabled: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+                className="mt-0.5 h-4 w-4 accent-sky-600 shrink-0"
               />
             </label>
 
@@ -681,7 +681,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                     setPanelError('');
                     void onConnectDrive(connectedEmail || '');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer shrink-0"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${driveBusy ? 'animate-spin' : ''}`} />
                   <span>{driveBusy ? 'Refreshing...' : 'Refresh Drive Access'}</span>
@@ -694,7 +694,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 type="button"
                 disabled={actionBusy || driveSyncing}
                 onClick={handleRequestSavePrimary}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[42px] cursor-pointer"
               >
                 {actionBusy || driveSyncing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -713,7 +713,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                   type="button"
                   disabled={actionBusy || driveSyncing}
                   onClick={() => void performSaveToDrive(null)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#34F59B] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Save New Snapshot</span>
@@ -724,10 +724,10 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 type="button"
                 disabled={loadingFiles || actionBusy}
                 onClick={() => void handleLoadFiles()}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
               >
                 <RefreshCw
-                  className={`h-4 w-4 text-[#00D4FF] ${loadingFiles ? 'animate-spin' : ''}`}
+                  className={`h-4 w-4 text-black ${loadingFiles ? 'animate-spin' : ''}`}
                 />
                 <span>Refresh Drive Files</span>
               </button>
@@ -744,9 +744,9 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                   setRevisionsByFileId({});
                   void onConnectDrive('');
                 }}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
               >
-                <RefreshCw className={`h-4 w-4 text-[#00D4FF] ${driveBusy ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 text-black ${driveBusy ? 'animate-spin' : ''}`} />
                 <span>Switch Gmail</span>
               </button>
 
@@ -760,7 +760,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                   onDisconnectDrive();
                   setPanelNotice('Disconnected Google Drive session.');
                 }}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#FB7185]/40 px-3.5 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-medium text-black hover:bg-rose-50 min-h-[42px] cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Disconnect Drive</span>
@@ -770,11 +770,11 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
         )}
 
         {drivePrefs.lastBackupAtMs > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#1E3352] bg-[#091322] px-3 py-2 text-xs text-[#9CB3D1]">
-            <CheckCircle2 className="h-4 w-4 text-[#34F59B] shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-black">
+            <CheckCircle2 className="h-4 w-4 text-black shrink-0" />
             <span>
               Last Google Drive backup:{' '}
-              <strong className="text-[#F8FBFF]">
+              <strong className="text-black">
                 {formatModifiedDate(new Date(drivePrefs.lastBackupAtMs).toISOString())}
               </strong>
               {drivePrefs.lastFileName ? ` · ${drivePrefs.lastFileName}` : ''}
@@ -784,7 +784,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
         )}
 
         {panelNotice && (
-          <div className="rounded-lg border border-[#34F59B]/35 bg-[#34F59B]/10 px-3 py-2 text-xs font-medium text-[#34F59B]">
+          <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-black">
             {panelNotice}
           </div>
         )}
@@ -796,40 +796,40 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
         <section className="p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <FolderOpen className="h-4 w-4 text-[#00D4FF]" />
-              <h4 className="text-sm font-semibold text-[#F8FBFF]">
+              <FolderOpen className="h-4 w-4 text-black" />
+              <h4 className="text-sm font-semibold text-black">
                 Saved Google Drive Backups ({driveFiles.length})
               </h4>
             </div>
-            <span className="text-[11px] text-[#738BA8]">
+            <span className="text-[11px] text-black">
               Only files created by this app are shown
             </span>
           </div>
 
           {loadingFiles ? (
-            <div className="flex items-center justify-center gap-2 py-6 text-xs text-[#9CB3D1]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#00D4FF]" />
+            <div className="flex items-center justify-center gap-2 py-6 text-xs text-black">
+              <Loader2 className="h-4 w-4 animate-spin text-black" />
               <span>Loading files from Google Drive...</span>
             </div>
           ) : driveFiles.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#243B5E] bg-[#091322] p-5 text-center text-xs text-[#9CB3D1]">
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-xs text-black">
               No backup files saved in Google Drive yet. Click{' '}
-              <strong className="text-[#00D4FF]">Save Backup to Google Drive</strong> above to store
+              <strong className="text-black">Save Backup to Google Drive</strong> above to store
               your current depot data.
             </div>
           ) : (
-            <div className="divide-y divide-[#1E3352] rounded-xl border border-[#1E3352] bg-[#091322] overflow-hidden">
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
               {driveFiles.map((file) => {
                 const sizeText = formatBytes(file.size);
                 const isExpanded = expandedFileId === file.id;
                 const fileRevisions = revisionsByFileId[file.id] || [];
                 const isLoadingRev = loadingRevisionsForId === file.id;
                 return (
-                  <div key={file.id} className="bg-[#091322]">
+                  <div key={file.id} className="bg-slate-50">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-3.5 py-3">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <p className="truncate text-xs sm:text-sm font-semibold text-[#F8FBFF]">
+                          <p className="truncate text-xs sm:text-sm font-semibold text-black">
                             {file.name}
                           </p>
                           {file.webViewLink && (
@@ -838,13 +838,13 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Open in Google Drive"
-                              className="text-[#00D4FF] hover:text-[#38E1FF] shrink-0"
+                              className="text-black hover:text-[#38E1FF] shrink-0"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
                           )}
                         </div>
-                        <p className="font-mono-num text-[11px] text-[#738BA8]">
+                        <p className="font-mono-num text-[11px] text-black">
                           Updated: {formatModifiedDate(file.modifiedTime)}
                           {sizeText ? ` · ${sizeText}` : ''}
                         </p>
@@ -857,8 +857,8 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                           onClick={() => void handleToggleRevisions(file)}
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-50 min-h-[34px] cursor-pointer ${
                             isExpanded
-                              ? 'border-[#00D4FF]/60 bg-[#00D4FF]/15 text-[#00D4FF]'
-                              : 'border-[#243B5E] bg-[#0E1B2E] text-[#D4E2F4] hover:bg-[#13243C]'
+                              ? 'border-sky-300 bg-sky-50 text-black'
+                              : 'border-slate-200 bg-white text-black hover:bg-slate-100'
                           }`}
                         >
                           <History className="h-3.5 w-3.5" />
@@ -869,9 +869,9 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                           type="button"
                           disabled={actionBusy}
                           onClick={() => void handleDownloadDriveFile(file)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-50 min-h-[34px] cursor-pointer"
                         >
-                          <Download className="h-3.5 w-3.5 text-[#00D4FF]" />
+                          <Download className="h-3.5 w-3.5 text-black" />
                           <span>JSON</span>
                         </button>
 
@@ -885,7 +885,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                               summaryText: currentDataSummary,
                             })
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#00D4FF] hover:bg-[#13243C] disabled:opacity-50 min-h-[34px] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-50 min-h-[34px] cursor-pointer"
                         >
                           <Upload className="h-3.5 w-3.5" />
                           <span>Overwrite</span>
@@ -895,7 +895,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                           type="button"
                           disabled={actionBusy}
                           onClick={() => void handleRequestRestoreFile(file)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#34F59B]/40 bg-[#34F59B]/10 px-3 py-1.5 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 disabled:opacity-50 min-h-[34px] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-black hover:bg-emerald-100 disabled:opacity-50 min-h-[34px] cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5" />
                           <span>Restore</span>
@@ -913,7 +913,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                             );
                           }}
                           aria-label={`Delete ${file.name}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/35 bg-[#0E1B2E] px-2.5 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 disabled:opacity-50 min-h-[34px] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-black hover:bg-rose-50 disabled:opacity-50 min-h-[34px] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>Delete</span>
@@ -922,46 +922,46 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                     </div>
 
                     {isExpanded && (
-                      <div className="border-t border-[#1E3352] bg-[#060E1A] px-3.5 py-3 space-y-2">
+                      <div className="border-t border-slate-200 bg-slate-50 px-3.5 py-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-[11px] font-semibold text-[#9CB3D1]">
+                          <p className="text-[11px] font-semibold text-black">
                             Previous Versions / Revisions in Google Drive
                           </p>
                           <button
                             type="button"
                             onClick={() => setExpandedFileId(null)}
-                            className="text-[11px] text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+                            className="text-[11px] text-black hover:text-black cursor-pointer"
                           >
                             Hide
                           </button>
                         </div>
 
                         {isLoadingRev ? (
-                          <div className="flex items-center gap-2 py-2 text-xs text-[#9CB3D1]">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00D4FF]" />
+                          <div className="flex items-center gap-2 py-2 text-xs text-black">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-black" />
                             <span>Loading previous versions...</span>
                           </div>
                         ) : fileRevisions.length === 0 ? (
-                          <p className="text-xs text-[#738BA8]">
+                          <p className="text-xs text-black">
                             No revision history returned for this file.
                           </p>
                         ) : (
-                          <div className="divide-y divide-[#162742] rounded-lg border border-[#1E3352] bg-[#091322]">
+                          <div className="divide-y divide-[#162742] rounded-lg border border-slate-200 bg-slate-50">
                             {fileRevisions.map((rev, idx) => (
                               <div
                                 key={rev.id}
                                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                               >
                                 <div className="min-w-0">
-                                  <p className="font-mono-num text-[#F8FBFF]">
+                                  <p className="font-mono-num text-black">
                                     {formatModifiedDate(rev.modifiedTime)}
                                     {idx === 0 ? (
-                                      <span className="ml-2 text-[10px] font-semibold text-[#00D4FF]">
+                                      <span className="ml-2 text-[10px] font-semibold text-black">
                                         Latest
                                       </span>
                                     ) : null}
                                   </p>
-                                  <p className="text-[11px] text-[#738BA8]">
+                                  <p className="text-[11px] text-black">
                                     {formatBytes(rev.size) || 'JSON backup'}
                                     {rev.lastModifyingUser?.emailAddress
                                       ? ` · ${rev.lastModifyingUser.emailAddress}`
@@ -973,16 +973,16 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                                     type="button"
                                     disabled={actionBusy}
                                     onClick={() => void handleDownloadRevision(file, rev)}
-                                    className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-black hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                                   >
-                                    <Download className="h-3 w-3 text-[#00D4FF]" />
+                                    <Download className="h-3 w-3 text-black" />
                                     <span>JSON</span>
                                   </button>
                                   <button
                                     type="button"
                                     disabled={actionBusy}
                                     onClick={() => void handleRequestRestoreRevision(file, rev)}
-                                    className="inline-flex items-center gap-1 rounded-md border border-[#34F59B]/40 bg-[#34F59B]/10 px-2.5 py-1 text-[11px] font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 disabled:opacity-50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
                                   >
                                     <History className="h-3 w-3" />
                                     <span>Restore</span>
@@ -1008,11 +1008,11 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Confirm Google Drive Action"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm"
           onClick={() => setPendingConfirm(null)}
         >
           <div
-            className="w-full max-w-md rounded-xl border border-[#243B5E] bg-[#0B1628] p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1020,13 +1020,13 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 <div
                   className={`flex h-9 w-9 items-center justify-center rounded-lg border shrink-0 ${
                     pendingConfirm.kind === 'delete'
-                      ? 'border-[#FB7185]/45 bg-[#FB7185]/15 text-[#FB7185]'
-                      : 'border-amber-400/45 bg-amber-400/15 text-amber-300'
+                      ? 'border-rose-200 bg-rose-50 text-black'
+                      : 'border-amber-400/45 bg-amber-400/15 text-black'
                   }`}
                 >
                   <AlertTriangle className="h-4 w-4" />
                 </div>
-                <h4 className="text-sm font-bold text-[#F8FBFF]">
+                <h4 className="text-sm font-bold text-black">
                   {pendingConfirm.kind === 'overwrite' &&
                     `Update "${pendingConfirm.targetFile.name}" in Google Drive?`}
                   {pendingConfirm.kind === 'restore' &&
@@ -1039,13 +1039,13 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 type="button"
                 onClick={() => setPendingConfirm(null)}
                 aria-label="Close confirmation dialog"
-                className="text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                className="text-black hover:text-black cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[#D4E2F4] leading-relaxed">
+            <p className="text-xs text-black leading-relaxed">
               {pendingConfirm.kind === 'overwrite' &&
                 `This will overwrite the existing file "${pendingConfirm.targetFile.name}" in your Google Drive with your current depot data (${pendingConfirm.summaryText}).`}
               {pendingConfirm.kind === 'restore' &&
@@ -1060,7 +1060,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingConfirm(null)}
-                className="rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] min-h-[38px] cursor-pointer"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-black hover:bg-slate-100 min-h-[38px] cursor-pointer"
               >
                 Cancel
               </button>
@@ -1069,10 +1069,10 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                 onClick={() => void handleConfirmPendingAction()}
                 className={`rounded-lg px-4 py-2 text-xs font-semibold min-h-[38px] cursor-pointer ${
                   pendingConfirm.kind === 'delete'
-                    ? 'bg-[#FB7185] text-[#1A050A] hover:bg-[#FDA4AF]'
+                    ? 'bg-rose-600 text-white hover:bg-rose-700'
                     : pendingConfirm.kind === 'restore'
-                      ? 'bg-[#34F59B] text-[#052315] hover:bg-[#5BFFA8]'
-                      : 'bg-[#00D4FF] text-[#061325] hover:bg-[#38E1FF]'
+                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      : 'bg-sky-600 text-white hover:bg-sky-700'
                 }`}
               >
                 {pendingConfirm.kind === 'overwrite' && 'Confirm Update'}

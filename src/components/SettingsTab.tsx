@@ -1004,11 +1004,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     switch (page) {
       case 'member_list':
         return (
-          <div className="divide-y divide-[#1E3352]">
+          <div className="divide-y divide-slate-200">
             <section className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="text-base font-semibold text-[#F8FBFF]">
+                  <h3 className="text-base font-semibold text-black">
                     {editingMemberId ? `Edit Member: ${newName || newCode}` : 'Member List Upload & Entry'}
                   </h3>
                 </div>
@@ -1017,7 +1017,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <label
                     title="Upload Excel / CSV"
                     aria-label="Upload Excel / CSV"
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#34F59B]/45 bg-[#091322] text-[#34F59B] hover:bg-[#13243C] cursor-pointer ${
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300 bg-slate-50 text-black hover:bg-slate-100 cursor-pointer ${
                       uploadingMemberSheet ? 'opacity-60 pointer-events-none' : ''
                     }`}
                   >
@@ -1038,7 +1038,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <label
                     title="Scan Sheet Photo"
                     aria-label="Scan Sheet Photo"
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#00D4FF]/45 bg-[#091322] text-[#00D4FF] hover:bg-[#13243C] cursor-pointer ${
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300 bg-slate-50 text-black hover:bg-slate-100 cursor-pointer ${
                       uploadingMemberSheet ? 'opacity-60 pointer-events-none' : ''
                     }`}
                   >
@@ -1061,10 +1061,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     onClick={() => setShowPasteBox((v) => !v)}
                     title="Paste Excel Rows"
                     aria-label="Paste Excel Rows"
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-[#091322] hover:bg-[#13243C] cursor-pointer ${
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-slate-50 hover:bg-slate-100 cursor-pointer ${
                       showPasteBox
-                        ? 'border-[#00D4FF] text-[#00D4FF]'
-                        : 'border-[#243B5E] text-[#00D4FF]'
+                        ? 'border-sky-500 text-black'
+                        : 'border-slate-200 text-black'
                     }`}
                   >
                     <Clipboard className="h-4 w-4" />
@@ -1075,7 +1075,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     onClick={handleExportMemberCsv}
                     title="Export CSV"
                     aria-label="Export CSV"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#243B5E] bg-[#091322] text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-black hover:bg-slate-100 cursor-pointer"
                   >
                     <Download className="h-4 w-4" />
                   </button>
@@ -1091,10 +1091,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     }}
                     title={editingMemberId || showAddMemberForm ? 'Close Member Form' : 'Add Member'}
                     aria-label={editingMemberId || showAddMemberForm ? 'Close Member Form' : 'Add Member'}
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-[#091322] hover:bg-[#13243C] cursor-pointer ${
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-slate-50 hover:bg-slate-100 cursor-pointer ${
                       editingMemberId || showAddMemberForm
-                        ? 'border-[#00D4FF] text-[#00D4FF]'
-                        : 'border-[#243B5E] text-[#D4E2F4]'
+                        ? 'border-sky-500 text-black'
+                        : 'border-slate-200 text-black'
                     }`}
                   >
                     {editingMemberId || showAddMemberForm ? (
@@ -1107,16 +1107,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </div>
 
               {showPasteBox && (
-                <div className="rounded-xl border border-[#243B5E] bg-[#091322] p-3.5 space-y-2.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-[#D4E2F4]">
+                    <p className="text-xs font-medium text-black">
                       Copy rows from Excel (SN · Code · Name · Designation · Area · Market · Role · Mobile · Joining Date · Zone · Active) and paste below:
                     </p>
                     <button
                       type="button"
                       onClick={() => setShowPasteBox(false)}
                       aria-label="Close paste box"
-                      className="text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                      className="text-black hover:text-black cursor-pointer"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -1126,22 +1126,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={pasteRowsText}
                     onChange={(e) => setPasteRowsText(e.target.value)}
                     placeholder={`SN\tCode\tName\tDesignation\tArea\tMarket\tRole\tMobile\tJoining Date\tZone\tActive\n1\t2500\tAbdul Aziz\tAM\tLalmonir hat\t\tArea Manager\t01786976220\t10/1/2026\tRANGPUR\tYes\n2\t2505\tAbdus Salam\tMPO\tKishoregonj\tMedilab\tRX_MPO\t01920183557\t11/1/2026\tKishoregonj\tYes`}
-                    className="w-full rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-2.5 font-mono-num text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 font-mono-num text-xs text-black focus:border-sky-500 focus:outline-none"
                   />
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={handleDownloadSampleMemberCsv}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] min-h-[36px] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[36px] cursor-pointer"
                     >
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-[#34F59B]" />
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-black" />
                       <span>Sample CSV</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleImportPastedMembers()}
                       disabled={!pasteRowsText.trim()}
-                      className="rounded-lg bg-[#00D4FF] px-4 py-1.5 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-50 min-h-[36px] cursor-pointer"
+                      className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50 min-h-[36px] cursor-pointer"
                     >
                       Import Pasted Rows
                     </button>
@@ -1150,12 +1150,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               )}
 
               {memberImportStatus && (
-                <div className="rounded-lg border border-[#34F59B]/35 bg-[#34F59B]/10 px-3 py-2 text-xs font-medium text-[#34F59B]">
+                <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-black">
                   {memberImportStatus}
                 </div>
               )}
               {memberImportError && (
-                <div className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs font-medium text-[#FB7185]">
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-black">
                   {memberImportError}
                 </div>
               )}
@@ -1167,8 +1167,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
               >
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
-                    Name <span className="text-[#FB7185]">*</span>
+                  <label className="block text-[11px] font-medium text-black mb-1">
+                    Name <span className="text-black">*</span>
                   </label>
                   <input
                     type="text"
@@ -1176,12 +1176,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Abdul Aziz"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
-                    Code <span className="text-[#FB7185]">*</span>
+                  <label className="block text-[11px] font-medium text-black mb-1">
+                    Code <span className="text-black">*</span>
                   </label>
                   <input
                     type="text"
@@ -1189,17 +1189,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value)}
                     placeholder="2500"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Designation
                   </label>
                   <select
                     value={newDesignation}
                     onChange={(e) => handleDesignationSelect(e.target.value)}
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[40px]"
                   >
                     <option value="MPO">MPO</option>
                     <option value="Sr. MPO">Sr. MPO</option>
@@ -1222,7 +1222,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Market
                   </label>
                   <input
@@ -1230,11 +1230,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={newMarket}
                     onChange={(e) => setNewMarket(e.target.value)}
                     placeholder="Medilab"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Area
                   </label>
                   <input
@@ -1242,11 +1242,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={newArea}
                     onChange={(e) => setNewArea(e.target.value)}
                     placeholder="Lalmonirhat"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Mobile
                   </label>
                   <input
@@ -1254,11 +1254,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
                     placeholder="01786976220"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Role
                   </label>
                   <input
@@ -1269,22 +1269,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       setNewRoleTitle(e.target.value);
                     }}
                     placeholder="RX_MPO / Area Manager"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Joining Date
                   </label>
                   <input
                     type="date"
                     value={newJoiningDate}
                     onChange={(e) => setNewJoiningDate(e.target.value)}
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Zone
                   </label>
                   <input
@@ -1292,11 +1292,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={newZone}
                     onChange={(e) => setNewZone(e.target.value)}
                     placeholder="RANGPUR"
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[40px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Login Password (Optional)
                   </label>
                   <div className="relative">
@@ -1305,13 +1305,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       value={newMemberPassword}
                       onChange={(e) => setNewMemberPassword(e.target.value)}
                       placeholder={editingMemberId ? 'Blank = keep current' : 'Default = Code'}
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-3 pr-9 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-3 pr-9 py-2 text-sm text-black min-h-[40px]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewMemberPassword((v) => !v)}
                       aria-label={showNewMemberPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-black hover:text-black cursor-pointer"
                     >
                       {showNewMemberPassword ? (
                         <EyeOff className="h-4 w-4" />
@@ -1322,14 +1322,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+                  <label className="block text-[11px] font-medium text-black mb-1">
                     Active
                   </label>
                   <div className="flex gap-2">
                     <select
                       value={newActiveStatus}
                       onChange={(e) => setNewActiveStatus(e.target.value === 'No' ? 'No' : 'Yes')}
-                      className="w-24 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                      className="w-24 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-black min-h-[40px]"
                     >
                       <option value="Yes">Yes</option>
                       <option value="No">No</option>
@@ -1337,7 +1337,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     <button
                       type="submit"
                       disabled={savingMember}
-                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-[#00D4FF] px-3 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] min-h-[40px] cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700 min-h-[40px] cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                       <span>{editingMemberId ? 'Update' : 'Add'}</span>
@@ -1347,7 +1347,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         type="button"
                         onClick={resetMemberForm}
                         aria-label="Cancel"
-                        className="rounded-lg border border-[#243B5E] px-2.5 py-2 text-xs font-medium text-[#9CB3D1] hover:text-[#F8FBFF] min-h-[40px] cursor-pointer"
+                        className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-black hover:text-black min-h-[40px] cursor-pointer"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -1360,72 +1360,72 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
             <section className="p-4 sm:p-5">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <h3 className="text-base font-semibold text-[#F8FBFF]">
+                <h3 className="text-base font-semibold text-black">
                   Member List ({filteredSalesMembers.length})
                 </h3>
                 <div className="relative flex-1 sm:max-w-md w-full">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black" />
                   <input
                     type="search"
                     value={memberSearch}
                     onChange={(e) => setMemberSearch(e.target.value)}
                     placeholder="Search name, code, market, area, zone..."
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-8 pr-3 py-1.5 text-xs text-[#F8FBFF] min-h-[38px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[38px]"
                   />
                 </div>
               </div>
 
               <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-[#4A2F08] px-2.5 py-1 font-bold text-amber-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-amber-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                   AM
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-[#331B5E] px-2.5 py-1 font-bold text-violet-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-violet-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
                   ASM
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-[#0B4354] px-2.5 py-1 font-bold text-cyan-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-cyan-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
                   RSC
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-[#54162C] px-2.5 py-1 font-bold text-rose-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-rose-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
                   RSM / Zonal
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-[#243B5E] bg-[#091322] px-2.5 py-1 font-semibold text-[#D4E2F4]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#38BDF8]" />
+                <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-black">
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
                   MPO
                 </span>
               </div>
 
               {filteredSalesMembers.length === 0 ? (
-                <p className="py-6 text-center text-sm text-[#9CB3D1]">No members found.</p>
+                <p className="py-6 text-center text-sm text-black">No members found.</p>
               ) : (
-                <div className="max-h-[72dvh] overflow-auto rounded-lg border border-[#1E3352] bg-[#091322]">
+                <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
                   <table className="w-full border-separate border-spacing-0 text-left text-xs">
                     <thead>
-                      <tr className="bg-[#0B2D3D] text-[#7FE9F6] font-bold">
-                        <th className="sticky top-0 left-0 z-30 w-[40px] min-w-[40px] max-w-[40px] sm:w-[48px] sm:min-w-[48px] sm:max-w-[48px] bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-1.5 sm:px-2.5 py-2.5 text-center whitespace-nowrap">
+                      <tr className="bg-sky-50 text-black font-bold">
+                        <th className="sticky top-0 left-0 z-30 w-[40px] min-w-[40px] max-w-[40px] sm:w-[48px] sm:min-w-[48px] sm:max-w-[48px] bg-sky-50 border-b border-r border-slate-200 px-1.5 sm:px-2.5 py-2.5 text-center whitespace-nowrap">
                           SN
                         </th>
-                        <th className="sticky top-0 left-[40px] sm:left-[48px] z-30 w-[62px] min-w-[62px] max-w-[62px] sm:w-[82px] sm:min-w-[82px] sm:max-w-[82px] bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-2 sm:px-3 py-2.5 whitespace-nowrap">
+                        <th className="sticky top-0 left-[40px] sm:left-[48px] z-30 w-[62px] min-w-[62px] max-w-[62px] sm:w-[82px] sm:min-w-[82px] sm:max-w-[82px] bg-sky-50 border-b border-r border-slate-200 px-2 sm:px-3 py-2.5 whitespace-nowrap">
                           Code
                         </th>
-                        <th className="sticky top-0 left-[102px] sm:left-[130px] z-30 w-[108px] min-w-[108px] max-w-[108px] sm:w-[190px] sm:min-w-[190px] sm:max-w-[190px] bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-2 sm:px-3 py-2.5 whitespace-nowrap shadow-[4px_0_8px_rgba(4,9,18,0.65)]">
+                        <th className="sticky top-0 left-[102px] sm:left-[130px] z-30 w-[108px] min-w-[108px] max-w-[108px] sm:w-[190px] sm:min-w-[190px] sm:max-w-[190px] bg-sky-50 border-b border-r border-slate-200 px-2 sm:px-3 py-2.5 whitespace-nowrap shadow-[4px_0_8px_rgba(4,9,18,0.65)]">
                           Name
                         </th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Designation</th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Area</th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Market</th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Role</th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Mobile</th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Joining Date</th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">Zone</th>
-                        <th className="sticky top-0 z-20 bg-[#0B2D3D] border-b border-r border-[#1E3E52] px-3 py-2.5 text-center whitespace-nowrap">Login</th>
-                        <th className="sticky top-0 right-[88px] sm:right-[98px] z-30 w-[52px] min-w-[52px] max-w-[52px] sm:w-[64px] sm:min-w-[64px] sm:max-w-[64px] bg-[#0B2D3D] border-b border-l border-r border-[#1E3E52] px-1.5 sm:px-3 py-2.5 text-center whitespace-nowrap shadow-[-4px_0_8px_rgba(4,9,18,0.65)]">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Designation</th>
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Area</th>
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Market</th>
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Role</th>
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Mobile</th>
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Joining Date</th>
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">Zone</th>
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 text-center whitespace-nowrap">Login</th>
+                        <th className="sticky top-0 right-[88px] sm:right-[98px] z-30 w-[52px] min-w-[52px] max-w-[52px] sm:w-[64px] sm:min-w-[64px] sm:max-w-[64px] bg-sky-50 border-b border-l border-r border-slate-200 px-1.5 sm:px-3 py-2.5 text-center whitespace-nowrap shadow-[-4px_0_8px_rgba(4,9,18,0.65)]">
                           Active
                         </th>
-                        <th className="sticky top-0 right-0 z-30 w-[88px] min-w-[88px] max-w-[88px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-[#0B2D3D] border-b border-[#1E3E52] px-1.5 sm:px-2.5 py-2.5 text-center whitespace-nowrap">
+                        <th className="sticky top-0 right-0 z-30 w-[88px] min-w-[88px] max-w-[88px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] bg-sky-50 border-b border-slate-200 px-1.5 sm:px-2.5 py-2.5 text-center whitespace-nowrap">
                           Action
                         </th>
                       </tr>
@@ -1443,36 +1443,36 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           roleStyle.tier === 'RSM';
                         const stickyCellBgClass =
                           roleStyle.tier === 'AM'
-                            ? 'bg-[#4A2F08] group-hover:bg-[#5E3C0B]'
+                            ? 'bg-amber-50 group-hover:bg-[#5E3C0B]'
                             : roleStyle.tier === 'ASM'
-                              ? 'bg-[#331B5E] group-hover:bg-[#412377]'
+                              ? 'bg-violet-50 group-hover:bg-[#412377]'
                               : roleStyle.tier === 'RSC'
-                                ? 'bg-[#0B4354] group-hover:bg-[#0F556B]'
+                                ? 'bg-cyan-50 group-hover:bg-cyan-100'
                                 : roleStyle.tier === 'RSM'
-                                  ? 'bg-[#54162C] group-hover:bg-[#6B1D38]'
+                                  ? 'bg-rose-50 group-hover:bg-rose-100'
                                   : idx % 2 === 0
-                                    ? 'bg-[#091322] group-hover:bg-[#142847]'
-                                    : 'bg-[#0D1A2E] group-hover:bg-[#142847]';
+                                    ? 'bg-slate-50 group-hover:bg-sky-50'
+                                    : 'bg-white group-hover:bg-sky-50';
                         return (
                           <tr key={m.id} className={`group ${roleStyle.trClass} transition-colors`}>
                             <td
-                              className={`sticky left-0 z-10 w-[40px] min-w-[40px] max-w-[40px] sm:w-[48px] sm:min-w-[48px] sm:max-w-[48px] border-b border-r border-[#1F3556] px-1.5 sm:px-2.5 py-2 text-center font-mono-num text-[#D4E2F4] whitespace-nowrap transition-colors ${stickyCellBgClass} ${roleStyle.firstCellBorderClass}`}
+                              className={`sticky left-0 z-10 w-[40px] min-w-[40px] max-w-[40px] sm:w-[48px] sm:min-w-[48px] sm:max-w-[48px] border-b border-r border-slate-200 px-1.5 sm:px-2.5 py-2 text-center font-mono-num text-black whitespace-nowrap transition-colors ${stickyCellBgClass} ${roleStyle.firstCellBorderClass}`}
                             >
                               {idx + 1}
                             </td>
                             <td
                               title={m.code || '-'}
-                              className={`sticky left-[40px] sm:left-[48px] z-10 w-[62px] min-w-[62px] max-w-[62px] sm:w-[82px] sm:min-w-[82px] sm:max-w-[82px] truncate border-b border-r border-[#1F3556] px-2 sm:px-3 py-2 font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap transition-colors ${stickyCellBgClass}`}
+                              className={`sticky left-[40px] sm:left-[48px] z-10 w-[62px] min-w-[62px] max-w-[62px] sm:w-[82px] sm:min-w-[82px] sm:max-w-[82px] truncate border-b border-r border-slate-200 px-2 sm:px-3 py-2 font-mono-num font-semibold text-black whitespace-nowrap transition-colors ${stickyCellBgClass}`}
                             >
                               {m.code || '-'}
                             </td>
                             <td
                               title={m.name}
-                              className={`sticky left-[102px] sm:left-[130px] z-10 w-[108px] min-w-[108px] max-w-[108px] sm:w-[190px] sm:min-w-[190px] sm:max-w-[190px] truncate border-b border-r border-[#1F3556] px-2 sm:px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap shadow-[4px_0_8px_rgba(4,9,18,0.6)] transition-colors ${stickyCellBgClass}`}
+                              className={`sticky left-[102px] sm:left-[130px] z-10 w-[108px] min-w-[108px] max-w-[108px] sm:w-[190px] sm:min-w-[190px] sm:max-w-[190px] truncate border-b border-r border-slate-200 px-2 sm:px-3 py-2 font-medium text-black whitespace-nowrap shadow-[4px_0_8px_rgba(4,9,18,0.6)] transition-colors ${stickyCellBgClass}`}
                             >
                               {m.name}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 whitespace-nowrap">
                               {isLeaderTier ? (
                                 <span
                                   className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${roleStyle.badgeClass}`}
@@ -1480,36 +1480,36 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                   {m.designation || 'MPO'}
                                 </span>
                               ) : (
-                                <span className="text-[#D4E2F4]">{m.designation || 'MPO'}</span>
+                                <span className="text-black">{m.designation || 'MPO'}</span>
                               )}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#CBD5E1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                               {m.area || ''}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#CBD5E1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                               {m.market || ''}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#E2E8F0] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                               {m.role || suggestRoleTitle(m.designation || 'MPO')}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 font-mono-num text-[#E2E8F0] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 font-mono-num text-black whitespace-nowrap">
                               {m.phone || '-'}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 font-mono-num text-[#CBD5E1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 font-mono-num text-black whitespace-nowrap">
                               {m.joiningDate || '-'}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#E2E8F0] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                               {m.zone || m.depot || '-'}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-2.5 py-1.5 text-center whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-center whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => handleOpenCredModal(m)}
                                 title="Set or change Member Login Code & Password"
                                 className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
                                   hasCustomPass
-                                    ? 'border-[#00D4FF]/45 bg-[#00D4FF]/10 text-[#00D4FF]'
-                                    : 'border-[#243B5E] bg-[#0E1B2E] text-[#9CB3D1] hover:text-[#F8FBFF]'
+                                    ? 'border-sky-300 bg-sky-50 text-black'
+                                    : 'border-slate-200 bg-white text-black hover:text-black'
                                 }`}
                               >
                                 <KeyRound className="h-3 w-3" />
@@ -1517,22 +1517,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                               </button>
                             </td>
                             <td
-                              className={`sticky right-[88px] sm:right-[98px] z-10 w-[52px] min-w-[52px] max-w-[52px] sm:w-[64px] sm:min-w-[64px] sm:max-w-[64px] border-b border-l border-r border-[#1F3556] px-1.5 sm:px-2.5 py-1.5 text-center whitespace-nowrap shadow-[-4px_0_8px_rgba(4,9,18,0.6)] transition-colors ${stickyCellBgClass}`}
+                              className={`sticky right-[88px] sm:right-[98px] z-10 w-[52px] min-w-[52px] max-w-[52px] sm:w-[64px] sm:min-w-[64px] sm:max-w-[64px] border-b border-l border-r border-slate-200 px-1.5 sm:px-2.5 py-1.5 text-center whitespace-nowrap shadow-[-4px_0_8px_rgba(4,9,18,0.6)] transition-colors ${stickyCellBgClass}`}
                             >
                               <button
                                 type="button"
                                 onClick={() => onToggleMemberActive(m.id)}
                                 className={`rounded border px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${
                                   isActive
-                                    ? 'border-[#34F59B]/45 bg-[#34F59B]/10 text-[#34F59B]'
-                                    : 'border-[#FB7185]/45 bg-[#FB7185]/10 text-[#FB7185]'
+                                    ? 'border-emerald-300 bg-emerald-50 text-black'
+                                    : 'border-rose-200 bg-rose-50 text-black'
                                 }`}
                               >
                                 {isActive ? 'Yes' : 'No'}
                               </button>
                             </td>
                             <td
-                              className={`sticky right-0 z-10 w-[88px] min-w-[88px] max-w-[88px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] border-b border-[#1F3556] px-1.5 sm:px-2.5 py-1.5 text-center whitespace-nowrap transition-colors ${stickyCellBgClass}`}
+                              className={`sticky right-0 z-10 w-[88px] min-w-[88px] max-w-[88px] sm:w-[98px] sm:min-w-[98px] sm:max-w-[98px] border-b border-slate-200 px-1.5 sm:px-2.5 py-1.5 text-center whitespace-nowrap transition-colors ${stickyCellBgClass}`}
                             >
                               <div className="inline-flex items-center gap-1 sm:gap-1.5">
                                 <button
@@ -1540,7 +1540,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                   onClick={() => handleOpenCredModal(m)}
                                   title="Change Login Code / Password"
                                   aria-label="Change Login Code or Password"
-                                  className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                                  className="inline-flex items-center justify-center rounded border border-slate-200 bg-white p-1 text-black hover:bg-slate-100 cursor-pointer"
                                 >
                                   <KeyRound className="h-3.5 w-3.5" />
                                 </button>
@@ -1548,7 +1548,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                   type="button"
                                   onClick={() => handleStartEditMember(m)}
                                   aria-label="Edit member"
-                                  className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#00D4FF] hover:bg-[#13243C] cursor-pointer"
+                                  className="inline-flex items-center justify-center rounded border border-slate-200 bg-white p-1 text-black hover:bg-slate-100 cursor-pointer"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
@@ -1556,7 +1556,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                   type="button"
                                   onClick={() => onDeleteMember(m.id)}
                                   aria-label="Delete member"
-                                  className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#FB7185] hover:border-[#FB7185]/60 cursor-pointer"
+                                  className="inline-flex items-center justify-center rounded border border-slate-200 bg-white p-1 text-black hover:border-rose-200 cursor-pointer"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -1575,16 +1575,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       case 'distribution_members':
         return (
-          <div className="divide-y divide-[#1E3352]">
+          <div className="divide-y divide-slate-200">
             <section className="p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-base font-semibold text-[#F8FBFF]">
+                <h3 className="text-base font-semibold text-black">
                   Add Distribution Member (DA)
                 </h3>
                 <label
                   title="Upload Excel / CSV (DA)"
                   aria-label="Upload Excel / CSV (DA)"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#34F59B]/40 bg-[#091322] text-[#34F59B] hover:bg-[#13243C] shrink-0 cursor-pointer"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300 bg-slate-50 text-black hover:bg-slate-100 shrink-0 cursor-pointer"
                 >
                   <FileSpreadsheet className="h-4 w-4" />
                   <input
@@ -1596,10 +1596,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 </label>
               </div>
               {memberImportStatus && (
-                <p className="mt-3 text-xs font-medium text-[#34F59B]">{memberImportStatus}</p>
+                <p className="mt-3 text-xs font-medium text-black">{memberImportStatus}</p>
               )}
               {memberImportError && (
-                <p className="mt-3 text-xs font-medium text-[#FB7185]">{memberImportError}</p>
+                <p className="mt-3 text-xs font-medium text-black">{memberImportError}</p>
               )}
               <form
                 ref={memberFormRef}
@@ -1612,7 +1612,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Full Name"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                 />
                 <input
                   type="text"
@@ -1620,13 +1620,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   value={newCode}
                   onChange={(e) => setNewCode(e.target.value)}
                   placeholder="Code (e.g. DA-01)"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                 />
                 <select
                   value={distDesignation}
                   onChange={(e) => setDistDesignation(e.target.value)}
                   aria-label="Distribution Designation"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                 >
                   <option value="DA">DA</option>
                   <option value="DIC">DIC</option>
@@ -1652,34 +1652,34 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   placeholder="Matched Code (e.g. 2501, 2502)"
                   aria-label="Matched Member Code"
                   title="Enter one or more Member Codes separated by commas"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                 />
                 <input
                   type="text"
                   value={newZone}
                   onChange={(e) => setNewZone(e.target.value)}
                   placeholder="Zone / Depot"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                 />
                 <input
                   type="tel"
                   value={newPhone}
                   onChange={(e) => setNewPhone(e.target.value)}
                   placeholder="Mobile"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                 />
                 <input
                   type="password"
                   value={newMemberPassword}
                   onChange={(e) => setNewMemberPassword(e.target.value)}
                   placeholder={editingMemberId ? 'New Password (optional)' : 'Login Password (optional)'}
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[42px]"
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="submit"
                     disabled={savingMember}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#34F59B] px-4 py-2 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] min-h-[42px] cursor-pointer"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 min-h-[42px] cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     <span>{editingMemberId ? 'Update Member' : 'Add Distribution Member'}</span>
@@ -1689,7 +1689,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       type="button"
                       onClick={resetMemberForm}
                       aria-label="Cancel edit"
-                      className="rounded-lg border border-[#243B5E] px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:text-[#F8FBFF] min-h-[42px] cursor-pointer"
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-black hover:text-black min-h-[42px] cursor-pointer"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -1700,28 +1700,28 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
             <section className="p-4 sm:p-5">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
-                <h3 className="text-base font-semibold text-[#F8FBFF]">
+                <h3 className="text-base font-semibold text-black">
                   Distribution Team &amp; 2% Commission ({filteredDaSummaries.length})
                 </h3>
                 <div className="relative flex-1 sm:max-w-xs w-full">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black" />
                   <input
                     type="search"
                     value={distSearch}
                     onChange={(e) => setDistSearch(e.target.value)}
                     placeholder="Search name, code, role, matched code..."
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-8 pr-3 py-1.5 text-xs text-[#F8FBFF] min-h-[36px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[36px]"
                   />
                 </div>
               </div>
               {filteredDaSummaries.length === 0 ? (
-                <p className="py-6 text-center text-sm text-[#9CB3D1]">
+                <p className="py-6 text-center text-sm text-black">
                   {daSummaries.length === 0
                     ? 'No distribution members added yet.'
                     : 'No matching distribution members found.'}
                 </p>
               ) : (
-                <div className="rounded-lg border border-[#1E3352] bg-[#091322] divide-y divide-[#1E3352] overflow-hidden">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 divide-y divide-slate-200 overflow-hidden">
                   {filteredDaSummaries.map((da, idx) => {
                     const isActive = da.daMember.active ?? da.daMember.isActive ?? true;
                     const isDa =
@@ -1730,19 +1730,19 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     return (
                       <div
                         key={da.daMember.id}
-                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3.5 py-3 hover:bg-[#13243C]/60 transition-colors"
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3.5 py-3 hover:bg-slate-100/80 transition-colors"
                       >
                         <div className="min-w-0 space-y-0.5">
-                          <p className="text-sm font-semibold text-[#F8FBFF]">
-                            <span className="font-mono-num text-xs text-[#738BA8] mr-1.5">
+                          <p className="text-sm font-semibold text-black">
+                            <span className="font-mono-num text-xs text-black mr-1.5">
                               #{idx + 1}
                             </span>
                             {da.daMember.name}{' '}
-                            <span className="font-mono-num text-xs text-[#00D4FF]">
+                            <span className="font-mono-num text-xs text-black">
                               ({da.daMember.code || '-'} · {da.daMember.designation || 'DA'})
                             </span>
                           </p>
-                          <p className="text-xs text-[#9CB3D1] break-words">
+                          <p className="text-xs text-black break-words">
                             Depot: {da.daMember.zone || da.daMember.depot || 'Rangpur Depot'}
                             {da.daMember.phone ? ` · ${da.daMember.phone}` : ''}
                             {da.area ? ` · Matched Code: ${da.area}` : ''}
@@ -1750,11 +1750,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                               <>
                                 {' '}
                                 · Members: {da.mpoRows.length} · Sales TP+VAT:{' '}
-                                <span className="font-mono-num text-[#F8FBFF]">
+                                <span className="font-mono-num text-black">
                                   {formatTaka(da.totalMpoTpPlusVatSales)}
                                 </span>{' '}
                                 · 2% Comm:{' '}
-                                <span className="font-mono-num font-semibold text-[#00D4FF]">
+                                <span className="font-mono-num font-semibold text-black">
                                   {formatTaka(da.totalTwoPercentCommission)}
                                 </span>
                               </>
@@ -1769,8 +1769,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             onClick={() => onToggleMemberActive(da.daMember.id)}
                             className={`rounded border px-2 py-1 text-[11px] font-semibold min-h-[32px] cursor-pointer ${
                               isActive
-                                ? 'border-[#34F59B]/45 bg-[#34F59B]/10 text-[#34F59B]'
-                                : 'border-[#FB7185]/45 bg-[#FB7185]/10 text-[#FB7185]'
+                                ? 'border-emerald-300 bg-emerald-50 text-black'
+                                : 'border-rose-200 bg-rose-50 text-black'
                             }`}
                           >
                             {isActive ? 'Active' : 'Inactive'}
@@ -1779,7 +1779,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             type="button"
                             onClick={() => handleStartEditMember(da.daMember)}
                             aria-label="Edit distribution member"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs text-[#00D4FF] hover:bg-[#13243C] min-h-[32px] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-black hover:bg-slate-100 min-h-[32px] cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             <span>Edit</span>
@@ -1787,7 +1787,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           <button
                             type="button"
                             onClick={() => handleOpenCredModal(da.daMember)}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-xs text-[#34F59B] hover:border-[#34F59B]/50 min-h-[32px] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-black hover:border-emerald-300 min-h-[32px] cursor-pointer"
                           >
                             <KeyRound className="h-3.5 w-3.5" />
                             <span>Code / Pass</span>
@@ -1796,7 +1796,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             type="button"
                             onClick={() => onDeleteMember(da.daMember.id)}
                             aria-label="Delete DA member"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] px-2.5 py-1.5 text-xs text-[#FB7185] min-h-[32px] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-black min-h-[32px] cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Delete</span>
@@ -1827,11 +1827,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       case 'sales_upload':
         return (
-          <div className="divide-y divide-[#1E3352]">
+          <div className="divide-y divide-slate-200">
             <section className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold text-[#F8FBFF]">
+                  <h3 className="text-base font-semibold text-black">
                     Monthly Sales Upload
                   </h3>
                 </div>
@@ -1841,14 +1841,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={salesMonth}
                     onChange={(e) => setSalesMonth(e.target.value)}
                     aria-label="Target Sales Month"
-                    className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 font-mono-num text-xs text-[#F8FBFF] min-h-[36px]"
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono-num text-xs text-black min-h-[36px]"
                   />
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     <label
                       title="Upload Excel / CSV"
                       aria-label="Upload Excel / CSV"
-                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#34F59B]/45 bg-[#091322] text-[#34F59B] hover:bg-[#13243C] cursor-pointer ${
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300 bg-slate-50 text-black hover:bg-slate-100 cursor-pointer ${
                         uploadingSheet ? 'opacity-60 pointer-events-none' : ''
                       }`}
                     >
@@ -1869,7 +1869,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     <label
                       title="Scan Sheet Photo"
                       aria-label="Scan Sheet Photo"
-                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#00D4FF]/45 bg-[#091322] text-[#00D4FF] hover:bg-[#13243C] cursor-pointer ${
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-300 bg-slate-50 text-black hover:bg-slate-100 cursor-pointer ${
                         uploadingSheet ? 'opacity-60 pointer-events-none' : ''
                       }`}
                     >
@@ -1892,10 +1892,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       onClick={() => setShowSalesPasteBox((v) => !v)}
                       title="Paste Excel Rows"
                       aria-label="Paste Excel Rows"
-                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-[#091322] hover:bg-[#13243C] cursor-pointer ${
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-slate-50 hover:bg-slate-100 cursor-pointer ${
                         showSalesPasteBox
-                          ? 'border-[#00D4FF] text-[#00D4FF]'
-                          : 'border-[#243B5E] text-[#00D4FF]'
+                          ? 'border-sky-500 text-black'
+                          : 'border-slate-200 text-black'
                       }`}
                     >
                       <Clipboard className="h-4 w-4" />
@@ -1906,7 +1906,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       onClick={handleExportSalesCsv}
                       title="Export CSV"
                       aria-label="Export CSV"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#243B5E] bg-[#091322] text-[#34F59B] hover:bg-[#13243C] cursor-pointer"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-black hover:bg-slate-100 cursor-pointer"
                     >
                       <Download className="h-4 w-4" />
                     </button>
@@ -1915,16 +1915,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </div>
 
               {showSalesPasteBox && (
-                <div className="rounded-xl border border-[#243B5E] bg-[#091322] p-3.5 space-y-2.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-[#D4E2F4]">
+                    <p className="text-xs font-medium text-black">
                       Copy rows from Excel (SN · Employee Name · Code · Designation · Zone · Area · Sale Value · Sales TP) and paste below:
                     </p>
                     <button
                       type="button"
                       onClick={() => setShowSalesPasteBox(false)}
                       aria-label="Close paste box"
-                      className="text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                      className="text-black hover:text-black cursor-pointer"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -1934,22 +1934,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     value={salesPasteText}
                     onChange={(e) => setSalesPasteText(e.target.value)}
                     placeholder={`SN\tEmployee Name\tCode\tDesignation\tZone\tArea\tSale Value\tSales TP\n1\tMd.Nowshad Ali, Nikhil Chandra Dey\t743, 721\tZonal Manager, Assistant Sales Manager\tGaibandha\t\t611847\t542077.07\n2\tMd. Asrafuzzaman\t1512\tArea manager\tGaibandha\tGaibandha -3\t247690\t219912.14`}
-                    className="w-full rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-2.5 font-mono-num text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 font-mono-num text-xs text-black focus:border-sky-500 focus:outline-none"
                   />
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={handleDownloadSampleCsv}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] min-h-[36px] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[36px] cursor-pointer"
                     >
-                      <FileSpreadsheet className="h-3.5 w-3.5 text-[#34F59B]" />
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-black" />
                       <span>Sample CSV</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleImportPastedSales()}
                       disabled={!salesPasteText.trim() || uploadingSheet}
-                      className="rounded-lg bg-[#00D4FF] px-4 py-1.5 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-50 min-h-[36px] cursor-pointer"
+                      className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50 min-h-[36px] cursor-pointer"
                     >
                       {uploadingSheet ? 'Uploading...' : 'Import Pasted Rows'}
                     </button>
@@ -1958,12 +1958,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               )}
 
               {uploadStatus && (
-                <div className="rounded-lg border border-[#34F59B]/35 bg-[#34F59B]/10 px-3 py-2 text-xs font-medium text-[#34F59B]">
+                <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-black">
                   {uploadStatus}
                 </div>
               )}
               {uploadError && (
-                <div className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs font-medium text-[#FB7185]">
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-black">
                   {uploadError}
                 </div>
               )}
@@ -1974,7 +1974,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   value={salesMemberId || salesMembers[0]?.id || ''}
                   onChange={(e) => setSalesMemberId(e.target.value)}
                   disabled={salesMembers.length === 0}
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-sm text-[#F8FBFF] min-h-[40px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-black min-h-[40px]"
                 >
                   {salesMembers.length === 0 ? (
                     <option value="">Add members first</option>
@@ -1994,7 +1994,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   value={tpPlusVat}
                   onChange={(e) => setTpPlusVat(e.target.value)}
                   placeholder="Sale Value (৳)"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[40px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black min-h-[40px]"
                 />
                 <input
                   type="number"
@@ -2004,12 +2004,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   value={tpSales}
                   onChange={(e) => setTpSales(e.target.value)}
                   placeholder="Sales TP (৳)"
-                  className="rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[40px]"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black min-h-[40px]"
                 />
                 <button
                   type="submit"
                   disabled={savingSales || salesMembers.length === 0}
-                  className="rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-50 min-h-[40px] cursor-pointer"
+                  className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50 min-h-[40px] cursor-pointer"
                 >
                   {savingSales ? 'Saving...' : '+ Add Single Sale'}
                 </button>
@@ -2020,10 +2020,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <section className="p-4 sm:p-5">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-semibold text-[#F8FBFF]">
+                  <h3 className="text-base font-semibold text-black">
                     Monthly Sales Sheet ({enrichedScopedSales.length})
                   </h3>
-                  <span className="font-mono-num text-xs font-medium text-[#00D4FF]">
+                  <span className="font-mono-num text-xs font-medium text-black">
                     {scope === 'selected_month'
                       ? formatDisplayMonth(activeSalesMonth)
                       : 'All Months'}
@@ -2035,7 +2035,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       aria-label="Filter sales sheet by Depot"
                       value={effectiveSalesDepotFilter}
                       onChange={(e) => setSalesDepotFilter(e.target.value)}
-                      className="rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[36px] cursor-pointer"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black focus:border-sky-500 focus:outline-none min-h-[36px] cursor-pointer"
                     >
                       {availableSalesDepots.map((d) => (
                         <option key={d.key} value={d.key}>
@@ -2048,13 +2048,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     </select>
                   )}
                   <div className="relative flex-1 sm:w-56">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#738BA8]" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black" />
                     <input
                       type="search"
                       value={salesSearch}
                       onChange={(e) => setSalesSearch(e.target.value)}
                       placeholder="Search name, code, zone, area..."
-                      className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-8 pr-3 py-1.5 text-xs text-[#F8FBFF] min-h-[36px]"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[36px]"
                     />
                   </div>
                   {enrichedScopedSales.length > 0 && (
@@ -2066,7 +2066,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           records: enrichedScopedSales,
                         })
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#00D4FF]/45 bg-[#091322] px-2.5 py-1.5 text-xs font-semibold text-[#00D4FF] hover:bg-[#13243C] min-h-[36px] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 min-h-[36px] cursor-pointer"
                     >
                       <ImageDown className="h-3.5 w-3.5" />
                       <span>PNG</span>
@@ -2076,7 +2076,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => void onClearSalesMonth(activeSalesMonth)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/40 bg-[#091322] px-2.5 py-1.5 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[36px] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-rose-50 min-h-[36px] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Clear Month</span>
@@ -2086,62 +2086,62 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </div>
 
               <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-[#4A2F08] px-2.5 py-1 font-bold text-amber-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-amber-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                   AM
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-[#331B5E] px-2.5 py-1 font-bold text-violet-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-violet-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
                   ASM
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-[#0B4354] px-2.5 py-1 font-bold text-cyan-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-cyan-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
                   RSC
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-[#54162C] px-2.5 py-1 font-bold text-rose-200">
+                <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-rose-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
                   RSM / Zonal
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-[#243B5E] bg-[#091322] px-2.5 py-1 font-semibold text-[#D4E2F4]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#38BDF8]" />
+                <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-black">
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
                   MPO
                 </span>
               </div>
 
               {enrichedScopedSales.length === 0 ? (
-                <p className="py-8 text-center text-sm text-[#9CB3D1]">
+                <p className="py-8 text-center text-sm text-black">
                   No monthly sales uploaded for {scope === 'selected_month' ? formatDisplayMonth(activeSalesMonth) : 'this period'} yet.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-[#1E3352] bg-[#091322]">
+                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
-                      <tr className="bg-[#0B2D3D] text-[#7FE9F6] font-bold">
-                        <th className="border-b border-r border-[#1E3E52] px-2.5 py-2.5 text-center w-12 whitespace-nowrap">
+                      <tr className="bg-sky-50 text-black font-bold">
+                        <th className="border-b border-r border-slate-200 px-2.5 py-2.5 text-center w-12 whitespace-nowrap">
                           SN
                         </th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Employee Name
                         </th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Code
                         </th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Designation
                         </th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Zone
                         </th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 whitespace-nowrap">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Area
                         </th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 text-right whitespace-nowrap">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                           Sale Value
                         </th>
-                        <th className="border-b border-r border-[#1E3E52] px-3 py-2.5 text-right whitespace-nowrap">
+                        <th className="border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                           Sales TP
                         </th>
-                        <th className="border-b border-[#1E3E52] px-2.5 py-2.5 text-center whitespace-nowrap">
+                        <th className="border-b border-slate-200 px-2.5 py-2.5 text-center whitespace-nowrap">
                           Action
                         </th>
                       </tr>
@@ -2167,11 +2167,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         return (
                           <tr key={s.id} className={`${roleStyle.trClass} transition-colors`}>
                             <td
-                              className={`border-b border-r border-[#172842] px-2.5 py-2 text-center font-mono-num text-[#9CB3D1] whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
+                              className={`border-b border-r border-slate-200 px-2.5 py-2 text-center font-mono-num text-black whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
                             >
                               {idx + 1}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2 font-medium text-[#F8FBFF] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 font-medium text-black whitespace-nowrap">
                               {isEditing ? (
                                 <input
                                   type="text"
@@ -2183,13 +2183,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     )
                                   }
                                   onKeyDown={handleEditKeyDown}
-                                  className="w-40 rounded border border-[#00D4FF]/60 bg-[#091322] px-2 py-1 text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                                  className="w-40 rounded border border-sky-300 bg-slate-50 px-2 py-1 text-xs text-black focus:border-sky-500 focus:outline-none"
                                 />
                               ) : (
                                 s.name || '-'
                               )}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2 font-mono-num text-[#E0ECFA] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 font-mono-num text-black whitespace-nowrap">
                               {isEditing ? (
                                 <input
                                   type="text"
@@ -2201,13 +2201,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     )
                                   }
                                   onKeyDown={handleEditKeyDown}
-                                  className="w-24 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs font-mono-num text-[#E0ECFA] focus:border-[#00D4FF] focus:outline-none"
+                                  className="w-24 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono-num text-black focus:border-sky-500 focus:outline-none"
                                 />
                               ) : (
                                 s.code || '-'
                               )}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2 whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 whitespace-nowrap">
                               {isEditing ? (
                                 <input
                                   type="text"
@@ -2219,7 +2219,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     )
                                   }
                                   onKeyDown={handleEditKeyDown}
-                                  className="w-24 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                                  className="w-24 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-black focus:border-sky-500 focus:outline-none"
                                 />
                               ) : isLeaderTier ? (
                                 <span
@@ -2228,10 +2228,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                   {s.designation || '-'}
                                 </span>
                               ) : (
-                                <span className="text-[#D4E2F4]">{s.designation || '-'}</span>
+                                <span className="text-black">{s.designation || '-'}</span>
                               )}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#E2E8F0] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                               {isEditing ? (
                                 <input
                                   type="text"
@@ -2243,13 +2243,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     )
                                   }
                                   onKeyDown={handleEditKeyDown}
-                                  className="w-28 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs text-[#E2E8F0] focus:border-[#00D4FF] focus:outline-none"
+                                  className="w-28 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-black focus:border-sky-500 focus:outline-none"
                                 />
                               ) : (
                                 s.zone || '-'
                               )}
                             </td>
-                            <td className="border-b border-r border-[#1F3556] px-3 py-2 text-[#CBD5E1] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-black whitespace-nowrap">
                               {isEditing ? (
                                 <input
                                   type="text"
@@ -2261,13 +2261,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     )
                                   }
                                   onKeyDown={handleEditKeyDown}
-                                  className="w-28 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-xs text-[#CBD5E1] focus:border-[#00D4FF] focus:outline-none"
+                                  className="w-28 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-black focus:border-sky-500 focus:outline-none"
                                 />
                               ) : (
                                 s.area || ''
                               )}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num font-semibold text-[#00D4FF] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-right font-mono-num font-semibold text-black whitespace-nowrap">
                               {isEditing ? (
                                 <input
                                   type="number"
@@ -2281,7 +2281,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     )
                                   }
                                   onKeyDown={handleEditKeyDown}
-                                  className="w-28 rounded border border-[#00D4FF]/60 bg-[#091322] px-2 py-1 text-right text-xs font-mono-num text-[#00D4FF] focus:border-[#00D4FF] focus:outline-none"
+                                  className="w-28 rounded border border-sky-300 bg-slate-50 px-2 py-1 text-right text-xs font-mono-num text-black focus:border-sky-500 focus:outline-none"
                                 />
                               ) : (
                                 (Number(s.tpPlusVat) || 0).toLocaleString('en-IN', {
@@ -2289,7 +2289,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                 })
                               )}
                             </td>
-                            <td className="border-b border-r border-[#172842] px-3 py-2 text-right font-mono-num text-[#F8FBFF] whitespace-nowrap">
+                            <td className="border-b border-r border-slate-200 px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
                               {isEditing ? (
                                 <input
                                   type="number"
@@ -2303,7 +2303,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     )
                                   }
                                   onKeyDown={handleEditKeyDown}
-                                  className="w-28 rounded border border-[#243B5E] bg-[#091322] px-2 py-1 text-right text-xs font-mono-num text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none"
+                                  className="w-28 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-right text-xs font-mono-num text-black focus:border-sky-500 focus:outline-none"
                                 />
                               ) : (
                                 (Number(s.tpSales) || 0).toLocaleString('en-IN', {
@@ -2312,7 +2312,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                 })
                               )}
                             </td>
-                            <td className="border-b border-[#172842] px-2.5 py-1.5 text-center whitespace-nowrap">
+                            <td className="border-b border-slate-200 px-2.5 py-1.5 text-center whitespace-nowrap">
                               {isEditing ? (
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
@@ -2321,7 +2321,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     onClick={() => void handleSaveEditedSalesRow(s)}
                                     aria-label="Save sales record"
                                     title="Save changes"
-                                    className="inline-flex items-center justify-center rounded border border-[#34F59B]/50 bg-[#0D2E26] p-1 text-[#34F59B] hover:bg-[#134237] disabled:opacity-60 cursor-pointer"
+                                    className="inline-flex items-center justify-center rounded border border-emerald-300 bg-emerald-50 p-1 text-black hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
                                   >
                                     {updatingSalesRow ? (
                                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2335,7 +2335,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     onClick={handleCancelEditSalesRow}
                                     aria-label="Cancel editing sales record"
                                     title="Cancel"
-                                    className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#9CB3D1] hover:border-[#FB7185]/60 hover:text-[#FB7185] disabled:opacity-60 cursor-pointer"
+                                    className="inline-flex items-center justify-center rounded border border-slate-200 bg-white p-1 text-black hover:border-rose-200 hover:text-black disabled:opacity-60 cursor-pointer"
                                   >
                                     <X className="h-3.5 w-3.5" />
                                   </button>
@@ -2347,7 +2347,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     onClick={() => handleStartEditSalesRow(s)}
                                     aria-label="Edit sales record"
                                     title="Edit sales row"
-                                    className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#9CB3D1] hover:border-[#00D4FF]/60 hover:text-[#00D4FF] cursor-pointer"
+                                    className="inline-flex items-center justify-center rounded border border-slate-200 bg-white p-1 text-black hover:border-sky-300 hover:text-black cursor-pointer"
                                   >
                                     <Pencil className="h-3.5 w-3.5" />
                                   </button>
@@ -2356,7 +2356,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                                     onClick={() => onDeleteSalesRecord(s.id)}
                                     aria-label="Delete sales record"
                                     title="Delete sales row"
-                                    className="inline-flex items-center justify-center rounded border border-[#243B5E] bg-[#0E1B2E] p-1 text-[#9CB3D1] hover:border-[#FB7185]/60 hover:text-[#FB7185] cursor-pointer"
+                                    className="inline-flex items-center justify-center rounded border border-slate-200 bg-white p-1 text-black hover:border-rose-200 hover:text-black cursor-pointer"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -2368,27 +2368,27 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       })}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-[#0B2238] font-bold text-[#F8FBFF]">
+                      <tr className="bg-slate-50 font-bold text-black">
                         <td
                           colSpan={6}
-                          className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right text-xs text-[#9CB3D1]"
+                          className="border-t-2 border-r border-slate-200 px-3 py-2.5 text-right text-xs text-black"
                         >
                           {salesTotals.filteredToMpo
                             ? `Total MPO (${salesTotals.mpoCount} MPOs)`
                             : `Total (${enrichedScopedSales.length} rows)`}
                         </td>
-                        <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#00D4FF] whitespace-nowrap">
+                        <td className="border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                           {salesTotals.saleValue.toLocaleString('en-IN', {
                             maximumFractionDigits: 2,
                           })}
                         </td>
-                        <td className="border-t-2 border-r border-[#243B5E] px-3 py-2.5 text-right font-mono-num text-[#34F59B] whitespace-nowrap">
+                        <td className="border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                           {salesTotals.salesTp.toLocaleString('en-IN', {
                             minimumFractionDigits: salesTotals.salesTp % 1 === 0 ? 0 : 2,
                             maximumFractionDigits: 2,
                           })}
                         </td>
-                        <td className="border-t-2 border-[#243B5E]" />
+                        <td className="border-t-2 border-slate-200" />
                       </tr>
                     </tfoot>
                   </table>
@@ -2400,10 +2400,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       case 'online_payment':
         return (
-          <section className="divide-y divide-[#1E3352]">
+          <section className="divide-y divide-slate-200">
             <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
-              <h3 className="text-base font-semibold text-[#F8FBFF]">Online Payment Channels</h3>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#F8FBFF] cursor-pointer">
+              <h3 className="text-base font-semibold text-black">Online Payment Channels</h3>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-black cursor-pointer">
                 <input
                   type="checkbox"
                   checked={appState.onlinePaymentConfig.isOnlinePaymentEnabled}
@@ -2413,14 +2413,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       isOnlinePaymentEnabled: e.target.checked,
                     })
                   }
-                  className="h-4 w-4 accent-[#34F59B]"
+                  className="h-4 w-4 accent-emerald-600"
                 />
                 <span>{appState.onlinePaymentConfig.isOnlinePaymentEnabled ? 'Enabled' : 'Disabled'}</span>
               </label>
             </div>
 
             <div className="p-4 sm:p-5">
-              <label className="block text-xs text-[#9CB3D1] mb-1">
+              <label className="block text-xs text-black mb-1">
                 Optional Note for Quick Ledger Recording
               </label>
               <input
@@ -2428,11 +2428,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 value={paymentQuickNote}
                 onChange={(e) => setPaymentQuickNote(e.target.value)}
                 placeholder="TrxID or sender name..."
-                className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-xs text-[#F8FBFF]"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-black"
               />
             </div>
 
-            <div className="divide-y divide-[#1E3352] bg-[#091322]">
+            <div className="divide-y divide-slate-200 bg-slate-50">
               {appState.onlinePaymentConfig.accounts
                 .filter((acc) => acc.channel !== 'ROCKET')
                 .map((acc) => {
@@ -2448,15 +2448,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       className="p-4 sm:p-5 space-y-3"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-[#F8FBFF]">{channelLabel}</span>
-                        <label className="inline-flex items-center gap-2 text-xs text-[#9CB3D1] cursor-pointer">
+                        <span className="text-sm font-semibold text-black">{channelLabel}</span>
+                        <label className="inline-flex items-center gap-2 text-xs text-black cursor-pointer">
                           <input
                             type="checkbox"
                             checked={acc.isEnabled}
                             onChange={(e) =>
                               handleAccountChange(acc.channel, { isEnabled: e.target.checked })
                             }
-                            className="h-4 w-4 accent-[#00D4FF]"
+                            className="h-4 w-4 accent-sky-600"
                           />
                           <span>Active</span>
                         </label>
@@ -2469,7 +2469,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             handleAccountChange(acc.channel, { accountNumber: e.target.value })
                           }
                           placeholder={`${channelLabel} A/C Number`}
-                          className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-3 py-2 font-mono-num text-xs text-[#F8FBFF] min-h-[38px]"
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono-num text-xs text-black min-h-[38px]"
                         />
                         <input
                           type="text"
@@ -2478,10 +2478,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             handleAccountChange(acc.channel, { accountType: e.target.value })
                           }
                           placeholder="Type (Personal / IBBL / Transfer)"
-                          className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-3 py-2 text-xs text-[#F8FBFF] min-h-[38px]"
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-black min-h-[38px]"
                         />
                       </div>
-                      <div className="flex items-center gap-2 pt-1 border-t border-[#172842]">
+                      <div className="flex items-center gap-2 pt-1 border-t border-slate-200">
                         <input
                           type="number"
                           min="1"
@@ -2494,12 +2494,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             }))
                           }
                           placeholder="Quick entry ৳"
-                          className="flex-1 rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-3 py-1.5 font-mono-num text-xs text-[#F8FBFF] min-h-[36px]"
+                          className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono-num text-xs text-black min-h-[36px]"
                         />
                         <button
                           type="button"
                           onClick={() => void handleRecordChannelPayment(acc.channel, acc.accountNumber)}
-                          className="rounded-lg bg-[#34F59B] px-3 py-1.5 text-xs font-semibold text-[#052315] hover:bg-[#5BFFA8] min-h-[36px] cursor-pointer"
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 min-h-[36px] cursor-pointer"
                         >
                           Record Income
                         </button>
@@ -2529,15 +2529,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <section className="p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-[#F8FBFF]">Google Cloud Sync</h3>
+                <h3 className="text-base font-semibold text-black">Google Cloud Sync</h3>
               </div>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium shrink-0 ${
                   cloudUser
                     ? autoSyncEnabled
-                      ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#34F59B]'
-                      : 'border-amber-400/40 bg-amber-400/10 text-amber-300'
-                    : 'border-[#243B5E] bg-[#091322] text-[#9CB3D1]'
+                      ? 'border-emerald-300 bg-emerald-50 text-black'
+                      : 'border-amber-400/40 bg-amber-400/10 text-black'
+                    : 'border-slate-200 bg-slate-50 text-black'
                 }`}
               >
                 {cloudUser ? <Cloud className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}
@@ -2547,13 +2547,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               </span>
             </div>
 
-            <label className="flex items-start justify-between gap-3 rounded-xl border border-[#1E3352] bg-[#091322] p-3.5 cursor-pointer max-w-xl">
+            <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 cursor-pointer w-full">
               <div className="space-y-0.5">
-                <span className="block text-xs font-semibold text-[#F8FBFF]">
+                <span className="block text-xs font-semibold text-black">
                   Auto-Sync Google Account Data (Real-time)
                 </span>
                 {lastCloudSyncAtMs > 0 && (
-                  <span className="block text-[11px] text-[#9CB3D1]">
+                  <span className="block text-[11px] text-black">
                     Last synced:{' '}
                     {new Date(lastCloudSyncAtMs).toLocaleTimeString('en-GB', {
                       hour: '2-digit',
@@ -2566,12 +2566,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 type="checkbox"
                 checked={autoSyncEnabled}
                 onChange={(e) => onToggleAutoSync(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#00D4FF] shrink-0"
+                className="mt-0.5 h-4 w-4 accent-sky-600 shrink-0"
               />
             </label>
 
-            <div className="max-w-md">
-              <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+            <div className="w-full">
+              <label className="block text-xs font-medium text-black mb-1">
                 Optional Preferred Gmail Hint (leave blank for any Gmail)
               </label>
               <input
@@ -2579,7 +2579,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 value={preferredCloudEmail}
                 onChange={(e) => onUpdatePreferredCloudEmail(e.target.value)}
                 placeholder="Leave blank to choose any Gmail account"
-                className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 text-xs text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[38px]"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-black focus:border-sky-500 focus:outline-none min-h-[38px]"
               />
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -2589,7 +2589,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     type="button"
                     disabled={cloudBusy}
                     onClick={() => void onGoogleSignIn(preferredCloudEmail || '')}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[42px] cursor-pointer"
                   >
                     <Cloud className="h-4 w-4" />
                     <span>
@@ -2605,7 +2605,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       type="button"
                       disabled={cloudBusy}
                       onClick={() => void onGoogleSignIn('')}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
                     >
                       <span>Choose Any Gmail Account</span>
                     </button>
@@ -2622,9 +2622,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       setCloudSyncNotice('Cloud listeners refreshed & synced.');
                       setTimeout(() => setCloudSyncNotice(''), 2500);
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
                   >
-                    <RefreshCw className="h-4 w-4 text-[#00D4FF]" />
+                    <RefreshCw className="h-4 w-4 text-black" />
                     <span>Sync Now</span>
                   </button>
                   <button
@@ -2638,7 +2638,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         setTimeout(() => setCloudSyncNotice(''), 3000);
                       }
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#34F59B] hover:bg-[#13243C] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-black hover:bg-slate-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
                   >
                     <Upload className="h-4 w-4" />
                     <span>{cloudBusy ? 'Syncing...' : 'Push Local to Cloud'}</span>
@@ -2646,7 +2646,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <button
                     type="button"
                     onClick={onGoogleSignOut}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#FB7185]/40 px-4 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[42px] cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-4 py-2 text-xs font-medium text-black hover:bg-rose-50 min-h-[42px] cursor-pointer"
                   >
                     <span>Disconnect Cloud</span>
                   </button>
@@ -2654,7 +2654,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               )}
             </div>
             {cloudSyncNotice && (
-              <p className="text-xs font-medium text-[#34F59B]">{cloudSyncNotice}</p>
+              <p className="text-xs font-medium text-black">{cloudSyncNotice}</p>
             )}
             {cloudError && <AuthorizedDomainAlert error={cloudError} className="mt-2" />}
           </section>
@@ -2684,12 +2684,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       case 'backup_restore':
         return (
           <section className="p-4 sm:p-5">
-            <h3 className="text-base font-semibold text-[#F8FBFF]">
+            <h3 className="text-base font-semibold text-black">
               JSON Backup, Picture Report &amp; Local Storage
             </h3>
             <div className="mt-4 flex flex-wrap gap-2.5">
-              <label className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[42px] cursor-pointer">
-                <Upload className="h-4 w-4 text-[#00D4FF]" />
+              <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-black hover:bg-slate-100 min-h-[42px] cursor-pointer">
+                <Upload className="h-4 w-4 text-black" />
                 <span>Import JSON Backup</span>
                 <input
                   type="file"
@@ -2706,9 +2706,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <button
                 type="button"
                 onClick={onExportBackupJson}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-black hover:bg-slate-100 min-h-[42px] cursor-pointer"
               >
-                <Download className="h-4 w-4 text-[#34F59B]" />
+                <Download className="h-4 w-4 text-black" />
                 <span>Export JSON Backup</span>
               </button>
 
@@ -2725,7 +2725,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       setDownloadingBundleZip(false);
                     }
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#00D4FF]/45 bg-[#00D4FF]/15 px-4 py-2 text-xs font-semibold text-[#00D4FF] hover:bg-[#00D4FF]/25 disabled:opacity-60 min-h-[42px] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-sky-300 bg-sky-50 px-4 py-2 text-xs font-semibold text-black hover:bg-sky-600/25 disabled:opacity-60 min-h-[42px] cursor-pointer"
                 >
                   {downloadingBundleZip ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -2741,18 +2741,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <button
                 type="button"
                 onClick={() => downloadDepotReportPng(selectedMonth, netSummary, allScopedItems)}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#F8FBFF] hover:bg-[#13243C] min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-black hover:bg-slate-100 min-h-[42px] cursor-pointer"
               >
-                <ImageDown className="h-4 w-4 text-[#00D4FF]" />
+                <ImageDown className="h-4 w-4 text-black" />
                 <span>Picture Export (.png)</span>
               </button>
 
               <button
                 type="button"
                 onClick={onLoadSampleData}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#243B5E] bg-[#091322] px-4 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-black hover:bg-slate-100 min-h-[42px] cursor-pointer"
               >
-                <Database className="h-4 w-4 text-[#00D4FF]" />
+                <Database className="h-4 w-4 text-black" />
                 <span>Load Sample Data</span>
               </button>
 
@@ -2770,7 +2770,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       setPreResetRestoreBusy(false);
                     }
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#34F59B]/45 bg-[#34F59B]/10 px-4 py-2 text-xs font-semibold text-[#34F59B] hover:bg-[#34F59B]/20 disabled:opacity-60 min-h-[42px] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-semibold text-black hover:bg-emerald-100 disabled:opacity-60 min-h-[42px] cursor-pointer"
                 >
                   {preResetRestoreBusy ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -2784,14 +2784,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <button
                 type="button"
                 onClick={onResetLocalData}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#FB7185]/35 px-4 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[42px] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-4 py-2 text-xs font-medium text-black hover:bg-rose-50 min-h-[42px] cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Clear Local Data</span>
               </button>
             </div>
             {preResetRestoreNotice && (
-              <p className="mt-3 text-xs font-medium text-[#34F59B]">{preResetRestoreNotice}</p>
+              <p className="mt-3 text-xs font-medium text-black">{preResetRestoreNotice}</p>
             )}
           </section>
         );
@@ -2824,15 +2824,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
   return (
     <div className="w-full">
-      <div className="w-full rounded-xl border border-[#1E3352] bg-[#0E1B2E] overflow-hidden divide-y divide-[#1E3352]">
+      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {activeMenuItem && (
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#243B5E] bg-[#091322] shrink-0">
-                <activeMenuItem.Icon className="h-4 w-4 text-[#00D4FF]" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 shrink-0">
+                <activeMenuItem.Icon className="h-4 w-4 text-black" />
               </div>
             )}
-            <h2 className="truncate text-sm sm:text-base font-bold text-[#F8FBFF]">
+            <h2 className="truncate text-sm sm:text-base font-bold text-black">
               {activeMenuItem?.label || 'Settings'}
             </h2>
           </div>
@@ -2840,7 +2840,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <button
             type="button"
             onClick={onOpenSettingsPopup}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-xs font-semibold text-[#00D4FF] hover:border-[#00D4FF]/60 hover:bg-[#13243C] min-h-[34px] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-black hover:border-sky-300 hover:bg-slate-100 min-h-[34px] cursor-pointer"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
             <span>Settings Menu</span>
@@ -2853,21 +2853,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       {/* Member Login ID (Code) & Password Modal */}
       {credMember && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Member Login ID and Password"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#00D4FF]" />
-                  <h3 className="text-base font-bold text-[#F8FBFF] truncate">
+                  <ShieldCheck className="h-4 w-4 text-black" />
+                  <h3 className="text-base font-bold text-black truncate">
                     {credMember.name}
                   </h3>
                 </div>
-                <p className="text-xs text-[#9CB3D1] mt-0.5">
+                <p className="text-xs text-black mt-0.5">
                   {[credMember.designation, credMember.area, credMember.depot || credMember.zone]
                     .filter(Boolean)
                     .join(' · ') || 'Member Login Access (View Only)'}
@@ -2877,7 +2877,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 type="button"
                 onClick={() => setCredMember(null)}
                 aria-label="Close modal"
-                className="rounded-lg border border-[#243B5E] p-1.5 text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+                className="rounded-lg border border-slate-200 p-1.5 text-black hover:text-black cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2885,7 +2885,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
             <form onSubmit={(e) => void handleSaveCredModal(e)} className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                <label className="block text-xs font-medium text-black mb-1">
                   Member Login ID (Code)
                 </label>
                 <input
@@ -2894,12 +2894,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   value={credCodeInput}
                   onChange={(e) => setCredCodeInput(e.target.value)}
                   placeholder="e.g. 2505"
-                  className="w-full rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] min-h-[42px]"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono-num text-sm text-black min-h-[42px]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#9CB3D1] mb-1">
+                <label className="block text-xs font-medium text-black mb-1">
                   New Password (leave blank to keep current)
                 </label>
                 <div className="relative">
@@ -2912,13 +2912,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         ? 'Custom password active · enter new to replace'
                         : `Default password is Code (${credMember.code || '-'})`
                     }
-                    className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-3 pr-9 py-2 text-sm text-[#F8FBFF] min-h-[42px]"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-3 pr-9 py-2 text-sm text-black min-h-[42px]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowCredPassword((v) => !v)}
                     aria-label={showCredPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-black hover:text-black cursor-pointer"
                   >
                     {showCredPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -2929,8 +2929,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#172842] bg-[#091322] px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#9CB3D1] truncate font-mono-num">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                <span className="text-black truncate font-mono-num">
                   {buildWebsiteMemberUrl(credCodeInput || credMember.code)}
                 </span>
                 <button
@@ -2944,22 +2944,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       setTimeout(() => setCopiedCredLink(false), 1600);
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded border border-[#243B5E] px-2 py-1 text-[11px] text-[#00D4FF] shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] text-black shrink-0 cursor-pointer"
                 >
                   {copiedCredLink ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                   <span>{copiedCredLink ? 'Copied' : 'Copy Link'}</span>
                 </button>
               </div>
 
-              {credError && <p className="text-xs text-[#FDA4AF]">{credError}</p>}
-              {credStatus && <p className="text-xs text-[#34F59B]">{credStatus}</p>}
+              {credError && <p className="text-xs text-black">{credError}</p>}
+              {credStatus && <p className="text-xs text-black">{credStatus}</p>}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button
                   type="button"
                   disabled={credSaving}
                   onClick={() => void handleResetCredPasswordToDefault()}
-                  className="rounded-lg border border-[#FB7185]/40 px-3 py-2 text-xs font-medium text-[#FDA4AF] hover:bg-[#FB7185]/10 min-h-[40px] cursor-pointer"
+                  className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-medium text-black hover:bg-rose-50 min-h-[40px] cursor-pointer"
                 >
                   Reset Password to Code
                 </button>
@@ -2967,14 +2967,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => setCredMember(null)}
-                    className="rounded-lg border border-[#243B5E] px-3.5 py-2 text-xs font-medium text-[#D4E2F4] hover:bg-[#13243C] min-h-[40px] cursor-pointer"
+                    className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-black hover:bg-slate-100 min-h-[40px] cursor-pointer"
                   >
                     Close
                   </button>
                   <button
                     type="submit"
                     disabled={credSaving}
-                    className="rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[40px] cursor-pointer"
+                    className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[40px] cursor-pointer"
                   >
                     {credSaving ? 'Saving...' : 'Save Code & Password'}
                   </button>

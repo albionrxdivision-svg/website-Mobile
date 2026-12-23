@@ -62,18 +62,18 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   return (
     <aside
       aria-label="Dashboard sidebar navigation"
-      className="no-print hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-60 md:flex-col z-40 border-r border-[#1D3252] bg-[#0A1322]"
+      className="no-print hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-60 md:flex-col z-40 border-r border-slate-200 bg-white"
     >
       {/* Brand Block */}
-      <div className="flex h-[56px] shrink-0 items-center border-b border-[#1D3252] px-5">
+      <div className="flex h-[56px] shrink-0 items-center border-b border-slate-200 px-5">
         <button
           type="button"
           onClick={() => window.location.reload()}
           title="Refresh app"
           aria-label="Refresh RANGPUR DEPOT"
-          className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00D4FF] group"
+          className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 group"
         >
-          <span className="block text-base font-bold tracking-tight text-[#F8FBFF] group-hover:text-[#00D4FF] transition-colors whitespace-nowrap">
+          <span className="block text-base font-bold tracking-tight text-black group-hover:text-black transition-colors whitespace-nowrap">
             RANGPUR DEPOT
           </span>
         </button>
@@ -88,10 +88,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               key={id}
               type="button"
               onClick={() => onSelectTab(id)}
-              className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00D4FF] ${
+              className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                 isActive
-                  ? 'bg-[#132642] text-[#00D4FF] border-l-2 border-[#00D4FF]'
-                  : 'text-[#9CB3D1] hover:bg-[#0F1D33] hover:text-[#F8FBFF]'
+                  ? 'bg-sky-50 text-black font-semibold border border-sky-200'
+                  : 'text-black border border-transparent hover:bg-slate-50 hover:text-black'
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
@@ -99,7 +99,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 <span className="truncate">{label}</span>
               </span>
               {id === 'ledger' && pendingDepositCount > 0 && (
-                <span className="font-mono-num text-xs font-bold text-amber-300 shrink-0">
+                <span className="font-mono-num text-xs font-bold text-black shrink-0">
                   {pendingDepositCount}
                 </span>
               )}
@@ -109,54 +109,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       </nav>
 
       {/* Footer Actions */}
-      <div className="shrink-0 border-t border-[#1D3252] p-3 space-y-1">
-        <button
-          type="button"
-          onClick={onExportBackup}
-          className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:bg-[#0F1D33] hover:text-[#00D4FF] transition-colors cursor-pointer"
-        >
-          <Download className="h-4 w-4 shrink-0 text-[#34F59B]" />
-          <span className="truncate">Export Backup</span>
-        </button>
-        {onOneClickDrive && (
-          <button
-            type="button"
-            disabled={driveBusy}
-            onClick={onOneClickDrive}
-            className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:bg-[#0F1D33] hover:text-[#F8FBFF] disabled:opacity-60 transition-colors cursor-pointer"
-          >
-            <HardDrive
-              className={`h-4 w-4 shrink-0 ${
-                driveActive
-                  ? 'text-[#34F59B]'
-                  : driveConnected
-                    ? 'text-amber-300'
-                    : 'text-[#00D4FF]'
-              }`}
-            />
-            <span className="truncate">
-              {driveBusy
-                ? 'Connecting Drive...'
-                : driveActive
-                  ? 'Google Drive Ready'
-                  : driveConnected
-                    ? 'Google Drive Saved'
-                    : '1-Click Google Drive'}
-            </span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onOpenCloudSync}
-          className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#9CB3D1] hover:bg-[#0F1D33] hover:text-[#F8FBFF] transition-colors cursor-pointer"
-        >
-          <Cloud className={`h-4 w-4 shrink-0 ${cloudSynced ? 'text-[#34F59B]' : 'text-[#738BA8]'}`} />
-          <span className="truncate">{cloudSynced ? 'Cloud Synced' : 'Local Mode'}</span>
-        </button>
+      <div className="shrink-0 border-t border-slate-200 bg-slate-50/60 p-3">
         <button
           type="button"
           onClick={onLogout}
-          className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-[#FDA4AF] hover:bg-[#FB7185]/15 transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-black hover:bg-rose-50 transition-colors cursor-pointer"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           <span className="truncate">Logout</span>

@@ -89,22 +89,22 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
 
   return (
     <div
-      className={`rounded-lg border border-[#FB7185]/35 bg-[#FB7185]/10 p-3 text-xs text-[#FDA4AF] space-y-2.5 ${className}`}
+      className={`rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-black space-y-2.5 ${className}`}
     >
       <p className="leading-relaxed">{error}</p>
 
       {isDriveApiDisabled && (
-        <div className="space-y-2 border-t border-[#FB7185]/25 pt-2.5">
-          <p className="text-[11px] text-[#F8FBFF]/90 leading-relaxed">
+        <div className="space-y-2 border-t border-rose-200 pt-2.5">
+          <p className="text-[11px] text-black leading-relaxed">
             Google Drive API is being enabled for project{' '}
-            <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>. If this message still appears after a minute, open the Google Cloud API page below and verify <strong>Google Drive API</strong> shows <strong>Enabled</strong>, then retry.
+            <code className="font-mono-num text-black">{FIREBASE_PROJECT_ID}</code>. If this message still appears after a minute, open the Google Cloud API page below and verify <strong>Google Drive API</strong> shows <strong>Enabled</strong>, then retry.
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <a
               href={GCP_DRIVE_API_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Enable Google Drive API</span>
@@ -114,14 +114,14 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
       )}
 
       {isVerificationBlocked && (
-        <div className="space-y-2 border-t border-[#FB7185]/25 pt-2.5">
-          <p className="text-[11px] text-[#F8FBFF]/90 leading-relaxed">
+        <div className="space-y-2 border-t border-rose-200 pt-2.5">
+          <p className="text-[11px] text-black leading-relaxed">
             Google shows <strong>&ldquo;has not completed the Google verification process&rdquo;</strong> while the app is in{' '}
             <strong>Testing</strong> mode and your Gmail is not yet listed under{' '}
             <strong>Test users</strong> for project{' '}
-            <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>:
+            <code className="font-mono-num text-black">{FIREBASE_PROJECT_ID}</code>:
           </p>
-          <ol className="list-decimal list-inside space-y-1 text-[11px] text-[#D4E2F4]">
+          <ol className="list-decimal list-inside space-y-1 text-[11px] text-black">
             <li>
               Open <strong>Google Cloud Console → Google Auth Platform → Audience</strong> below.
             </li>
@@ -135,7 +135,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               href={GCP_AUTH_AUDIENCE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Open Test Users (Audience)</span>
@@ -144,7 +144,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               href={GCP_OAUTH_CONSENT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-black hover:bg-slate-100"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Open Consent Screen</span>
@@ -154,27 +154,27 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
       )}
 
       {isUnauthorizedDomain && (
-        <div className="space-y-2 border-t border-[#FB7185]/25 pt-2.5">
-          <p className="text-[11px] text-[#F8FBFF]/85 leading-relaxed">
+        <div className="space-y-2 border-t border-rose-200 pt-2.5">
+          <p className="text-[11px] text-black leading-relaxed">
             Sign in to Firebase Console as the project owner, then copy these domain(s) and add them under{' '}
             <strong>Authentication → Settings → Authorized domains</strong>{' '}
-            (Project: <code className="font-mono-num text-[#00D4FF]">{FIREBASE_PROJECT_ID}</code>):
+            (Project: <code className="font-mono-num text-black">{FIREBASE_PROJECT_ID}</code>):
           </p>
           {hostsToAuthorize.map((host) => (
             <div
               key={host}
-              className="flex items-center justify-between gap-2 rounded-md border border-[#243B5E] bg-[#091322] px-2.5 py-1.5"
+              className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5"
             >
-              <code className="truncate font-mono-num text-[11px] text-[#F8FBFF]">{host}</code>
+              <code className="truncate font-mono-num text-[11px] text-black">{host}</code>
               <button
                 type="button"
                 onClick={() => handleCopy(host)}
-                className="inline-flex items-center gap-1 rounded border border-[#243B5E] bg-[#0E1B2E] px-2 py-1 text-[11px] font-medium text-[#00D4FF] hover:bg-[#13243C] shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-black hover:bg-slate-100 shrink-0 cursor-pointer"
               >
                 {copiedValue === host ? (
                   <>
-                    <Check className="h-3 w-3 text-[#34F59B]" />
-                    <span className="text-[#34F59B]">Copied</span>
+                    <Check className="h-3 w-3 text-black" />
+                    <span className="text-black">Copied</span>
                   </>
                 ) : (
                   <>
@@ -191,7 +191,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               href={FIREBASE_AUTH_SETTINGS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Open Firebase Authorized Domains</span>
@@ -200,7 +200,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               href={GCP_CREDENTIALS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-black hover:bg-slate-100"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Open OAuth JS Origins (Drive)</span>
@@ -210,7 +210,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
                 href={publicBrowserUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-black hover:bg-slate-100"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>Open Live Website</span>
@@ -220,7 +220,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
           {currentHost && currentHost !== 'localhost' && currentHost !== 'appassets.local' && (
             <p className="text-[10px] text-[#94A3B8] leading-relaxed">
               For Google Drive on GitHub Pages, also add{' '}
-              <code className="font-mono-num text-[#D4E2F4]">https://{currentHost}</code> under{' '}
+              <code className="font-mono-num text-black">https://{currentHost}</code> under{' '}
               <strong>OAuth 2.0 Client ID → Authorized JavaScript origins</strong> in Google Cloud Console.
             </p>
           )}
@@ -228,12 +228,12 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
       )}
 
       {!isUnauthorizedDomain && !isVerificationBlocked && needsNewTab && typeof window !== 'undefined' && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#FB7185]/25 pt-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-rose-200 pt-2">
           {!inIframe && (
             <button
               type="button"
               onClick={() => void signInWithGoogleRedirectFallback('', lower.includes('google drive'))}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#00D4FF] px-3 py-1.5 text-[11px] font-semibold text-[#061325] hover:bg-[#38E1FF] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700 cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Use Redirect Sign-In (No Popup)</span>
@@ -245,8 +245,8 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
             rel="noopener noreferrer"
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold ${
               inIframe
-                ? 'bg-[#00D4FF] text-[#061325] hover:bg-[#38E1FF]'
-                : 'border border-[#243B5E] bg-[#091322] text-[#D4E2F4] hover:bg-[#13243C]'
+                ? 'bg-sky-600 text-white hover:bg-sky-700'
+                : 'border border-slate-200 bg-slate-50 text-black hover:bg-slate-100'
             }`}
           >
             <ExternalLink className="h-3.5 w-3.5" />
@@ -257,7 +257,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               href={GCP_AUTH_AUDIENCE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-medium text-amber-200 hover:bg-amber-400/20"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-medium text-black hover:bg-amber-400/20"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Test Users / Publish App</span>
@@ -268,7 +268,7 @@ export const AuthorizedDomainAlert: React.FC<AuthorizedDomainAlertProps> = ({
               href={publicBrowserUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-[11px] font-medium text-[#D4E2F4] hover:bg-[#13243C]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-black hover:bg-slate-100"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Open Live Website</span>

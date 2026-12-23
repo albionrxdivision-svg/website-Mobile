@@ -349,14 +349,14 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#00D4FF]/35 bg-[#091322]">
-            <Navigation className="h-5 w-5 text-[#00D4FF]" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-slate-50">
+            <Navigation className="h-5 w-5 text-black" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-[#F8FBFF]">
+            <h3 className="text-base font-bold text-black">
               Member Live Location (Google Maps)
             </h3>
-            <p className="text-xs text-[#9CB3D1]">
+            <p className="text-xs text-black">
               Search by phone number, code, or name · Shows exact Place, Road &amp; Full Address from real device GPS
             </p>
           </div>
@@ -365,7 +365,7 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
           type="button"
           disabled={locatingSelf}
           onClick={handleLocateMyDevice}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#00D4FF] px-3.5 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[38px] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[38px] cursor-pointer"
         >
           {locatingSelf ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -377,17 +377,17 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
       </div>
 
       {/* Honest Consent / Zero-Fake Notice */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-[#00D4FF]/30 bg-[#091322] px-3.5 py-2.5 text-xs text-[#9CB3D1]">
-        <Info className="h-4 w-4 text-[#00D4FF] shrink-0 mt-0.5" />
+      <div className="flex items-start gap-2.5 rounded-xl border border-sky-300 bg-slate-50 px-3.5 py-2.5 text-xs text-black">
+        <Info className="h-4 w-4 text-black shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong className="text-[#F8FBFF]">100% Real GPS Only:</strong> Members must open their{' '}
-          <strong className="text-[#F8FBFF]">Member Portal → Profile → Share Live Location</strong>{' '}
+          <strong className="text-black">100% Real GPS Only:</strong> Members must open their{' '}
+          <strong className="text-black">Member Portal → Profile → Share Live Location</strong>{' '}
           and grant GPS permission from their own phone. No fake or guessed locations are ever shown.
         </p>
       </div>
 
       {selfError && (
-        <div className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2 text-xs text-[#FDA4AF]">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-black">
           {selfError}
         </div>
       )}
@@ -395,16 +395,16 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
       {/* Search & Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#738BA8]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-black" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by phone number (e.g. 017...), code, name, place, or road"
-            className="w-full rounded-lg border border-[#243B5E] bg-[#091322] pl-9 pr-3 py-2 text-xs sm:text-sm text-[#F8FBFF] placeholder:text-[#5B7290] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs sm:text-sm text-black placeholder:text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
           />
         </div>
-        <div className="flex items-center gap-1 rounded-lg border border-[#1E3352] bg-[#091322] p-1">
+        <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
           {[
             { id: 'all' as FilterMode, label: `All (${combinedRows.length})` },
             { id: 'shared' as FilterMode, label: `Live (${totalSharedCount})` },
@@ -419,8 +419,8 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
               onClick={() => setFilterMode(btn.id)}
               className={`rounded-md px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
                 filterMode === btn.id
-                  ? 'bg-[#162B47] text-[#00D4FF]'
-                  : 'text-[#9CB3D1] hover:text-[#F8FBFF]'
+                  ? 'bg-sky-50 text-black'
+                  : 'text-black hover:text-black'
               }`}
             >
               {btn.label}
@@ -433,11 +433,11 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-3">
         {/* Map Column */}
         <div className="space-y-3 min-w-0">
-          <div className="rounded-xl border border-[#1E3352] bg-[#091322] overflow-hidden">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
             {/* Map Type Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E3352] px-3 py-2">
-              <div className="flex items-center gap-1.5 text-xs text-[#9CB3D1]">
-                <MapPin className="h-3.5 w-3.5 text-[#00D4FF]" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
+              <div className="flex items-center gap-1.5 text-xs text-black">
+                <MapPin className="h-3.5 w-3.5 text-black" />
                 <span>
                   {sharedPins.length} active GPS pin{sharedPins.length === 1 ? '' : 's'} on map
                 </span>
@@ -450,8 +450,8 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                     onClick={() => setMapType(mt)}
                     className={`rounded px-2 py-1 text-[10px] font-semibold uppercase tracking-wide cursor-pointer ${
                       mapType === mt
-                        ? 'bg-[#00D4FF] text-[#061325]'
-                        : 'border border-[#243B5E] bg-[#0E1B2E] text-[#9CB3D1] hover:text-[#F8FBFF]'
+                        ? 'bg-sky-600 text-white'
+                        : 'border border-slate-200 bg-white text-black hover:text-black'
                     }`}
                   >
                     {mt}
@@ -461,9 +461,9 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
             </div>
 
             {/* Interactive Google Map */}
-            <div className="relative h-[380px] sm:h-[440px] w-full bg-[#070E1A]">
+            <div className="relative h-[380px] sm:h-[440px] w-full bg-[#F8FAFC]">
               {!MAPS_API_KEY ? (
-                <div className="flex h-full items-center justify-center p-6 text-center text-xs text-[#9CB3D1]">
+                <div className="flex h-full items-center justify-center p-6 text-center text-xs text-black">
                   Google Maps API key is missing. Reload after Maps setup completes.
                 </div>
               ) : (
@@ -503,17 +503,17 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                           : '#FBBF24';
                       const displayLabel = isSelf ? 'My Device (Admin)' : pin.name || 'Member';
                       const dotBgClass = isSelf
-                        ? 'bg-[#00D4FF]'
+                        ? 'bg-sky-600'
                         : freshness.state === 'live'
-                          ? 'bg-[#34F59B]'
-                          : 'bg-[#FBBF24]';
+                          ? 'bg-emerald-600'
+                          : 'bg-amber-500';
                       const borderAccent = isSelected
-                        ? 'border-[#00D4FF] shadow-[0_0_0_2px_rgba(0,212,255,0.35)]'
+                        ? 'border-sky-500 shadow-[0_0_0_2px_rgba(0,212,255,0.35)]'
                         : isSelf
-                          ? 'border-[#00D4FF]/80'
+                          ? 'border-sky-300'
                           : freshness.state === 'live'
-                            ? 'border-[#34F59B]/80'
-                            : 'border-[#FBBF24]/80';
+                            ? 'border-emerald-300'
+                            : 'border-amber-200';
 
                       return (
                         <AdvancedMarker
@@ -525,7 +525,7 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                         >
                           <div className="flex flex-col items-center select-none pointer-events-auto cursor-pointer">
                             <div
-                              className={`mb-1 flex items-center gap-1.5 rounded-md border bg-[#061325]/92 px-2 py-0.5 text-[11px] font-bold leading-tight text-[#F8FBFF] shadow-lg backdrop-blur-sm ${borderAccent}`}
+                              className={`mb-1 flex items-center gap-1.5 rounded-md border bg-white/95 px-2 py-0.5 text-[11px] font-bold leading-tight text-black shadow-lg backdrop-blur-sm ${borderAccent}`}
                             >
                               <span className={`h-2 w-2 shrink-0 rounded-full ${dotBgClass}`} />
                               <span className="max-w-[150px] truncate whitespace-nowrap">
@@ -549,7 +549,7 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                         pixelOffset={[0, -64]}
                         onCloseClick={() => setSelectedId(null)}
                       >
-                        <div className="max-w-[240px] space-y-1 text-[#061325] text-xs p-0.5">
+                        <div className="max-w-[240px] space-y-1 text-white text-xs p-0.5">
                           <p className="font-bold text-sm">{selectedLocation.name}</p>
                           {selectedLocation.phone && (
                             <p className="font-mono text-[11px] text-[#334155]">
@@ -580,13 +580,13 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
 
           {/* 3-Level Detailed Address Readout Card for Selected Pin */}
           {selectedLocation && (
-            <div className="rounded-xl border border-[#00D4FF]/40 bg-[#091322] p-4 space-y-3">
+            <div className="rounded-xl border border-sky-300 bg-slate-50 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="text-sm font-bold text-[#F8FBFF]">{selectedLocation.name}</h4>
+                    <h4 className="text-sm font-bold text-black">{selectedLocation.name}</h4>
                     {selectedLocation.code && (
-                      <span className="font-mono-num text-[11px] text-[#00D4FF]">
+                      <span className="font-mono-num text-[11px] text-black">
                         Code: {selectedLocation.code}
                       </span>
                     )}
@@ -596,8 +596,8 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                         <span
                           className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
                             f.state === 'live'
-                              ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#34F59B]'
-                              : 'border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]'
+                              ? 'border-emerald-300 bg-emerald-50 text-black'
+                              : 'border-amber-200 bg-amber-50 text-black'
                           }`}
                         >
                           {f.label}
@@ -606,7 +606,7 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                     })()}
                   </div>
                   {selectedLocation.phone && (
-                    <p className="font-mono-num text-xs text-[#9CB3D1] mt-0.5">
+                    <p className="font-mono-num text-xs text-black mt-0.5">
                       {selectedLocation.phone}
                     </p>
                   )}
@@ -617,7 +617,7 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                     type="button"
                     disabled={refreshingId === selectedLocation.memberId}
                     onClick={() => void handleRefreshAddress(selectedLocation)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-[11px] font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-black hover:border-sky-300 disabled:opacity-50 cursor-pointer"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${
@@ -630,7 +630,7 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                     href={buildGoogleMapsViewUrl(selectedLocation.lat, selectedLocation.lng)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-[11px] font-medium text-[#F8FBFF] hover:border-[#00D4FF]/60"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-black hover:border-sky-300"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span>Open in Maps</span>
@@ -642,7 +642,7 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                         void onDeleteLocation(selectedLocation.memberId);
                       }}
                       title="Remove saved location record"
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#FDA4AF] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-black cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Clear</span>
@@ -652,35 +652,35 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-3 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#00D4FF]">
+                <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-black">
                     <MapPin className="h-3.5 w-3.5" />
                     <span>1. Place / Area</span>
                   </div>
-                  <p className="text-xs font-medium text-[#F8FBFF] leading-snug">
+                  <p className="text-xs font-medium text-black leading-snug">
                     {selectedLocation.place || 'Not available — click Refresh Address'}
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-3 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#34F59B]">
+                <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-black">
                     <Route className="h-3.5 w-3.5" />
                     <span>2. Road / Street</span>
                   </div>
-                  <p className="text-xs font-medium text-[#F8FBFF] leading-snug">
+                  <p className="text-xs font-medium text-black leading-snug">
                     {selectedLocation.road || 'Unnamed road / click Refresh Address'}
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-3 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#FBBF24]">
+                <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-black">
                     <Navigation className="h-3.5 w-3.5" />
                     <span>3. Full Address &amp; GPS</span>
                   </div>
-                  <p className="text-xs text-[#F8FBFF] leading-snug">
+                  <p className="text-xs text-black leading-snug">
                     {selectedLocation.fullAddress}
                   </p>
-                  <p className="font-mono-num text-[10px] text-[#9CB3D1] pt-0.5">
+                  <p className="font-mono-num text-[10px] text-black pt-0.5">
                     {selectedLocation.lat.toFixed(6)}, {selectedLocation.lng.toFixed(6)} · ±
                     {Math.round(selectedLocation.accuracy)}m
                   </p>
@@ -691,19 +691,19 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
         </div>
 
         {/* Right Member List Column */}
-        <div className="rounded-xl border border-[#1E3352] bg-[#091322] flex flex-col overflow-hidden max-h-[580px]">
-          <div className="border-b border-[#1E3352] px-3.5 py-2.5 flex items-center justify-between">
-            <h4 className="text-xs font-bold text-[#F8FBFF]">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 flex flex-col overflow-hidden max-h-[580px]">
+          <div className="border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between">
+            <h4 className="text-xs font-bold text-black">
               Members ({filteredRows.length})
             </h4>
-            <span className="text-[10px] font-mono-num text-[#34F59B]">
+            <span className="text-[10px] font-mono-num text-black">
               {totalSharedCount} sharing
             </span>
           </div>
 
-          <div className="overflow-y-auto divide-y divide-[#1E3352] flex-1">
+          <div className="overflow-y-auto divide-y divide-slate-200 flex-1">
             {filteredRows.length === 0 ? (
-              <p className="p-5 text-center text-xs text-[#738BA8]">
+              <p className="p-5 text-center text-xs text-black">
                 No member matched your phone/name search.
               </p>
             ) : (
@@ -719,17 +719,17 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                   <div
                     key={row.id}
                     className={`p-3 space-y-1.5 transition-colors ${
-                      isSelected ? 'bg-[#132642]' : 'hover:bg-[#0E1B2E]'
+                      isSelected ? 'bg-sky-50' : 'hover:bg-white'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[#F8FBFF]">{name}</p>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#9CB3D1]">
-                          {code && <span className="font-mono-num text-[#00D4FF]">{code}</span>}
+                        <p className="truncate text-xs font-semibold text-black">{name}</p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-black">
+                          {code && <span className="font-mono-num text-black">{code}</span>}
                           {phone && (
                             <span className="inline-flex items-center gap-1 font-mono-num">
-                              <Phone className="h-3 w-3 text-[#738BA8]" />
+                              <Phone className="h-3 w-3 text-black" />
                               {phone}
                             </span>
                           )}
@@ -739,12 +739,12 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                       <span
                         className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold ${
                           freshness.state === 'live'
-                            ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#34F59B]'
+                            ? 'border-emerald-300 bg-emerald-50 text-black'
                             : freshness.state === 'recent'
-                              ? 'border-[#00D4FF]/40 bg-[#00D4FF]/10 text-[#00D4FF]'
+                              ? 'border-sky-300 bg-sky-50 text-black'
                               : freshness.state === 'stale'
-                                ? 'border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]'
-                                : 'border-[#243B5E] bg-[#070E1A] text-[#738BA8]'
+                                ? 'border-amber-200 bg-amber-50 text-black'
+                                : 'border-slate-200 bg-[#F8FAFC] text-black'
                         }`}
                       >
                         {freshness.label}
@@ -753,22 +753,22 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
 
                     {row.location && row.location.sharingEnabled ? (
                       <div className="space-y-1 pt-0.5">
-                        <p className="text-[11px] text-[#F8FBFF] truncate">
-                          <span className="text-[#00D4FF] font-semibold">Place:</span>{' '}
+                        <p className="text-[11px] text-black truncate">
+                          <span className="text-black font-semibold">Place:</span>{' '}
                           {row.location.place || 'GPS pin ready'}
                         </p>
-                        <p className="text-[11px] text-[#9CB3D1] truncate">
-                          <span className="text-[#34F59B] font-semibold">Road:</span>{' '}
+                        <p className="text-[11px] text-black truncate">
+                          <span className="text-black font-semibold">Road:</span>{' '}
                           {row.location.road || row.location.fullAddress}
                         </p>
                         <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <span className="font-mono-num text-[10px] text-[#738BA8]">
+                          <span className="font-mono-num text-[10px] text-black">
                             GPS ±{Math.round(row.location.accuracy)}m
                           </span>
                           <button
                             type="button"
                             onClick={() => focusLocation(row.location!, 17)}
-                            className="rounded border border-[#00D4FF]/40 bg-[#00D4FF]/10 px-2 py-0.5 text-[10px] font-semibold text-[#00D4FF] hover:bg-[#00D4FF]/20 cursor-pointer"
+                            className="rounded border border-sky-300 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-black hover:bg-sky-100 cursor-pointer"
                           >
                             View on Map
                           </button>
@@ -776,16 +776,16 @@ export const LiveLocationPanel: React.FC<LiveLocationPanelProps> = ({
                       </div>
                     ) : (
                       <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <span className="text-[10px] text-[#738BA8]">
+                        <span className="text-[10px] text-black">
                           GPS not shared from member&apos;s device
                         </span>
                         <button
                           type="button"
                           onClick={() => void handleCopyMemberShareLink(row.member, row.id)}
-                          className="inline-flex items-center gap-1 rounded border border-[#243B5E] bg-[#070E1A] px-2 py-0.5 text-[10px] font-medium text-[#9CB3D1] hover:text-[#00D4FF] hover:border-[#00D4FF]/50 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-medium text-black hover:text-black hover:border-sky-300 cursor-pointer"
                         >
                           {copiedKey === row.id ? (
-                            <Check className="h-2.5 w-2.5 text-[#34F59B]" />
+                            <Check className="h-2.5 w-2.5 text-black" />
                           ) : (
                             <Copy className="h-2.5 w-2.5" />
                           )}

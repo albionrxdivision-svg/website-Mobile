@@ -34,15 +34,15 @@ export const SlipPhotoModal: React.FC<SlipPhotoModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-xl border border-[#243B5E] bg-[#0B1628] overflow-hidden shadow-2xl"
+        className="w-full max-w-xl rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-[#1E3352] bg-[#070E1A] px-4 py-3">
-          <p className="truncate text-sm font-semibold text-[#F8FBFF]">{title}</p>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-[#F8FAFC] px-4 py-3">
+          <p className="truncate text-sm font-semibold text-black">{title}</p>
           <div className="flex items-center gap-2 shrink-0">
             <a
               href={dataUrl}
               download="deposit-slip.jpg"
-              className="inline-flex items-center gap-1 rounded-md border border-[#243B5E] bg-[#091322] px-2.5 py-1 text-xs font-medium text-[#D4E2F4] hover:text-[#00D4FF]"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-black hover:text-black"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Save</span>
@@ -51,13 +51,13 @@ export const SlipPhotoModal: React.FC<SlipPhotoModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close slip photo"
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-[#243B5E] bg-[#091322] text-[#9CB3D1] hover:text-[#F8FBFF] cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-black hover:text-black cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <div className="flex max-h-[75dvh] items-center justify-center bg-[#050B14] p-3 overflow-auto">
+        <div className="flex max-h-[75dvh] items-center justify-center bg-[#F8FAFC] p-3 overflow-auto">
           <img
             src={dataUrl}
             alt={title}
@@ -107,7 +107,7 @@ export const SlipPhotoCell: React.FC<SlipPhotoCellProps> = ({
         <button
           type="button"
           onClick={() => onOpenPhoto(photoUrl)}
-          className="group inline-flex items-center gap-1.5 rounded-md border border-[#243B5E] bg-[#091322] p-1 pr-2 hover:border-[#00D4FF] transition-colors cursor-pointer"
+          className="group inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 p-1 pr-2 hover:border-sky-500 transition-colors cursor-pointer"
           title="View Slip Photo"
         >
           <img
@@ -115,12 +115,12 @@ export const SlipPhotoCell: React.FC<SlipPhotoCellProps> = ({
             alt="Slip"
             className="h-7 w-7 rounded object-cover shrink-0"
           />
-          <span className="text-[11px] font-medium text-[#00D4FF] group-hover:underline">
+          <span className="text-[11px] font-medium text-black group-hover:underline">
             View
           </span>
         </button>
         {displayFallback && (
-          <span className="text-xs text-[#9CB3D1]">{displayFallback}</span>
+          <span className="text-xs text-black">{displayFallback}</span>
         )}
       </div>
     );
@@ -128,8 +128,8 @@ export const SlipPhotoCell: React.FC<SlipPhotoCellProps> = ({
 
   if (slipHash) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-[#9CB3D1]">
-        <ImageIcon className="h-3.5 w-3.5 text-[#738BA8]" />
+      <span className="inline-flex items-center gap-1 text-xs text-black">
+        <ImageIcon className="h-3.5 w-3.5 text-black" />
         <span>{displayFallback || 'Slip Photo'}</span>
       </span>
     );

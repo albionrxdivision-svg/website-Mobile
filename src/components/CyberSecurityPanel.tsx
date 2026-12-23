@@ -405,21 +405,21 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
 
   const scoreTone =
     securityScore.score >= 85
-      ? { text: 'text-[#34F59B]', bar: 'bg-[#34F59B]', border: 'border-[#34F59B]/40' }
+      ? { text: 'text-black', bar: 'bg-emerald-600', border: 'border-emerald-300' }
       : securityScore.score >= 65
-        ? { text: 'text-[#00D4FF]', bar: 'bg-[#00D4FF]', border: 'border-[#00D4FF]/40' }
+        ? { text: 'text-black', bar: 'bg-sky-600', border: 'border-sky-300' }
         : securityScore.score >= 45
-          ? { text: 'text-[#FBBF24]', bar: 'bg-[#FBBF24]', border: 'border-[#FBBF24]/40' }
-          : { text: 'text-[#FB7185]', bar: 'bg-[#FB7185]', border: 'border-[#FB7185]/40' };
+          ? { text: 'text-black', bar: 'bg-amber-500', border: 'border-amber-200' }
+          : { text: 'text-black', bar: 'bg-rose-600', border: 'border-rose-200' };
 
   const strengthColor =
     passwordStrength.score >= 85
-      ? 'bg-[#34F59B]'
+      ? 'bg-emerald-600'
       : passwordStrength.score >= 65
-        ? 'bg-[#00D4FF]'
+        ? 'bg-sky-600'
         : passwordStrength.score >= 40
-          ? 'bg-[#FBBF24]'
-          : 'bg-[#FB7185]';
+          ? 'bg-amber-500'
+          : 'bg-rose-600';
 
   const activeDefenses = [
     { label: 'Password Encryption', value: 'PBKDF2-SHA256 (210k rounds)' },
@@ -437,12 +437,12 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
       {/* Header & Logout */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#00D4FF]/35 bg-[#091322]">
-            <ShieldCheck className="h-5 w-5 text-[#00D4FF]" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-slate-50">
+            <ShieldCheck className="h-5 w-5 text-black" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-[#F8FBFF]">Cyber Security Center</h3>
-            <p className="text-xs text-[#9CB3D1]">
+            <h3 className="text-base font-bold text-black">Cyber Security Center</h3>
+            <p className="text-xs text-black">
               Multi-layer protection for Admin login, 2FA, brute-force blocking &amp; audit logs
             </p>
           </div>
@@ -450,7 +450,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
         <button
           type="button"
           onClick={onLockSession}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3.5 py-2 text-xs font-semibold text-[#FDA4AF] hover:bg-[#FB7185]/20 min-h-[38px] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-black hover:bg-rose-100 min-h-[38px] cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span>Logout &amp; Lock Now</span>
@@ -458,10 +458,10 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
       </div>
 
       {/* 1. Live Security Score Banner */}
-      <div className={`rounded-xl border ${scoreTone.border} bg-[#091322] p-4 space-y-3`}>
+      <div className={`rounded-xl border ${scoreTone.border} bg-slate-50 p-4 space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9CB3D1]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-black">
               Overall Security Score
             </p>
             <div className="flex items-baseline gap-2.5">
@@ -474,7 +474,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
             </div>
           </div>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-[#172842]">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
           <div
             className={`h-full rounded-full transition-all duration-300 ${scoreTone.bar}`}
             style={{ width: `${securityScore.score}%` }}
@@ -484,22 +484,22 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
           {securityScore.items.map((item) => (
             <div
               key={item.id}
-              className="flex items-start gap-2 rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-3 py-2"
+              className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
             >
               {item.passed ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34F59B] mt-0.5" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-black mt-0.5" />
               ) : (
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[#FBBF24] mt-0.5" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-black mt-0.5" />
               )}
               <div className="min-w-0">
-                <p className="text-xs font-medium text-[#F8FBFF] leading-snug">
+                <p className="text-xs font-medium text-black leading-snug">
                   {item.label}{' '}
-                  <span className="font-mono-num text-[10px] text-[#738BA8]">
+                  <span className="font-mono-num text-[10px] text-black">
                     (+{item.points})
                   </span>
                 </p>
                 {!item.passed && (
-                  <p className="text-[11px] text-[#9CB3D1] leading-snug mt-0.5">{item.hint}</p>
+                  <p className="text-[11px] text-black leading-snug mt-0.5">{item.hint}</p>
                 )}
               </div>
             </div>
@@ -508,15 +508,15 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
       </div>
 
       {/* 2. Admin Credentials & Strong Password Policy */}
-      <div className="rounded-xl border border-[#1E3352] bg-[#091322] p-4 space-y-4">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-[#00D4FF]" />
-            <h4 className="text-sm font-semibold text-[#F8FBFF]">
+            <KeyRound className="h-4 w-4 text-black" />
+            <h4 className="text-sm font-semibold text-black">
               Admin Login ID &amp; Strong Password
             </h4>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs text-[#9CB3D1] cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 text-xs text-black cursor-pointer select-none">
             <input
               type="checkbox"
               checked={cyberSecurityConfig.strongPasswordPolicyEnabled}
@@ -526,7 +526,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                   `Strong password policy turned ${e.target.checked ? 'ON' : 'OFF'}.`
                 )
               }
-              className="h-4 w-4 rounded border-[#243B5E] accent-[#00D4FF]"
+              className="h-4 w-4 rounded border-slate-200 accent-sky-600"
             />
             <span>Enforce Strong Password Policy</span>
           </label>
@@ -534,7 +534,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+            <label className="block text-[11px] font-medium text-black mb-1">
               Admin Login ID
             </label>
             <input
@@ -543,11 +543,11 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               value={loginIdInput}
               onChange={(e) => setLoginIdInput(e.target.value)}
               placeholder="rangpur"
-              className="w-full rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-2 font-mono-num text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono-num text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+            <label className="block text-[11px] font-medium text-black mb-1">
               New Password (Optional)
             </label>
             <div className="relative">
@@ -557,20 +557,20 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Leave blank to keep current"
-                className="w-full rounded-lg border border-[#243B5E] bg-[#0E1B2E] pl-3 pr-9 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                className="w-full rounded-lg border border-slate-200 bg-white pl-3 pr-9 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
               />
               <button
                 type="button"
                 onClick={() => setShowNewPassword((v) => !v)}
                 aria-label={showNewPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#738BA8] hover:text-[#F8FBFF] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-black hover:text-black cursor-pointer"
               >
                 {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-[#9CB3D1] mb-1">
+            <label className="block text-[11px] font-medium text-black mb-1">
               Confirm New Password
             </label>
             <input
@@ -579,20 +579,20 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-type new password"
-              className="w-full rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-2 text-sm text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
             />
           </div>
         </div>
 
         {newPassword.length > 0 && (
-          <div className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-3 space-y-2">
+          <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#9CB3D1]">Password Strength</span>
-              <span className="font-semibold text-[#F8FBFF]">
+              <span className="text-black">Password Strength</span>
+              <span className="font-semibold text-black">
                 {passwordStrength.label} ({passwordStrength.score}%)
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#172842]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div
                 className={`h-full rounded-full transition-all duration-200 ${strengthColor}`}
                 style={{ width: `${passwordStrength.score}%` }}
@@ -610,7 +610,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                 <span
                   key={c.text}
                   className={`inline-flex items-center gap-1 ${
-                    c.ok ? 'text-[#34F59B]' : 'text-[#738BA8]'
+                    c.ok ? 'text-black' : 'text-black'
                   }`}
                 >
                   <Check className={`h-3 w-3 ${c.ok ? 'opacity-100' : 'opacity-30'}`} />
@@ -626,7 +626,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
             type="button"
             disabled={savingCreds}
             onClick={() => void handleSaveCredentials()}
-            className="rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] disabled:opacity-60 min-h-[40px] cursor-pointer"
+            className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 min-h-[40px] cursor-pointer"
           >
             {savingCreds ? 'Saving...' : 'Save Admin Credentials'}
           </button>
@@ -635,28 +635,28 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
             <button
               type="button"
               onClick={() => setConfirmResetDefault(true)}
-              className="rounded-lg border border-[#FB7185]/40 px-3.5 py-2 text-xs font-medium text-[#FB7185] hover:bg-[#FB7185]/10 min-h-[40px] cursor-pointer"
+              className="rounded-lg border border-rose-200 px-3.5 py-2 text-xs font-medium text-black hover:bg-rose-50 min-h-[40px] cursor-pointer"
             >
               Reset Password to Default
             </button>
           )}
 
           {confirmResetDefault && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-1.5">
-              <span className="text-[11px] text-[#FDA4AF]">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5">
+              <span className="text-[11px] text-black">
                 Reset password to weak default &quot;rangpur&quot;?
               </span>
               <button
                 type="button"
                 onClick={() => void handleResetPasswordDefault()}
-                className="rounded bg-[#FB7185] px-2.5 py-1 text-[11px] font-semibold text-[#061325] cursor-pointer"
+                className="rounded bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
               >
                 Confirm
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmResetDefault(false)}
-                className="rounded border border-[#243B5E] px-2.5 py-1 text-[11px] text-[#9CB3D1] cursor-pointer"
+                className="rounded border border-slate-200 px-2.5 py-1 text-[11px] text-black cursor-pointer"
               >
                 Cancel
               </button>
@@ -664,20 +664,20 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
           )}
         </div>
 
-        {credError && <p className="text-xs text-[#FDA4AF]">{credError}</p>}
-        {credSuccess && <p className="text-xs text-[#34F59B]">{credSuccess}</p>}
+        {credError && <p className="text-xs text-black">{credError}</p>}
+        {credSuccess && <p className="text-xs text-black">{credSuccess}</p>}
       </div>
 
       {/* 3. Two-Factor Authentication (TOTP 2FA) */}
-      <div className="rounded-xl border border-[#1E3352] bg-[#091322] p-4 space-y-4">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Smartphone className="h-4 w-4 text-[#00D4FF]" />
+            <Smartphone className="h-4 w-4 text-black" />
             <div>
-              <h4 className="text-sm font-semibold text-[#F8FBFF]">
+              <h4 className="text-sm font-semibold text-black">
                 Two-Factor Authentication (2FA — Authenticator App)
               </h4>
-              <p className="text-[11px] text-[#9CB3D1]">
+              <p className="text-[11px] text-black">
                 Works with Google Authenticator, Authy, or Microsoft Authenticator (offline 6-digit code)
               </p>
             </div>
@@ -685,8 +685,8 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
           <span
             className={`text-xs font-bold px-2.5 py-1 rounded-md border ${
               cyberSecurityConfig.twoFactorEnabled
-                ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#34F59B]'
-                : 'border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]'
+                ? 'border-emerald-300 bg-emerald-50 text-black'
+                : 'border-amber-200 bg-amber-50 text-black'
             }`}
           >
             {cyberSecurityConfig.twoFactorEnabled ? '2FA ACTIVE' : '2FA OFF'}
@@ -695,10 +695,10 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
 
         {/* One-time freshly generated recovery codes */}
         {freshRecoveryCodes && (
-          <div className="rounded-lg border border-[#FBBF24]/45 bg-[#FBBF24]/10 p-3.5 space-y-3">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 space-y-3">
             <div className="flex items-start gap-2">
-              <AlertTriangle className="h-4 w-4 text-[#FBBF24] shrink-0 mt-0.5" />
-              <div className="text-xs text-[#FDE68A]">
+              <AlertTriangle className="h-4 w-4 text-black shrink-0 mt-0.5" />
+              <div className="text-xs text-black">
                 <p className="font-semibold">Save your 8 one-time Backup Recovery Codes now!</p>
                 <p className="text-[11px] text-[#FCD34D] mt-0.5">
                   Each code works once if you lose your phone. These codes are stored securely
@@ -710,7 +710,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               {freshRecoveryCodes.map((code) => (
                 <div
                   key={code}
-                  className="rounded border border-[#243B5E] bg-[#070E1A] px-2.5 py-1.5 text-center font-mono-num text-xs font-semibold text-[#F8FBFF]"
+                  className="rounded border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-center font-mono-num text-xs font-semibold text-black"
                 >
                   {code}
                 </div>
@@ -724,15 +724,15 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                   setCopiedCodes(true);
                   window.setTimeout(() => setCopiedCodes(false), 2000);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#F8FBFF] hover:border-[#00D4FF]/60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-black hover:border-sky-300 cursor-pointer"
               >
-                {copiedCodes ? <Check className="h-3.5 w-3.5 text-[#34F59B]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedCodes ? <Check className="h-3.5 w-3.5 text-black" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copiedCodes ? 'Copied' : 'Copy All'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleDownloadRecoveryCodes(freshRecoveryCodes)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-3 py-1.5 text-xs font-medium text-[#F8FBFF] hover:border-[#00D4FF]/60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-black hover:border-sky-300 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Download .txt</span>
@@ -740,7 +740,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setFreshRecoveryCodes(null)}
-                className="rounded-lg bg-[#00D4FF] px-3 py-1.5 text-xs font-semibold text-[#061325] cursor-pointer"
+                className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
               >
                 I Have Saved Them
               </button>
@@ -754,17 +754,17 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleStart2FASetup()}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] min-h-[40px] cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 min-h-[40px] cursor-pointer"
             >
               <Smartphone className="h-4 w-4" />
               <span>Enable Authenticator 2FA</span>
             </button>
-            {setupError && <p className="text-xs text-[#FDA4AF]">{setupError}</p>}
+            {setupError && <p className="text-xs text-black">{setupError}</p>}
           </div>
         )}
 
         {!cyberSecurityConfig.twoFactorEnabled && setupSecret && (
-          <div className="rounded-xl border border-[#00D4FF]/35 bg-[#0E1B2E] p-4 space-y-4">
+          <div className="rounded-xl border border-sky-300 bg-white p-4 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-4 items-center">
               <div className="mx-auto sm:mx-0 rounded-xl bg-white p-2.5 w-fit">
                 {setupQrDataUrl && (
@@ -777,19 +777,19 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               </div>
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <p className="text-xs font-semibold text-[#F8FBFF]">
+                  <p className="text-xs font-semibold text-black">
                     Step 1: Scan QR code in your Authenticator app
                   </p>
-                  <p className="text-[11px] text-[#9CB3D1]">
+                  <p className="text-[11px] text-black">
                     Generated 100% locally in your browser — never sent to any external QR website.
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-[#9CB3D1]">
+                  <p className="text-[11px] font-medium text-black">
                     Or enter this secret key manually:
                   </p>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 truncate rounded-lg border border-[#243B5E] bg-[#070E1A] px-2.5 py-2 font-mono-num text-xs text-[#00D4FF]">
+                    <code className="flex-1 truncate rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 font-mono-num text-xs text-black">
                       {setupSecret}
                     </code>
                     <button
@@ -799,15 +799,15 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                         setCopiedSecret(true);
                         window.setTimeout(() => setCopiedSecret(false), 1800);
                       }}
-                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#243B5E] bg-[#091322] px-2.5 text-xs text-[#F8FBFF] hover:border-[#00D4FF]/60 cursor-pointer"
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-black hover:border-sky-300 cursor-pointer"
                     >
-                      {copiedSecret ? <Check className="h-3.5 w-3.5 text-[#34F59B]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedSecret ? <Check className="h-3.5 w-3.5 text-black" /> : <Copy className="h-3.5 w-3.5" />}
                       <span>{copiedSecret ? 'Copied' : 'Copy'}</span>
                     </button>
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#F8FBFF]">
+                  <label className="block text-xs font-semibold text-black">
                     Step 2: Enter the 6-digit code to verify &amp; activate
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -818,25 +818,25 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                       value={setupVerifyCode}
                       onChange={(e) => setSetupVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="123456"
-                      className="w-36 rounded-lg border border-[#243B5E] bg-[#070E1A] px-3 py-2 text-center font-mono-num text-base tracking-widest text-[#F8FBFF] focus:border-[#00D4FF] focus:outline-none min-h-[42px]"
+                      className="w-36 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-center font-mono-num text-base tracking-widest text-black focus:border-sky-500 focus:outline-none min-h-[42px]"
                     />
                     <button
                       type="button"
                       disabled={setupBusy}
                       onClick={() => void handleConfirmEnable2FA()}
-                      className="rounded-lg bg-[#34F59B] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#5AF9B0] disabled:opacity-60 min-h-[42px] cursor-pointer"
+                      className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-[#5AF9B0] disabled:opacity-60 min-h-[42px] cursor-pointer"
                     >
                       {setupBusy ? 'Activating...' : 'Verify & Activate 2FA'}
                     </button>
                     <button
                       type="button"
                       onClick={handleCancel2FASetup}
-                      className="rounded-lg border border-[#243B5E] px-3 py-2 text-xs text-[#9CB3D1] hover:text-[#F8FBFF] min-h-[42px] cursor-pointer"
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-black hover:text-black min-h-[42px] cursor-pointer"
                     >
                       Cancel
                     </button>
                   </div>
-                  {setupError && <p className="text-xs text-[#FDA4AF]">{setupError}</p>}
+                  {setupError && <p className="text-xs text-black">{setupError}</p>}
                 </div>
               </div>
             </div>
@@ -846,10 +846,10 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
         {/* Active 2FA controls */}
         {cyberSecurityConfig.twoFactorEnabled && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-3.5 py-2.5">
-              <div className="text-xs text-[#9CB3D1]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
+              <div className="text-xs text-black">
                 Remaining backup recovery codes:{' '}
-                <span className="font-mono-num font-bold text-[#F8FBFF]">
+                <span className="font-mono-num font-bold text-black">
                   {cyberSecurityConfig.recoveryCodeHashes.length}
                 </span>
               </div>
@@ -862,7 +862,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     setRegenError('');
                     setRegenVerifyInput('');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#243B5E] bg-[#091322] px-3 py-1.5 text-xs font-medium text-[#F8FBFF] hover:border-[#00D4FF]/60 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-black hover:border-sky-300 cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>Regenerate Recovery Codes</span>
@@ -875,7 +875,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     setDisableError('');
                     setDisableVerifyInput('');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-1.5 text-xs font-medium text-[#FDA4AF] hover:bg-[#FB7185]/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-black hover:bg-rose-100 cursor-pointer"
                 >
                   <Unlock className="h-3.5 w-3.5" />
                   <span>Disable 2FA</span>
@@ -884,8 +884,8 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
             </div>
 
             {regenPromptOpen && (
-              <div className="rounded-lg border border-[#243B5E] bg-[#0E1B2E] p-3 space-y-2">
-                <p className="text-xs text-[#9CB3D1]">
+              <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+                <p className="text-xs text-black">
                   Confirm your identity (current Admin password OR live 6-digit 2FA code) to generate new recovery codes:
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -894,24 +894,24 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     value={regenVerifyInput}
                     onChange={(e) => setRegenVerifyInput(e.target.value)}
                     placeholder="Admin password or 6-digit code"
-                    className="flex-1 min-w-[200px] rounded-lg border border-[#243B5E] bg-[#070E1A] px-3 py-2 text-xs text-[#F8FBFF] min-h-[38px]"
+                    className="flex-1 min-w-[200px] rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs text-black min-h-[38px]"
                   />
                   <button
                     type="button"
                     disabled={regenBusy}
                     onClick={() => void handleRegenerateRecoveryCodes()}
-                    className="rounded-lg bg-[#00D4FF] px-3.5 py-1.5 text-xs font-semibold text-[#061325] cursor-pointer"
+                    className="rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
                   >
                     {regenBusy ? 'Checking...' : 'Generate New Codes'}
                   </button>
                 </div>
-                {regenError && <p className="text-xs text-[#FDA4AF]">{regenError}</p>}
+                {regenError && <p className="text-xs text-black">{regenError}</p>}
               </div>
             )}
 
             {disablePromptOpen && (
-              <div className="rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 p-3 space-y-2">
-                <p className="text-xs text-[#FDA4AF]">
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 space-y-2">
+                <p className="text-xs text-black">
                   Enter your current Admin password OR live 6-digit 2FA code to turn OFF 2FA:
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -920,18 +920,18 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     value={disableVerifyInput}
                     onChange={(e) => setDisableVerifyInput(e.target.value)}
                     placeholder="Admin password or 6-digit code"
-                    className="flex-1 min-w-[200px] rounded-lg border border-[#FB7185]/40 bg-[#070E1A] px-3 py-2 text-xs text-[#F8FBFF] min-h-[38px]"
+                    className="flex-1 min-w-[200px] rounded-lg border border-rose-200 bg-[#F8FAFC] px-3 py-2 text-xs text-black min-h-[38px]"
                   />
                   <button
                     type="button"
                     disabled={disableBusy}
                     onClick={() => void handleDisable2FA()}
-                    className="rounded-lg bg-[#FB7185] px-3.5 py-1.5 text-xs font-semibold text-[#061325] cursor-pointer"
+                    className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
                   >
                     {disableBusy ? 'Checking...' : 'Confirm Disable'}
                   </button>
                 </div>
-                {disableError && <p className="text-xs text-[#FDA4AF]">{disableError}</p>}
+                {disableError && <p className="text-xs text-black">{disableError}</p>}
               </div>
             )}
           </div>
@@ -939,21 +939,21 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
       </div>
 
       {/* 4. Brute-Force Protection, Auto-Lock & Privacy Shield */}
-      <div className="rounded-xl border border-[#1E3352] bg-[#091322] p-4 space-y-4">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
         <div className="flex items-center gap-2">
-          <Lock className="h-4 w-4 text-[#00D4FF]" />
-          <h4 className="text-sm font-semibold text-[#F8FBFF]">
+          <Lock className="h-4 w-4 text-black" />
+          <h4 className="text-sm font-semibold text-black">
             Brute-Force Lockout, Auto-Lock &amp; Privacy Shield
           </h4>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {/* Brute-force */}
-          <div className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-3.5 space-y-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-3">
             <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
               <div>
-                <p className="text-xs font-semibold text-[#F8FBFF]">Brute-Force Login Lockout</p>
-                <p className="text-[11px] text-[#9CB3D1]">
+                <p className="text-xs font-semibold text-black">Brute-Force Login Lockout</p>
+                <p className="text-[11px] text-black">
                   Locks sign-in progressively after repeated wrong attempts (up to 4x duration)
                 </p>
               </div>
@@ -966,13 +966,13 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     `Brute-force protection turned ${e.target.checked ? 'ON' : 'OFF'}.`
                   )
                 }
-                className="h-4 w-4 rounded border-[#243B5E] accent-[#00D4FF]"
+                className="h-4 w-4 rounded border-slate-200 accent-sky-600"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] text-[#9CB3D1] mb-1">Max Failed Attempts</label>
+                <label className="block text-[11px] text-black mb-1">Max Failed Attempts</label>
                 <select
                   value={cyberSecurityConfig.maxFailedAttempts}
                   onChange={(e) =>
@@ -981,7 +981,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                       `Max failed login attempts set to ${e.target.value}.`
                     )
                   }
-                  className="w-full rounded-lg border border-[#243B5E] bg-[#070E1A] px-2.5 py-2 text-xs text-[#F8FBFF]"
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 text-xs text-black"
                 >
                   <option value={3}>3 attempts (Strict)</option>
                   <option value={5}>5 attempts (Recommended)</option>
@@ -989,7 +989,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-[#9CB3D1] mb-1">Lockout Duration</label>
+                <label className="block text-[11px] text-black mb-1">Lockout Duration</label>
                 <select
                   value={cyberSecurityConfig.lockoutMinutes}
                   onChange={(e) =>
@@ -998,7 +998,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                       `Lockout duration set to ${e.target.value} minutes.`
                     )
                   }
-                  className="w-full rounded-lg border border-[#243B5E] bg-[#070E1A] px-2.5 py-2 text-xs text-[#F8FBFF]"
+                  className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 text-xs text-black"
                 >
                   <option value={5}>5 minutes</option>
                   <option value={15}>15 minutes (Recommended)</option>
@@ -1008,16 +1008,16 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1E3352] pt-2.5 text-[11px]">
-              <span className="text-[#9CB3D1]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 text-[11px]">
+              <span className="text-black">
                 {lockoutState.isLocked ? (
-                  <span className="font-semibold text-[#FB7185]">
+                  <span className="font-semibold text-black">
                     Locked ({formatRemainingLockout(lockoutState.remainingMs)} remaining)
                   </span>
                 ) : (
                   <>
                     Failed attempts:{' '}
-                    <span className="font-mono-num font-semibold text-[#F8FBFF]">
+                    <span className="font-mono-num font-semibold text-black">
                       {lockoutState.failedAttempts}
                     </span>
                   </>
@@ -1031,7 +1031,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     setLockoutState(getLoginLockoutState());
                     refreshAuditLog();
                   }}
-                  className="rounded border border-[#243B5E] bg-[#091322] px-2.5 py-1 text-[11px] font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 cursor-pointer"
+                  className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-black hover:border-sky-300 cursor-pointer"
                 >
                   Clear Lockout
                 </button>
@@ -1040,9 +1040,9 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
           </div>
 
           {/* Session & Privacy */}
-          <div className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] p-3.5 space-y-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-[#F8FBFF] mb-1">
+              <label className="block text-xs font-semibold text-black mb-1">
                 Inactivity Auto-Lock Timer
               </label>
               <select
@@ -1053,7 +1053,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     `Inactivity auto-lock set to ${e.target.value === '0' ? 'OFF' : `${e.target.value}m`}.`
                   )
                 }
-                className="w-full rounded-lg border border-[#243B5E] bg-[#070E1A] px-2.5 py-2 text-xs text-[#F8FBFF]"
+                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-2 text-xs text-black"
               >
                 <option value={0}>Off (Manual logout only)</option>
                 <option value={10}>10 minutes (Strict)</option>
@@ -1066,8 +1066,8 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
 
             <label className="flex items-center justify-between gap-2 pt-1 cursor-pointer select-none">
               <div>
-                <p className="text-xs font-semibold text-[#F8FBFF]">Privacy Blur Shield</p>
-                <p className="text-[11px] text-[#9CB3D1]">
+                <p className="text-xs font-semibold text-black">Privacy Blur Shield</p>
+                <p className="text-[11px] text-black">
                   Automatically blurs screen when you switch tab or minimize window
                 </p>
               </div>
@@ -1080,14 +1080,14 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     `Privacy blur shield turned ${e.target.checked ? 'ON' : 'OFF'}.`
                   )
                 }
-                className="h-4 w-4 rounded border-[#243B5E] accent-[#00D4FF]"
+                className="h-4 w-4 rounded border-slate-200 accent-sky-600"
               />
             </label>
 
             <label className="flex items-center justify-between gap-2 pt-1 cursor-pointer select-none">
               <div>
-                <p className="text-xs font-semibold text-[#F8FBFF]">Tamper-Evident Audit Log</p>
-                <p className="text-[11px] text-[#9CB3D1]">
+                <p className="text-xs font-semibold text-black">Tamper-Evident Audit Log</p>
+                <p className="text-[11px] text-black">
                   Records security events in a SHA-256 hash chain
                 </p>
               </div>
@@ -1100,7 +1100,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                     undefined
                   )
                 }
-                className="h-4 w-4 rounded border-[#243B5E] accent-[#00D4FF]"
+                className="h-4 w-4 rounded border-slate-200 accent-sky-600"
               />
             </label>
           </div>
@@ -1108,10 +1108,10 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
       </div>
 
       {/* 5. Active Built-In Defenses Status */}
-      <div className="rounded-xl border border-[#1E3352] bg-[#091322] p-4 space-y-3">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[#34F59B]" />
-          <h4 className="text-sm font-semibold text-[#F8FBFF]">
+          <ShieldCheck className="h-4 w-4 text-black" />
+          <h4 className="text-sm font-semibold text-black">
             Active Server &amp; Application Defenses
           </h4>
         </div>
@@ -1119,28 +1119,28 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
           {activeDefenses.map((d) => (
             <div
               key={d.label}
-              className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-3 py-2 space-y-0.5"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 space-y-0.5"
             >
               <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#34F59B] shrink-0" />
-                <p className="text-[11px] font-semibold text-[#F8FBFF] truncate">{d.label}</p>
+                <CheckCircle2 className="h-3.5 w-3.5 text-black shrink-0" />
+                <p className="text-[11px] font-semibold text-black truncate">{d.label}</p>
               </div>
-              <p className="text-[10px] text-[#9CB3D1] leading-snug">{d.value}</p>
+              <p className="text-[10px] text-black leading-snug">{d.value}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* 6. Tamper-Evident Security Activity Log */}
-      <div className="rounded-xl border border-[#1E3352] bg-[#091322] p-4 space-y-3">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-[#00D4FF]" />
+            <FileText className="h-4 w-4 text-black" />
             <div>
-              <h4 className="text-sm font-semibold text-[#F8FBFF]">
+              <h4 className="text-sm font-semibold text-black">
                 Security Activity Log ({auditEntries.length})
               </h4>
-              <p className="text-[11px] text-[#9CB3D1]">
+              <p className="text-[11px] text-black">
                 Hash-chained records detect any manual tampering or deletion in storage
               </p>
             </div>
@@ -1149,7 +1149,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleVerifyAuditIntegrity()}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-[11px] font-medium text-[#00D4FF] hover:border-[#00D4FF]/60 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-black hover:border-sky-300 cursor-pointer"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>Verify Integrity</span>
@@ -1158,7 +1158,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               type="button"
               disabled={auditEntries.length === 0}
               onClick={handleExportAuditLog}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#243B5E] bg-[#0E1B2E] px-2.5 py-1.5 text-[11px] font-medium text-[#F8FBFF] hover:border-[#00D4FF]/60 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-black hover:border-sky-300 disabled:opacity-40 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export JSON</span>
@@ -1167,7 +1167,7 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClearLog(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#FDA4AF] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-black cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Clear</span>
@@ -1178,14 +1178,14 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleClearAuditLog}
-                  className="rounded bg-[#FB7185] px-2 py-1 text-[11px] font-semibold text-[#061325] cursor-pointer"
+                  className="rounded bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
                 >
                   Confirm Clear
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClearLog(false)}
-                  className="rounded border border-[#243B5E] px-2 py-1 text-[11px] text-[#9CB3D1] cursor-pointer"
+                  className="rounded border border-slate-200 px-2 py-1 text-[11px] text-black cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1198,8 +1198,8 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
           <div
             className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
               integrityResult.valid
-                ? 'border-[#34F59B]/40 bg-[#34F59B]/10 text-[#34F59B]'
-                : 'border-[#FB7185]/40 bg-[#FB7185]/10 text-[#FDA4AF]'
+                ? 'border-emerald-300 bg-emerald-50 text-black'
+                : 'border-rose-200 bg-rose-50 text-black'
             }`}
           >
             {integrityResult.valid ? (
@@ -1221,18 +1221,18 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
         )}
 
         {auditEntries.length === 0 ? (
-          <p className="rounded-lg border border-[#1E3352] bg-[#0E1B2E] px-3 py-4 text-center text-xs text-[#738BA8]">
+          <p className="rounded-lg border border-slate-200 bg-white px-3 py-4 text-center text-xs text-black">
             No security events recorded yet. Sign-in attempts, 2FA updates, and settings changes will appear here.
           </p>
         ) : (
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-[#1E3352] bg-[#0E1B2E] divide-y divide-[#1E3352]">
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-200">
             {[...auditEntries].reverse().map((entry) => {
               const sevClass =
                 entry.severity === 'critical'
-                  ? 'text-[#FB7185] border-[#FB7185]/40 bg-[#FB7185]/10'
+                  ? 'text-black border-rose-200 bg-rose-50'
                   : entry.severity === 'warning'
-                    ? 'text-[#FBBF24] border-[#FBBF24]/40 bg-[#FBBF24]/10'
-                    : 'text-[#00D4FF] border-[#00D4FF]/35 bg-[#00D4FF]/10';
+                    ? 'text-black border-amber-200 bg-amber-50'
+                    : 'text-black border-sky-300 bg-sky-50';
               return (
                 <div
                   key={entry.id}
@@ -1245,13 +1245,13 @@ export const CyberSecurityPanel: React.FC<CyberSecurityPanelProps> = ({
                       >
                         {entry.type}
                       </span>
-                      <span className="text-[#F8FBFF]">{entry.detail}</span>
+                      <span className="text-black">{entry.detail}</span>
                     </div>
-                    <p className="font-mono-num text-[10px] text-[#657D9D]">
+                    <p className="font-mono-num text-[10px] text-black">
                       Hash: {entry.entryHash.slice(0, 14)}…
                     </p>
                   </div>
-                  <span className="font-mono-num text-[10px] text-[#738BA8] shrink-0">
+                  <span className="font-mono-num text-[10px] text-black shrink-0">
                     {new Date(entry.timestampMs).toLocaleString()}
                   </span>
                 </div>

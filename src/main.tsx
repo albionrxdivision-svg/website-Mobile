@@ -271,11 +271,11 @@ class AppErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div
-          className="min-h-screen bg-[#070E1A] text-[#F8FBFF] flex items-center justify-center p-4"
+          className="min-h-screen bg-[#F8FAFC] text-slate-900 flex items-center justify-center p-4"
           style={{
             minHeight: '100vh',
-            backgroundColor: '#070E1A',
-            color: '#F8FBFF',
+            backgroundColor: '#F8FAFC',
+            color: '#0F172A',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -284,19 +284,19 @@ class AppErrorBoundary extends React.Component<
           }}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-[#1E3352] bg-[#0E1B2E] p-6 text-center space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center space-y-4 shadow-xl"
             style={{
               width: '100%',
               maxWidth: '420px',
               borderRadius: '16px',
-              border: '1px solid #1E3352',
-              backgroundColor: '#0E1B2E',
+              border: '1px solid #E2E8F0',
+              backgroundColor: '#FFFFFF',
               padding: '24px',
               textAlign: 'center',
             }}
           >
-            <h1 className="text-lg font-bold text-[#F8FBFF]">RANGPUR DEPOT</h1>
-            <p className="text-xs text-[#9CB3D1] leading-relaxed" style={{ margin: '12px 0' }}>
+            <h1 className="text-lg font-bold text-slate-900">RANGPUR DEPOT</h1>
+            <p className="text-xs text-slate-500 leading-relaxed" style={{ margin: '12px 0' }}>
               {this.state.message || 'Please reload to open the app cleanly in this browser.'}
             </p>
             <button
@@ -304,10 +304,10 @@ class AppErrorBoundary extends React.Component<
               onClick={() => {
                 void clearRuntimeCaches().finally(() => window.location.reload());
               }}
-              className="inline-flex items-center justify-center rounded-lg bg-[#00D4FF] px-4 py-2 text-xs font-semibold text-[#061325] hover:bg-[#38E1FF] cursor-pointer"
+              className="inline-flex items-center justify-center rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 cursor-pointer"
               style={{
-                backgroundColor: '#00D4FF',
-                color: '#061325',
+                backgroundColor: '#0284C7',
+                color: '#FFFFFF',
                 borderRadius: '8px',
                 padding: '10px 16px',
                 fontWeight: 600,
