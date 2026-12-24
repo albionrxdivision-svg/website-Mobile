@@ -710,15 +710,15 @@ const HeaderEditButton: React.FC<HeaderEditButtonProps> = ({
     <button
       type="button"
       onClick={() => onEditColumn(field)}
-      title={`Edit ${label}`}
-      aria-label={`Edit ${label}`}
-      className={`no-print mt-1 inline-flex h-[18px] w-[18px] items-center justify-center rounded border transition-colors cursor-pointer ${
+      title={`Update ${label}`}
+      aria-label={`Update ${label}`}
+      className={`no-print mt-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-md border shadow-2xs transition-colors cursor-pointer ${
         isActive
-          ? 'border-sky-700 bg-sky-600 text-white'
-          : 'border-slate-300 bg-slate-100 text-slate-700 hover:border-sky-600 hover:bg-sky-50 hover:text-sky-700'
+          ? 'border-blue-700 bg-blue-600 text-white'
+          : 'border-blue-300 bg-blue-50 text-blue-700 hover:border-blue-600 hover:bg-blue-600 hover:text-white'
       }`}
     >
-      <Pencil className="h-2.5 w-2.5" />
+      <Pencil className="h-3 w-3" />
     </button>
   );
 };

@@ -62,7 +62,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   return (
     <aside
       aria-label="Dashboard sidebar navigation"
-      className="no-print hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-60 md:flex-col z-40 border-r border-slate-200 bg-white"
+      className="no-print hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-60 md:flex-col z-40 border-r border-slate-200 bg-white text-slate-900 shadow-xs"
     >
       {/* Brand Block */}
       <div className="flex h-[56px] shrink-0 items-center border-b border-slate-200 px-5">
@@ -71,9 +71,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
           onClick={() => window.location.reload()}
           title="Refresh app"
           aria-label="Refresh RANGPUR DEPOT"
-          className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 group"
+          className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 group"
         >
-          <span className="block text-base font-bold tracking-tight text-black group-hover:text-black transition-colors whitespace-nowrap">
+          <span className="block text-base font-bold tracking-tight text-blue-700 group-hover:text-blue-800 transition-colors whitespace-nowrap">
             RANGPUR DEPOT
           </span>
         </button>
@@ -89,10 +89,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               type="button"
               data-sidebar-tab={id}
               onClick={() => onSelectTab(id)}
-              className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+              className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 isActive
-                  ? 'bg-sky-50 text-black font-semibold border border-sky-200'
-                  : 'text-black border border-transparent hover:bg-slate-50 hover:text-black'
+                  ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-200'
+                  : 'text-slate-700 border border-transparent hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
@@ -100,7 +100,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 <span className="truncate">{label}</span>
               </span>
               {id === 'ledger' && pendingDepositCount > 0 && (
-                <span className="font-mono-num text-xs font-bold text-black shrink-0">
+                <span
+                  className={`font-mono-num text-xs font-bold shrink-0 rounded-full px-1.5 py-0.5 ${
+                    isActive ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-700'
+                  }`}
+                >
                   {pendingDepositCount}
                 </span>
               )}
@@ -110,11 +114,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       </nav>
 
       {/* Footer Actions */}
-      <div className="shrink-0 border-t border-slate-200 bg-slate-50/60 p-3">
+      <div className="shrink-0 border-t border-slate-200 bg-slate-50/70 p-3">
         <button
           type="button"
           onClick={onLogout}
-          className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-black hover:bg-rose-50 transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-200/70 hover:text-slate-900 transition-colors cursor-pointer"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           <span className="truncate">Logout</span>
