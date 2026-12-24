@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, PenTool, Printer, Upload } from 'lucide-react';
+import { Check, Download, PenTool, Pencil, Printer, Upload, X } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -8,7 +8,11 @@ import {
   EMPTY_STOCK_ROW_VALUES,
   INITIAL_DEC26_RANGPUR_ROWS,
 } from '../data/depotStockCatalog';
-import { parseStockUploadFile, StockUploadPatch } from '../utils/stockSheetParser';
+import {
+  EditableStockField,
+  parseStockUploadFile,
+  StockUploadPatch,
+} from '../utils/stockSheetParser';
 import {
   ClosingSignatureModal,
   renderHandwrittenDateDataUrl,
@@ -22,9 +26,12 @@ interface ClosingDepotStockReportProps {
   onSheetPrefsChange?: () => void;
   defaultMonthKey?: string;
   defaultDepot?: string;
+  monthKey?: string;
+  onChangeMonthKey?: (monthKey: string) => void;
+  dataVersion?: number;
 }
 
-interface StoredClosingReport {
+export interface StoredClosingReport {
   date?: string;
   rows: Record<string, Partial<DepotStockRowValues>>;
 }
@@ -162,15 +169,14 @@ function normalizeRowValues(
   row: Partial<DepotStockRowValues>
 ): Partial<DepotStockRowValues> {
   const safe = normalizeFactoryToSample(row);
-  const opening = Number(safe.openingStock);
-  const nextOpening = Number.isFinite(opening) ? opening : 0;
+  const sw = Number(safe.softwareStock);
   return {
     ...safe,
-    softwareStock: nextOpening,
+    softwareStock: Number.isFinite(sw) ? sw : 0,
   };
 }
 
-function readClosingReport(monthKey: string, depot: string): StoredClosingReport {
+export function readClosingReport(monthKey: string, depot: string): StoredClosingReport {
   const key = getStorageKey(monthKey, depot);
   try {
     const raw = localStorage.getItem(key);
@@ -182,10 +188,7 @@ function readClosingReport(monthKey: string, depot: string): StoredClosingReport
       for (const [slKey, row] of Object.entries(rawRows)) {
         if (!row || typeof row !== 'object') continue;
         const nextRow = normalizeRowValues(row);
-        if (
-          Number(row.factoryToDepot) < 0 ||
-          (Number(row.softwareStock) || 0) !== (Number(nextRow.openingStock) || 0)
-        ) {
+        if (Number(row.factoryToDepot) < 0) {
           migrated = true;
         }
         normalizedRows[slKey] = nextRow;
@@ -218,7 +221,7 @@ function readClosingReport(monthKey: string, depot: string): StoredClosingReport
   };
 }
 
-function writeClosingReport(monthKey: string, depot: string, data: StoredClosingReport): void {
+export function writeClosingReport(monthKey: string, depot: string, data: StoredClosingReport): void {
   const key = getStorageKey(monthKey, depot);
   try {
     // Strip zero-only rows so local/cloud storage stays very compact
@@ -257,10 +260,12 @@ export function applyClosingStockUpload(
   for (const [slKey, rawPatch] of Object.entries(updates)) {
     const { sampleDelta, ...patch } = rawPatch;
     const prev = nextRows[slKey] || {};
-    const merged: Partial<DepotStockRowValues> = {
-      ...prev,
-      ...patch,
-    };
+    const merged: Partial<DepotStockRowValues> = { ...prev };
+    for (const [field, val] of Object.entries(patch) as Array<[keyof DepotStockRowValues, number | undefined]>) {
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        merged[field] = (Number(merged[field]) || 0) + val;
+      }
+    }
     if (typeof sampleDelta === 'number' && sampleDelta > 0) {
       merged.sample = (Number(merged.sample) || 0) + sampleDelta;
     }
@@ -278,7 +283,7 @@ function computeRowMetrics(v: DepotStockRowValues) {
   const receivedSum = v.openingStock + v.factoryToDepot + v.marketReturns + v.depotReceived;
   const deductionSum = v.sales + v.damageExpiry + v.depotTransfer + v.sample;
   const totalNet = receivedSum - deductionSum;
-  const softwareStock = v.openingStock;
+  const softwareStock = v.softwareStock;
   const diff = totalNet - softwareStock;
   const physicalSum = v.physical + v.physicalDamageExpiry + v.physicalOthers;
   const physicalDiff = totalNet - physicalSum;
@@ -671,7 +676,62 @@ const StockColGroup: React.FC = () => (
   </colgroup>
 );
 
-const StockTableHeadRows: React.FC = () => (
+const STOCK_FIELD_LABELS: Record<EditableStockField, string> = {
+  valueTpVat: 'Value (TP+VAT)',
+  openingStock: 'Opening Stock',
+  factoryToDepot: 'Factory To Depot',
+  marketReturns: 'Market Returns',
+  depotReceived: 'Depot Received',
+  sales: 'Sales',
+  damageExpiry: 'Damage & Date Expiry',
+  depotTransfer: 'Depot Transfer',
+  sample: 'Sample',
+  softwareStock: 'Software Stock',
+  physical: 'Physical',
+  physicalDamageExpiry: 'Damage / Expiry (Physical)',
+  physicalOthers: 'Others (Physical)',
+};
+
+interface HeaderEditButtonProps {
+  field: EditableStockField;
+  activeEditField?: EditableStockField | null;
+  onEditColumn?: (field: EditableStockField) => void;
+}
+
+const HeaderEditButton: React.FC<HeaderEditButtonProps> = ({
+  field,
+  activeEditField,
+  onEditColumn,
+}) => {
+  if (!onEditColumn) return null;
+  const isActive = activeEditField === field;
+  const label = STOCK_FIELD_LABELS[field];
+  return (
+    <button
+      type="button"
+      onClick={() => onEditColumn(field)}
+      title={`Edit ${label}`}
+      aria-label={`Edit ${label}`}
+      className={`no-print mt-1 inline-flex h-[18px] w-[18px] items-center justify-center rounded border transition-colors cursor-pointer ${
+        isActive
+          ? 'border-sky-700 bg-sky-600 text-white'
+          : 'border-slate-300 bg-slate-100 text-slate-700 hover:border-sky-600 hover:bg-sky-50 hover:text-sky-700'
+      }`}
+    >
+      <Pencil className="h-2.5 w-2.5" />
+    </button>
+  );
+};
+
+interface StockTableHeadRowsProps {
+  activeEditField?: EditableStockField | null;
+  onEditColumn?: (field: EditableStockField) => void;
+}
+
+const StockTableHeadRows: React.FC<StockTableHeadRowsProps> = ({
+  activeEditField = null,
+  onEditColumn,
+}) => (
   <>
     {/* Group header row */}
     <tr className="h-[28px] text-black font-bold">
@@ -705,13 +765,20 @@ const StockTableHeadRows: React.FC = () => (
       </th>
       <th
         rowSpan={2}
-        className="bg-white border-b border-r border-slate-800 px-1 py-1.5 text-center align-middle"
+        className={`border-b border-r border-slate-800 px-1 py-1.5 text-center align-middle ${
+          activeEditField === 'valueTpVat' ? 'bg-sky-50' : 'bg-white'
+        }`}
       >
-        Value
-        <br />
-        (TP+
-        <br />
-        VAT)
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Value
+            <br />
+            (TP+
+            <br />
+            VAT)
+          </span>
+          <HeaderEditButton field="valueTpVat" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
       <th
         colSpan={4}
@@ -737,11 +804,18 @@ const StockTableHeadRows: React.FC = () => (
       </th>
       <th
         rowSpan={2}
-        className="bg-white border-b border-r border-slate-800 px-1 py-1.5 text-center align-middle"
+        className={`border-b border-r border-slate-800 px-1 py-1.5 text-center align-middle ${
+          activeEditField === 'softwareStock' ? 'bg-sky-50' : 'bg-white'
+        }`}
       >
-        Software
-        <br />
-        Stock
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Software
+            <br />
+            Stock
+          </span>
+          <HeaderEditButton field="softwareStock" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
       <th
         rowSpan={2}
@@ -768,106 +842,303 @@ const StockTableHeadRows: React.FC = () => (
     </tr>
     {/* Sub-header row */}
     <tr className="text-black font-bold text-[10px]">
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Opening
-        <br />
-        Stock
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'openingStock' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Opening
+            <br />
+            Stock
+          </span>
+          <HeaderEditButton field="openingStock" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Factory
-        <br />
-        To Depot
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'factoryToDepot' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Factory
+            <br />
+            To Depot
+          </span>
+          <HeaderEditButton field="factoryToDepot" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Market
-        <br />
-        Returns
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'marketReturns' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Market
+            <br />
+            Returns
+          </span>
+          <HeaderEditButton field="marketReturns" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Depot
-        <br />
-        Received
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'depotReceived' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Depot
+            <br />
+            Received
+          </span>
+          <HeaderEditButton field="depotReceived" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Sales
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'sales' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>Sales</span>
+          <HeaderEditButton field="sales" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Damage
-        <br />
-        &amp; Date
-        <br />
-        Expiry
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'damageExpiry' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Damage
+            <br />
+            &amp; Date
+            <br />
+            Expiry
+          </span>
+          <HeaderEditButton field="damageExpiry" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Depot
-        <br />
-        Transfer
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'depotTransfer' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Depot
+            <br />
+            Transfer
+          </span>
+          <HeaderEditButton field="depotTransfer" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Sample
+      <th
+        className={`border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'sample' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>Sample</span>
+          <HeaderEditButton field="sample" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="sticky right-[190px] z-20 bg-white border-b border-l border-r border-slate-800 px-1 py-1 text-center align-middle shadow-[-2px_0_4px_rgba(15,23,42,0.08)]">
-        Physical
+      <th
+        className={`sticky right-[190px] z-20 border-b border-l border-r border-slate-800 px-1 py-1 text-center align-middle shadow-[-2px_0_4px_rgba(15,23,42,0.08)] ${
+          activeEditField === 'physical' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>Physical</span>
+          <HeaderEditButton field="physical" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="sticky right-[128px] z-20 bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Damage
-        <br />
-        / Expiry
+      <th
+        className={`sticky right-[128px] z-20 border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'physicalDamageExpiry' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>
+            Damage
+            <br />
+            / Expiry
+          </span>
+          <HeaderEditButton field="physicalDamageExpiry" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
-      <th className="sticky right-[74px] z-20 bg-white border-b border-r border-slate-800 px-1 py-1 text-center align-middle">
-        Others
+      <th
+        className={`sticky right-[74px] z-20 border-b border-r border-slate-800 px-1 py-1 text-center align-middle ${
+          activeEditField === 'physicalOthers' ? 'bg-sky-50' : 'bg-white'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center leading-tight">
+          <span>Others</span>
+          <HeaderEditButton field="physicalOthers" activeEditField={activeEditField} onEditColumn={onEditColumn} />
+        </div>
       </th>
     </tr>
   </>
 );
 
-const NUMERIC_INPUT_BASE =
-  'w-full bg-transparent text-center font-mono-num text-[11px] text-black focus:bg-sky-50 focus:outline-none focus:ring-1 focus:ring-sky-500 px-1 py-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
+const READONLY_CELL_BASE =
+  'border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black select-text';
+
+type GrandTotalsData = DepotStockRowValues & {
+  totalNet: number;
+  diff: number;
+  physicalDiff: number;
+};
+
+const StockGrandTotalRow: React.FC<{ grandTotals: GrandTotalsData }> = ({ grandTotals }) => (
+  <tr className="bg-slate-100 font-bold text-black">
+    <td
+      colSpan={4}
+      className="sticky left-0 z-20 bg-slate-100 border-t-2 border-r border-slate-800 px-2 py-1.5 text-center"
+    >
+      Grand Total
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {grandTotals.valueTpVat ? fmtTotal(grandTotals.valueTpVat) : ''}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.openingStock)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.factoryToDepot)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.marketReturns)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.depotReceived)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.sales)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.damageExpiry)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.depotTransfer)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.sample)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.totalNet)}
+    </td>
+    <td className="bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.softwareStock)}
+    </td>
+    <td
+      className={`bg-red-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num font-bold ${
+        grandTotals.diff !== 0 ? 'text-red-600' : 'text-red-700'
+      }`}
+    >
+      {fmtTotal(grandTotals.diff)}
+    </td>
+    <td className="sticky right-[190px] z-20 w-[58px] min-w-[58px] max-w-[58px] bg-slate-100 border-t-2 border-l border-r border-t-slate-800 border-l-slate-800 border-r-slate-800 px-1 py-1.5 text-center font-mono-num shadow-[-2px_0_4px_rgba(15,23,42,0.08)]">
+      {fmtTotal(grandTotals.physical)}
+    </td>
+    <td className="sticky right-[128px] z-20 w-[62px] min-w-[62px] max-w-[62px] bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.physicalDamageExpiry)}
+    </td>
+    <td className="sticky right-[74px] z-20 w-[54px] min-w-[54px] max-w-[54px] bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
+      {fmtTotal(grandTotals.physicalOthers)}
+    </td>
+    <td
+      className={`sticky right-0 z-20 w-[74px] min-w-[74px] max-w-[74px] bg-red-100 border-t-2 border-slate-800 px-1 py-1.5 text-center font-mono-num font-bold ${
+        grandTotals.physicalDiff !== 0 ? 'text-red-600' : 'text-red-700'
+      }`}
+    >
+      {fmtTotal(grandTotals.physicalDiff)}
+    </td>
+  </tr>
+);
 
 export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = ({
   adjResetNonce = 0,
   onSheetPrefsChange,
   defaultMonthKey,
   defaultDepot = 'Rangpur',
+  monthKey: controlledMonthKey,
+  onChangeMonthKey,
+  dataVersion = 0,
 }) => {
-  const [monthKey, setMonthKey] = useState<string>(defaultMonthKey || getDefaultClosingMonthKey());
+  const [internalMonthKey, setInternalMonthKey] = useState<string>(
+    defaultMonthKey || getDefaultClosingMonthKey()
+  );
+  const monthKey = controlledMonthKey || internalMonthKey;
+  const setMonthKey = (next: string) => {
+    if (onChangeMonthKey) {
+      onChangeMonthKey(next);
+    } else {
+      setInternalMonthKey(next);
+    }
+  };
   const depot = defaultDepot;
-  const [report, setReport] = useState<StoredClosingReport>(() => readClosingReport(defaultMonthKey || getDefaultClosingMonthKey(), defaultDepot));
+  const [report, setReport] = useState<StoredClosingReport>(() =>
+    readClosingReport(monthKey, defaultDepot)
+  );
   const [signatures, setSignatures] = useState<SignatureMap>(() => readClosingSignatures());
   const [sigDates, setSigDates] = useState<SignatureDateMap>(() => readClosingSignatureDates());
   const [activeSigRole, setActiveSigRole] = useState<SignatureRole | null>(null);
+  const [activeEditField, setActiveEditField] = useState<EditableStockField | null>(null);
+  const [isEditingDate, setIsEditingDate] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const columnFileInputRef = useRef<HTMLInputElement | null>(null);
   const headerScrollRef = useRef<HTMLDivElement | null>(null);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
-  const syncingScrollRef = useRef<'header' | 'body' | null>(null);
+  const footerScrollRef = useRef<HTMLDivElement | null>(null);
+  const syncingScrollRef = useRef<'header' | 'body' | 'footer' | null>(null);
 
-  const handleHeaderScroll = () => {
-    if (syncingScrollRef.current === 'body') return;
-    if (!headerScrollRef.current || !bodyScrollRef.current) return;
-    syncingScrollRef.current = 'header';
-    bodyScrollRef.current.scrollLeft = headerScrollRef.current.scrollLeft;
+  const syncHorizontalScroll = (source: 'header' | 'body' | 'footer') => {
+    if (syncingScrollRef.current && syncingScrollRef.current !== source) return;
+    const refs = {
+      header: headerScrollRef.current,
+      body: bodyScrollRef.current,
+      footer: footerScrollRef.current,
+    };
+    const sourceEl = refs[source];
+    if (!sourceEl) return;
+    syncingScrollRef.current = source;
+    const nextLeft = sourceEl.scrollLeft;
+    if (source !== 'header' && refs.header) refs.header.scrollLeft = nextLeft;
+    if (source !== 'body' && refs.body) refs.body.scrollLeft = nextLeft;
+    if (source !== 'footer' && refs.footer) refs.footer.scrollLeft = nextLeft;
     requestAnimationFrame(() => {
       syncingScrollRef.current = null;
     });
   };
 
-  const handleBodyScroll = () => {
-    if (syncingScrollRef.current === 'header') return;
-    if (!headerScrollRef.current || !bodyScrollRef.current) return;
-    syncingScrollRef.current = 'body';
-    headerScrollRef.current.scrollLeft = bodyScrollRef.current.scrollLeft;
-    requestAnimationFrame(() => {
-      syncingScrollRef.current = null;
-    });
-  };
+  const handleHeaderScroll = () => syncHorizontalScroll('header');
+  const handleBodyScroll = () => syncHorizontalScroll('body');
+  const handleFooterScroll = () => syncHorizontalScroll('footer');
 
   useEffect(() => {
     setReport(readClosingReport(monthKey, depot));
     setSignatures(readClosingSignatures());
     setSigDates(readClosingSignatureDates());
-  }, [monthKey, depot, adjResetNonce]);
+  }, [monthKey, depot, adjResetNonce, dataVersion]);
+
+  useEffect(() => {
+    const handleStockUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ monthKey?: string; depot?: string }>).detail;
+      if (!detail || (detail.monthKey === monthKey && (!detail.depot || detail.depot === depot))) {
+        setReport(readClosingReport(monthKey, depot));
+      }
+    };
+    window.addEventListener('rangpur-depot-stock-updated', handleStockUpdate);
+    return () => window.removeEventListener('rangpur-depot-stock-updated', handleStockUpdate);
+  }, [monthKey, depot]);
 
   const handleSaveSignature = (
     role: SignatureRole,
@@ -897,53 +1168,6 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     writeClosingSignatureDates(nextDates);
     onSheetPrefsChange?.();
     setActiveSigRole(null);
-  };
-
-  const updateCell = (sl: number, field: keyof DepotStockRowValues, rawVal: string) => {
-    const cleaned = rawVal.trim();
-    const num = cleaned === '' ? 0 : Number.parseFloat(cleaned);
-    const safeNum = Number.isFinite(num) ? num : 0;
-    const slKey = String(sl);
-    const updatedRow: Partial<DepotStockRowValues> = {
-      ...(report.rows[slKey] || {}),
-      [field]: safeNum,
-    };
-    if (field === 'openingStock') {
-      updatedRow.softwareStock = safeNum;
-    }
-    const nextRows: Record<string, Partial<DepotStockRowValues>> = {
-      ...report.rows,
-      [slKey]: updatedRow,
-    };
-    const next: StoredClosingReport = {
-      date: report.date || defaultDateForMonth(monthKey),
-      rows: nextRows,
-    };
-    setReport(next);
-    // Defer persistence while user is mid-typing a negative Factory To Depot value
-    if (field === 'factoryToDepot' && safeNum < 0) {
-      return;
-    }
-    writeClosingReport(monthKey, depot, next);
-    onSheetPrefsChange?.();
-  };
-
-  const commitFactoryToDepot = (sl: number) => {
-    const slKey = String(sl);
-    const existing = report.rows[slKey];
-    if (!existing) return;
-    if (Number(existing.factoryToDepot) >= 0) return;
-    const nextRows: Record<string, Partial<DepotStockRowValues>> = {
-      ...report.rows,
-      [slKey]: normalizeFactoryToSample(existing),
-    };
-    const next: StoredClosingReport = {
-      date: report.date || defaultDateForMonth(monthKey),
-      rows: nextRows,
-    };
-    setReport(next);
-    writeClosingReport(monthKey, depot, next);
-    onSheetPrefsChange?.();
   };
 
   const updateDate = (nextDate: string) => {
@@ -1047,6 +1271,59 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     }
   };
 
+  const handleColumnUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeEditField) return;
+    const field = activeEditField;
+    const label = STOCK_FIELD_LABELS[field];
+    setIsUploading(true);
+    setUploadStatus(null);
+    try {
+      const res = await parseStockUploadFile(file, { targetField: field });
+      if (res.matchedCount === 0) {
+        setUploadStatus({
+          kind: 'err',
+          text: `${label} আপডেটের জন্য ফাইলে মিল থাকা কোনো product/মান পাওয়া যায়নি।`,
+        });
+      } else {
+        const next = applyClosingStockUpload(monthKey, depot, res.updates);
+        setReport(next);
+        onSheetPrefsChange?.();
+        const extra =
+          res.unmatchedNames.length > 0
+            ? ` · ${res.unmatchedNames.length} skipped`
+            : '';
+        setUploadStatus({
+          kind: 'ok',
+          text: `${label}: ${res.matchedCount} product added (summed)${extra}`,
+        });
+        setActiveEditField(null);
+      }
+    } catch (err) {
+      setUploadStatus({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Upload failed.',
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const activeColumnStats = useMemo(() => {
+    if (!activeEditField) return { filledCount: 0, total: 0 };
+    let filledCount = 0;
+    let total = 0;
+    for (const prod of DEPOT_STOCK_PRODUCTS) {
+      const val = Number(report.rows[String(prod.sl)]?.[activeEditField] ?? 0);
+      if (Number.isFinite(val) && val !== 0) {
+        filledCount += 1;
+        total += val;
+      }
+    }
+    return { filledCount, total };
+  }, [activeEditField, report.rows]);
+
   return (
     <div className="stock-print-sheet w-full border-b border-slate-200 bg-white overflow-visible print:border-0 print:shadow-none print:rounded-none print:bg-white">
       {/* Frozen Top Card: Toolbar + Excel Report Header */}
@@ -1136,13 +1413,47 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
           </p>
           <div className="mt-1 sm:mt-0 sm:absolute sm:right-4 sm:bottom-2 flex items-center gap-1 text-[11px] font-bold text-black">
             <span>Date :</span>
-            <input
-              type="text"
-              value={report.date ?? defaultDateForMonth(monthKey)}
-              onChange={(e) => updateDate(e.target.value)}
-              aria-label="Report date"
-              className="w-[82px] rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-center text-[11px] font-bold text-black focus:border-sky-600 focus:bg-white focus:outline-none"
-            />
+            {isEditingDate ? (
+              <>
+                <input
+                  type="text"
+                  value={report.date ?? defaultDateForMonth(monthKey)}
+                  onChange={(e) => updateDate(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === 'Escape') {
+                      setIsEditingDate(false);
+                    }
+                  }}
+                  autoFocus
+                  aria-label="Report date"
+                  className="w-[82px] rounded border border-sky-600 bg-white px-1.5 py-0.5 text-center text-[11px] font-bold text-black focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsEditingDate(false)}
+                  title="Done editing date"
+                  aria-label="Done editing date"
+                  className="no-print inline-flex h-[20px] w-[20px] items-center justify-center rounded border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                >
+                  <Check className="h-3 w-3" />
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="px-1 py-0.5 text-[11px] font-bold text-black tabular-nums">
+                  {report.date ?? defaultDateForMonth(monthKey)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingDate(true)}
+                  title="Edit report date"
+                  aria-label="Edit report date"
+                  className="no-print inline-flex h-[18px] w-[18px] items-center justify-center rounded border border-slate-300 bg-slate-100 text-slate-700 hover:border-sky-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
+                >
+                  <Pencil className="h-2.5 w-2.5" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -1159,7 +1470,12 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
             >
               <StockColGroup />
               <thead>
-                <StockTableHeadRows />
+                <StockTableHeadRows
+                  activeEditField={activeEditField}
+                  onEditColumn={(field) => {
+                    setActiveEditField(field);
+                  }}
+                />
               </thead>
             </table>
           </div>
@@ -1197,111 +1513,78 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                   <td className="border-b border-r border-slate-700 px-1 py-0.5 text-center text-black whitespace-nowrap">
                     {product.packSize}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.valueTpVat)}
-                      onChange={(e) => updateCell(product.sl, 'valueTpVat', e.target.value)}
-                      aria-label={`${product.name} Value (TP+VAT)`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'valueTpVat' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.valueTpVat)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.openingStock)}
-                      onChange={(e) => updateCell(product.sl, 'openingStock', e.target.value)}
-                      aria-label={`${product.name} Opening Stock`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'openingStock' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.openingStock)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.factoryToDepot)}
-                      onChange={(e) => updateCell(product.sl, 'factoryToDepot', e.target.value)}
-                      onBlur={() => commitFactoryToDepot(product.sl)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          commitFactoryToDepot(product.sl);
-                          (e.target as HTMLInputElement).blur();
-                        }
-                      }}
-                      aria-label={`${product.name} Factory To Depot`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'factoryToDepot' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.factoryToDepot)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.marketReturns)}
-                      onChange={(e) => updateCell(product.sl, 'marketReturns', e.target.value)}
-                      aria-label={`${product.name} Market Returns`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'marketReturns' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.marketReturns)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.depotReceived)}
-                      onChange={(e) => updateCell(product.sl, 'depotReceived', e.target.value)}
-                      aria-label={`${product.name} Depot Received`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'depotReceived' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.depotReceived)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.sales)}
-                      onChange={(e) => updateCell(product.sl, 'sales', e.target.value)}
-                      aria-label={`${product.name} Sales`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'sales' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.sales)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.damageExpiry)}
-                      onChange={(e) => updateCell(product.sl, 'damageExpiry', e.target.value)}
-                      aria-label={`${product.name} Damage & Date Expiry`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'damageExpiry' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.damageExpiry)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.depotTransfer)}
-                      onChange={(e) => updateCell(product.sl, 'depotTransfer', e.target.value)}
-                      aria-label={`${product.name} Depot Transfer`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'depotTransfer' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.depotTransfer)}
                   </td>
-                  <td className="border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.sample)}
-                      onChange={(e) => updateCell(product.sl, 'sample', e.target.value)}
-                      aria-label={`${product.name} Sample`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`${READONLY_CELL_BASE} ${
+                      activeEditField === 'sample' ? 'bg-sky-50/70' : ''
+                    }`}
+                  >
+                    {fmtCell(values.sample)}
                   </td>
                   <td className="border-b border-r border-slate-700 bg-slate-50 px-1 py-0.5 text-center font-mono-num font-bold text-black">
                     {fmtTotal(metrics.totalNet)}
                   </td>
                   <td
-                    className="border-b border-r border-slate-700 bg-slate-50 px-1 py-0.5 text-center font-mono-num text-black"
-                    title="Auto-synced with Opening Stock"
+                    className={`border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-black ${
+                      activeEditField === 'softwareStock' ? 'bg-sky-50/70' : 'bg-slate-50'
+                    }`}
                   >
-                    {fmtCell(values.openingStock)}
+                    {fmtCell(values.softwareStock)}
                   </td>
                   <td
                     className={`border-b border-r border-slate-700 bg-red-50 px-1 py-0.5 text-center font-mono-num font-bold ${
@@ -1310,35 +1593,32 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                   >
                     {fmtTotal(metrics.diff)}
                   </td>
-                  <td className="sticky right-[190px] z-20 w-[58px] min-w-[58px] max-w-[58px] bg-white group-hover:bg-slate-50 border-b border-l border-r border-l-slate-800 border-b-slate-700 border-r-slate-700 p-0 shadow-[-2px_0_4px_rgba(15,23,42,0.08)]">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.physical)}
-                      onChange={(e) => updateCell(product.sl, 'physical', e.target.value)}
-                      aria-label={`${product.name} Physical`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`sticky right-[190px] z-20 w-[58px] min-w-[58px] max-w-[58px] border-b border-l border-r border-l-slate-800 border-b-slate-700 border-r-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black shadow-[-2px_0_4px_rgba(15,23,42,0.08)] ${
+                      activeEditField === 'physical'
+                        ? 'bg-sky-50'
+                        : 'bg-white group-hover:bg-slate-50'
+                    }`}
+                  >
+                    {fmtCell(values.physical)}
                   </td>
-                  <td className="sticky right-[128px] z-20 w-[62px] min-w-[62px] max-w-[62px] bg-white group-hover:bg-slate-50 border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.physicalDamageExpiry)}
-                      onChange={(e) => updateCell(product.sl, 'physicalDamageExpiry', e.target.value)}
-                      aria-label={`${product.name} Physical Damage / Expiry`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`sticky right-[128px] z-20 w-[62px] min-w-[62px] max-w-[62px] border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black ${
+                      activeEditField === 'physicalDamageExpiry'
+                        ? 'bg-sky-50'
+                        : 'bg-white group-hover:bg-slate-50'
+                    }`}
+                  >
+                    {fmtCell(values.physicalDamageExpiry)}
                   </td>
-                  <td className="sticky right-[74px] z-20 w-[54px] min-w-[54px] max-w-[54px] bg-white group-hover:bg-slate-50 border-b border-r border-slate-700 p-0">
-                    <input
-                      type="number"
-                      step="any"
-                      value={fmtCell(values.physicalOthers)}
-                      onChange={(e) => updateCell(product.sl, 'physicalOthers', e.target.value)}
-                      aria-label={`${product.name} Physical Others`}
-                      className={NUMERIC_INPUT_BASE}
-                    />
+                  <td
+                    className={`sticky right-[74px] z-20 w-[54px] min-w-[54px] max-w-[54px] border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black ${
+                      activeEditField === 'physicalOthers'
+                        ? 'bg-sky-50'
+                        : 'bg-white group-hover:bg-slate-50'
+                    }`}
+                  >
+                    {fmtCell(values.physicalOthers)}
                   </td>
                   <td
                     className={`sticky right-0 z-20 w-[74px] min-w-[74px] max-w-[74px] border-b border-slate-700 bg-red-50 px-1 py-0.5 text-center font-mono-num font-bold ${
@@ -1357,73 +1637,29 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 </tr>
               )}
             </tbody>
-            <tfoot className="sticky bottom-0 z-30 print:static">
-              <tr className="bg-slate-100 font-bold text-black">
-                <td
-                  colSpan={4}
-                  className="sticky bottom-0 left-0 z-50 bg-slate-100 border-t-2 border-r border-slate-800 px-2 py-1.5 text-center"
-                >
-                  Grand Total
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {grandTotals.valueTpVat ? fmtTotal(grandTotals.valueTpVat) : ''}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.openingStock)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.factoryToDepot)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.marketReturns)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.depotReceived)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.sales)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.damageExpiry)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.depotTransfer)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.sample)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.totalNet)}
-                </td>
-                <td className="sticky bottom-0 z-30 bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.softwareStock)}
-                </td>
-                <td
-                  className={`sticky bottom-0 z-30 bg-red-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num font-bold ${
-                    grandTotals.diff !== 0 ? 'text-red-600' : 'text-red-700'
-                  }`}
-                >
-                  {fmtTotal(grandTotals.diff)}
-                </td>
-                <td className="sticky bottom-0 right-[190px] z-50 w-[58px] min-w-[58px] max-w-[58px] bg-slate-100 border-t-2 border-l border-r border-t-slate-800 border-l-slate-800 border-r-slate-800 px-1 py-1.5 text-center font-mono-num shadow-[-2px_0_4px_rgba(15,23,42,0.08)]">
-                  {fmtTotal(grandTotals.physical)}
-                </td>
-                <td className="sticky bottom-0 right-[128px] z-50 w-[62px] min-w-[62px] max-w-[62px] bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.physicalDamageExpiry)}
-                </td>
-                <td className="sticky bottom-0 right-[74px] z-50 w-[54px] min-w-[54px] max-w-[54px] bg-slate-100 border-t-2 border-r border-slate-800 px-1 py-1.5 text-center font-mono-num">
-                  {fmtTotal(grandTotals.physicalOthers)}
-                </td>
-                <td
-                  className={`sticky bottom-0 right-0 z-50 w-[74px] min-w-[74px] max-w-[74px] bg-red-100 border-t-2 border-slate-800 px-1 py-1.5 text-center font-mono-num font-bold ${
-                    grandTotals.physicalDiff !== 0 ? 'text-red-600' : 'text-red-700'
-                  }`}
-                >
-                  {fmtTotal(grandTotals.physicalDiff)}
-                </td>
-              </tr>
+            <tfoot className="hidden print:table-footer-group">
+              <StockGrandTotalRow grandTotals={grandTotals} />
             </tfoot>
           </table>
+        </div>
+
+        {/* Permanently Frozen Grand Total Bar (synced horizontally with header & body) */}
+        <div className="no-print sticky bottom-[60px] md:bottom-0 z-30 bg-white shadow-[0_-4px_12px_rgba(15,23,42,0.08)]">
+          <div
+            ref={footerScrollRef}
+            onScroll={handleFooterScroll}
+            className="overflow-x-auto border-b border-l border-r border-slate-800 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <table
+              style={{ minWidth: `${STOCK_TABLE_MIN_WIDTH}px` }}
+              className="w-full table-fixed border-separate border-spacing-0 text-[11px] leading-tight"
+            >
+              <StockColGroup />
+              <tfoot>
+                <StockGrandTotalRow grandTotals={grandTotals} />
+              </tfoot>
+            </table>
+          </div>
         </div>
 
         {/* Attachment Notes & Signatures Centered Beside It */}
@@ -1489,6 +1725,91 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
           </div>
         </div>
       </div>
+
+      {activeEditField && (
+        <div
+          className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Update ${STOCK_FIELD_LABELS[activeEditField]}`}
+          onClick={() => {
+            setActiveEditField(null);
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <div className="min-w-0">
+                <h4 className="text-sm font-bold text-black">
+                  {STOCK_FIELD_LABELS[activeEditField]}
+                </h4>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  {depot} · {formatMonthLabel(monthKey)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveEditField(null);
+                }}
+                aria-label="Close"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="px-4 py-3.5 space-y-3">
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
+                <div>
+                  <p className="text-[10px] font-medium text-slate-600">Filled Products</p>
+                  <p className="font-mono-num text-sm font-bold text-black">
+                    {activeColumnStats.filledCount} / {DEPOT_STOCK_PRODUCTS.length}
+                  </p>
+                </div>
+                <div className="border-l border-slate-200">
+                  <p className="text-[10px] font-medium text-slate-600">Column Total</p>
+                  <p className="font-mono-num text-sm font-bold text-black">
+                    {fmtTotal(activeColumnStats.total)}
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-slate-700">
+                ম্যানুয়াল ডাটা এন্ট্রি বন্ধ আছে। শুধুমাত্র Excel / CSV ফাইল আপলোড করে{' '}
+                <span className="font-semibold text-black">
+                  {STOCK_FIELD_LABELS[activeEditField]}
+                </span>{' '}
+                কলামটি আপডেট করা যাবে।
+              </p>
+
+              <input
+                ref={columnFileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                onChange={handleColumnUploadFile}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                disabled={isUploading}
+                onClick={() => columnFileInputRef.current?.click()}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-sky-600 bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer transition-colors"
+              >
+                <Upload className={`h-4 w-4 ${isUploading ? 'animate-pulse' : ''}`} />
+                <span>
+                  {isUploading
+                    ? 'Uploading...'
+                    : `Upload Excel / CSV (${STOCK_FIELD_LABELS[activeEditField]})`}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {activeSigRole && (
         <ClosingSignatureModal

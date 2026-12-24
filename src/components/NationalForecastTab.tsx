@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { Member, MemberTakaJoma, MonthlySalesRecord } from '../types/depot';
 import {
@@ -377,6 +378,8 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
   const [roleFilter, setRoleFilter] = useState<RoleFilterValue>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+  const [editingRowKey, setEditingRowKey] = useState<string | null>(null);
+  const [rowDraft, setRowDraft] = useState<string>('');
   const [showDayWise, setShowDayWise] = useState(true);
   const [forecastConfig, setForecastConfig] = useState<StoredForecastConfig>(() =>
     readStoredForecast(activeMonth)
@@ -388,6 +391,8 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     const loaded = readStoredForecast(activeMonth);
     setForecastConfig(loaded);
     setGrowthDraft(String(loaded.growthPct || 0));
+    setEditingRowKey(null);
+    setRowDraft('');
   }, [activeMonth, adjResetNonce]);
 
   const persistForecast = (next: StoredForecastConfig) => {
@@ -415,6 +420,22 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       nextTargets[rowKey] = Math.round(num);
     }
     persistForecast({ ...forecastConfig, targets: nextTargets });
+  };
+
+  const handleStartRowEdit = (row: ForecastDisplayRow) => {
+    setEditingRowKey(row.rowKey);
+    setRowDraft(row.forecast > 0 ? String(Math.round(row.forecast)) : '');
+  };
+
+  const handleSaveRowEdit = (rowKey: string) => {
+    handleTargetChange(rowKey, rowDraft);
+    setEditingRowKey(null);
+    setRowDraft('');
+  };
+
+  const handleCancelRowEdit = () => {
+    setEditingRowKey(null);
+    setRowDraft('');
   };
 
   const handleResetMonth = () => {
@@ -975,11 +996,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     const lines: string[] = [];
     lines.push(
       [
-        'Depot',
-        'Area',
         'Code',
         'Employee Name',
         'Role',
+        'Area',
+        'Depot',
         `Last Month (${formatDisplayMonth(prevMonth)})`,
         'Forecast Target',
         ...activeDays.map((d) => d.label),
@@ -994,11 +1015,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       const rem = row.forecast - row.collection;
       lines.push(
         [
-          row.depotLabel,
-          row.area,
           row.code,
           row.name,
           row.roleKey !== 'OTHER' ? ROLE_STYLES[row.roleKey].label : row.designation,
+          row.area,
+          row.depotLabel,
           Math.round(row.prevSales),
           Math.round(row.forecast),
           ...activeDays.map((d) => Math.round(row.dailyCollections[d.day] || 0)),
@@ -1013,9 +1034,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     lines.push(
       [
         'NATIONAL TOTAL',
-        '',
-        '',
         `${displayedStaffCount} Staff`,
+        '',
+        '',
         '',
         Math.round(totals.prevSales),
         Math.round(totals.forecast),
@@ -1041,11 +1062,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     const dayStartCol = 7;
     const dayEndCol = dayStartCol + activeDays.length;
     const headers = [
-      'Depot',
-      'Area',
       'Code',
       'Employee Name',
       'Role',
+      'Area',
+      'Depot',
       'Last Month',
       'Forecast',
       ...activeDays.map((d) => d.label),
@@ -1054,11 +1075,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       'Ach. %',
     ];
     const colWidths = [
-      96,
-      118,
       72,
       196,
       72,
+      118,
+      96,
       98,
       100,
       ...activeDays.map(() => 74),
@@ -1161,11 +1182,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
       const rem = row.forecast - row.collection;
       const cells = [
-        row.depotLabel,
-        row.area,
         row.code,
         row.name,
         isNamedLeader ? style.label : isDepotSub || isAreaSub ? row.designation : style.label,
+        row.area,
+        row.depotLabel,
         fmtNum(row.prevSales),
         fmtNum(row.forecast),
         ...activeDays.map((d) => {
@@ -1193,13 +1214,13 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         }
         const rightAlign = cIdx >= 5;
         ctx.textAlign = rightAlign ? 'right' : 'left';
-        if (isNamedLeader && (cIdx === 3 || cIdx === 4)) {
+        if (isNamedLeader && (cIdx === 1 || cIdx === 2)) {
           ctx.fillStyle = style.canvasNameColor;
         } else if (isDepotSub && !isNamedLeader) {
           ctx.fillStyle = '#7DD3FC';
         } else if (isAreaSub && !isNamedLeader) {
           ctx.fillStyle = '#6EE7B7';
-        } else if (cIdx === 3) {
+        } else if (cIdx === 1) {
           ctx.fillStyle = style.canvasNameColor;
         } else if (cIdx === 6) {
           ctx.fillStyle = '#00D4FF';
@@ -1226,9 +1247,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
     const footerCells = [
       'TOTAL',
-      '',
-      '',
       `${displayedStaffCount} Staff`,
+      '',
+      '',
       '',
       fmtNum(totals.prevSales),
       fmtNum(totals.forecast),
@@ -1416,9 +1437,21 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                     <tr className="bg-slate-50 text-black">
                       <th
                         rowSpan={2}
-                        className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]"
+                        className="sticky top-0 left-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-slate-50 border-b border-r border-slate-200 px-2 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
-                        Depot
+                        Code
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 left-[68px] z-30 w-[176px] min-w-[176px] max-w-[176px] bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
+                      >
+                        Employee Name
+                      </th>
+                      <th
+                        rowSpan={2}
+                        className="sticky top-0 left-[244px] z-30 w-[72px] min-w-[72px] max-w-[72px] bg-slate-50 border-b border-r border-slate-200 px-2 py-2 text-center whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.18)]"
+                      >
+                        Role
                       </th>
                       <th
                         rowSpan={2}
@@ -1428,21 +1461,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                       </th>
                       <th
                         rowSpan={2}
-                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
-                      >
-                        Code
-                      </th>
-                      <th
-                        rowSpan={2}
                         className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
-                        Employee Name
-                      </th>
-                      <th
-                        rowSpan={2}
-                        className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
-                      >
-                        Role
+                        Depot
                       </th>
                       <th
                         rowSpan={2}
@@ -1454,7 +1475,25 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                         rowSpan={2}
                         className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2 text-right text-black whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]"
                       >
-                        Forecast
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <span>Forecast</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRowKey(null);
+                              setIsEditing((v) => !v);
+                            }}
+                            title={isEditing ? 'Done editing Forecast' : 'Edit all Forecast targets'}
+                            aria-label={isEditing ? 'Done editing Forecast' : 'Edit all Forecast targets'}
+                            className={`inline-flex h-5 w-5 items-center justify-center rounded border transition-colors cursor-pointer ${
+                              isEditing
+                                ? 'border-sky-500 bg-sky-100 text-sky-700'
+                                : 'border-slate-300 bg-white text-slate-600 hover:border-sky-500 hover:bg-sky-50 hover:text-sky-700'
+                            }`}
+                          >
+                            {isEditing ? <Check className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
+                          </button>
+                        </div>
                       </th>
                       <th
                         colSpan={monthDays.length}
@@ -1498,26 +1537,44 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                   </>
                 ) : (
                   <tr className="bg-slate-50 text-black">
-                    <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-left whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.4)]">
-                      Depot
+                    <th className="sticky top-0 left-0 z-30 w-[68px] min-w-[68px] max-w-[68px] bg-slate-50 border-b border-r border-slate-200 px-2 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Code
+                    </th>
+                    <th className="sticky top-0 left-[68px] z-30 w-[176px] min-w-[176px] max-w-[176px] bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
+                      Employee Name
+                    </th>
+                    <th className="sticky top-0 left-[244px] z-30 w-[72px] min-w-[72px] max-w-[72px] bg-slate-50 border-b border-r border-slate-200 px-2 py-2.5 text-center whitespace-nowrap shadow-[2px_2px_6px_rgba(0,0,0,0.18)]">
+                      Role
                     </th>
                     <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Area
                     </th>
-                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                      Code
-                    </th>
                     <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-left whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                      Employee Name
-                    </th>
-                    <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2 py-2.5 text-center whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                      Role
+                      Depot
                     </th>
                     <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                       Last Month
                     </th>
                     <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right text-black whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
-                      Forecast
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <span>Forecast</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRowKey(null);
+                            setIsEditing((v) => !v);
+                          }}
+                          title={isEditing ? 'Done editing Forecast' : 'Edit all Forecast targets'}
+                          aria-label={isEditing ? 'Done editing Forecast' : 'Edit all Forecast targets'}
+                          className={`inline-flex h-5 w-5 items-center justify-center rounded border transition-colors cursor-pointer ${
+                            isEditing
+                              ? 'border-sky-500 bg-sky-100 text-sky-700'
+                              : 'border-slate-300 bg-white text-slate-600 hover:border-sky-500 hover:bg-sky-50 hover:text-sky-700'
+                          }`}
+                        >
+                          {isEditing ? <Check className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
+                        </button>
+                      </div>
                     </th>
                     <th className="sticky top-0 right-[164px] z-30 w-[100px] min-w-[100px] max-w-[100px] bg-slate-50 border-b border-l border-r border-slate-200 px-2.5 py-2.5 text-right text-black whitespace-nowrap shadow-[-2px_2px_6px_rgba(0,0,0,0.45)]">
                       Collection
@@ -1554,33 +1611,38 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                         {isNamedLeader ? (
                           <>
                             <td
-                              className={`sticky left-0 z-10 border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
+                              className={`sticky left-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-r border-slate-200 px-2 py-2 font-mono-num text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
                             >
-                              {row.depotLabel}
-                            </td>
-                            <td className="border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap">
-                              {row.area} ({row.memberCount})
-                            </td>
-                            <td className="border-b border-r border-slate-200 px-2 py-2 font-mono-num text-black whitespace-nowrap">
                               {row.code}
                             </td>
                             <td
-                              className={`border-b border-r border-slate-200 px-2.5 py-2 whitespace-nowrap ${style.nameClass}`}
+                              title={row.name}
+                              className={`sticky left-[68px] z-10 w-[176px] min-w-[176px] max-w-[176px] border-b border-r border-slate-200 px-2.5 py-2 truncate whitespace-nowrap ${style.stickyBgClass} ${style.nameClass}`}
                             >
                               {row.name}
                             </td>
-                            <td className="border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
+                            <td
+                              className={`sticky left-[244px] z-10 w-[72px] min-w-[72px] max-w-[72px] border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap shadow-[2px_0_6px_rgba(0,0,0,0.12)] ${style.stickyBgClass}`}
+                            >
                               <span
                                 className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}
                               >
                                 {style.label}
                               </span>
                             </td>
+                            <td className="border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap">
+                              {row.area} ({row.memberCount})
+                            </td>
+                            <td className="border-b border-r border-slate-200 px-2.5 py-2 text-black whitespace-nowrap">
+                              {row.depotLabel}
+                            </td>
                           </>
                         ) : (
                           <td
                             colSpan={5}
-                            className="border-b border-r border-[#1E4F78] px-3 py-2 text-left tracking-wide whitespace-nowrap"
+                            className={`sticky left-0 z-10 border-b border-r border-[#1E4F78] px-3 py-2 text-left tracking-wide whitespace-nowrap ${
+                              isDepotSub ? 'bg-sky-50' : 'bg-emerald-50'
+                            }`}
                           >
                             {row.name}
                           </td>
@@ -1645,25 +1707,28 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                   return (
                     <tr key={row.rowKey} className={`group transition-colors ${style.trClass}`}>
                       <td
-                        className={`sticky left-0 z-10 border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
+                        className={`sticky left-0 z-10 w-[68px] min-w-[68px] max-w-[68px] border-b border-r border-slate-200 px-2 py-1.5 font-mono-num text-black whitespace-nowrap ${style.stickyBgClass} ${style.borderLeftClass}`}
                       >
-                        {row.depotLabel}
+                        {row.code}
+                      </td>
+                      <td
+                        title={row.name}
+                        className={`sticky left-[68px] z-10 w-[176px] min-w-[176px] max-w-[176px] border-b border-r border-slate-200 px-2.5 py-1.5 truncate whitespace-nowrap ${style.stickyBgClass} ${style.nameClass}`}
+                      >
+                        {row.name}
+                      </td>
+                      <td
+                        className={`sticky left-[244px] z-10 w-[72px] min-w-[72px] max-w-[72px] border-b border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap shadow-[2px_0_6px_rgba(0,0,0,0.12)] ${style.stickyBgClass}`}
+                      >
+                        <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}>
+                          {style.label}
+                        </span>
                       </td>
                       <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
                         {row.area}
                       </td>
-                      <td className="border-b border-r border-slate-200 px-2 py-1.5 font-mono-num text-black whitespace-nowrap">
-                        {row.code}
-                      </td>
-                      <td
-                        className={`border-b border-r border-slate-200 px-2.5 py-1.5 whitespace-nowrap ${style.nameClass}`}
-                      >
-                        {row.name}
-                      </td>
-                      <td className="border-b border-r border-slate-200 px-2 py-1 text-center whitespace-nowrap">
-                        <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] ${style.badgeClass}`}>
-                          {style.label}
-                        </span>
+                      <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-black whitespace-nowrap">
+                        {row.depotLabel}
                       </td>
                       <td className="border-b border-r border-slate-200 px-2.5 py-1.5 text-right font-mono-num text-black whitespace-nowrap">
                         {row.prevSales > 0 ? fmtNum(row.prevSales) : '-'}
@@ -1678,16 +1743,66 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                             placeholder={String(Math.round(row.prevSales))}
                             onChange={(e) => handleTargetChange(row.rowKey, e.target.value)}
                             aria-label={`Forecast target for ${row.name}`}
-                            className="w-24 rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-right font-mono-num text-xs text-black focus:border-sky-500 focus:outline-none"
+                            className="w-24 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-right font-mono-num text-xs text-black focus:border-sky-500 focus:outline-none"
                           />
+                        ) : editingRowKey === row.rowKey ? (
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <input
+                              type="number"
+                              min="0"
+                              step="100"
+                              autoFocus
+                              value={rowDraft}
+                              placeholder={String(Math.round(row.prevSales))}
+                              onChange={(e) => setRowDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  handleSaveRowEdit(row.rowKey);
+                                } else if (e.key === 'Escape') {
+                                  handleCancelRowEdit();
+                                }
+                              }}
+                              aria-label={`Edit forecast for ${row.name}`}
+                              className="w-24 rounded border border-sky-500 bg-white px-1.5 py-0.5 text-right font-mono-num text-xs text-black focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveRowEdit(row.rowKey)}
+                              title="Save forecast"
+                              aria-label={`Save forecast for ${row.name}`}
+                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <Check className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleCancelRowEdit}
+                              title="Cancel"
+                              aria-label="Cancel forecast edit"
+                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
                         ) : (
-                          <span
-                            className={
-                              row.forecast > 0 ? 'text-black font-medium' : 'text-black'
-                            }
-                          >
-                            {row.forecast > 0 ? fmtNum(row.forecast) : '-'}
-                          </span>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <span
+                              className={
+                                row.forecast > 0 ? 'text-black font-medium' : 'text-black'
+                              }
+                            >
+                              {row.forecast > 0 ? fmtNum(row.forecast) : '-'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleStartRowEdit(row)}
+                              title={`Edit forecast for ${row.name}`}
+                              aria-label={`Edit forecast for ${row.name}`}
+                              className="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-slate-500 hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          </div>
                         )}
                       </td>
                       {showDayWise &&

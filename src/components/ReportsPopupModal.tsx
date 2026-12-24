@@ -1,9 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Briefcase,
   Building2,
   Calendar,
-  ChevronRight,
   Compass,
   FileSpreadsheet,
   Globe,
@@ -11,8 +10,6 @@ import {
   MapPin,
   Percent,
   UserCheck,
-  Users,
-  X,
 } from 'lucide-react';
 import { ReportCategory } from '../types/depot';
 
@@ -54,13 +51,6 @@ export const REPORT_CATEGORIES: ReportMenuItem[] = [
     shortLabel: 'ASM Depot',
     subtitle: 'Depot team sales with ASM & RSM summary',
     Icon: Building2,
-  },
-  {
-    id: 'asm_name_wise',
-    title: 'ASM Name Wise Report',
-    shortLabel: 'ASM Name',
-    subtitle: 'ASM name-wise TP+VAT sales, deposit & dues',
-    Icon: Users,
   },
   {
     id: 'rsm_wise',
@@ -125,10 +115,43 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
   isOpen,
   selectedCategory,
   isReportsTabActive,
-  periodLabel,
   onSelectCategory,
   onClose,
 }) => {
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [anchorPos, setAnchorPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setAnchorPos(null);
+      return;
+    }
+
+    const computePosition = () => {
+      if (window.innerWidth < 768) {
+        setAnchorPos(null);
+        return;
+      }
+      const trigger = document.querySelector('[data-sidebar-tab="reports"]') as HTMLElement | null;
+      if (!trigger) {
+        setAnchorPos({ top: 120, left: 248 });
+        return;
+      }
+      const rect = trigger.getBoundingClientRect();
+      const menuHeight = menuRef.current?.offsetHeight || 400;
+      const maxTop = Math.max(12, window.innerHeight - menuHeight - 16);
+      const top = Math.min(Math.max(12, rect.top), maxTop);
+      setAnchorPos({
+        top,
+        left: rect.right + 8,
+      });
+    };
+
+    computePosition();
+    window.addEventListener('resize', computePosition);
+    return () => window.removeEventListener('resize', computePosition);
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -145,63 +168,40 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Reports Menu"
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-sm"
+      className={`no-print fixed inset-0 z-50 ${
+        anchorPos
+          ? 'bg-transparent'
+          : 'flex items-center justify-center bg-slate-900/20 p-4'
+      }`}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[86dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+        ref={menuRef}
+        style={anchorPos ? { top: `${anchorPos.top}px`, left: `${anchorPos.left}px` } : undefined}
+        className={`${
+          anchorPos ? 'fixed' : 'relative'
+        } w-[240px] max-w-[90vw] max-h-[85dvh] overflow-y-auto rounded-lg border border-slate-200/90 bg-white p-2 shadow-[0_8px_28px_rgba(15,23,42,0.14)]`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Slim Popup Header matching TopBar proportions */}
-        <div className="flex h-[48px] items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-3.5 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <h2 className="text-sm font-bold text-black">Reports</h2>
-            <span className="truncate text-[11px] text-black">· {periodLabel}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Reports menu"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-black hover:text-black hover:border-sky-300 hover:bg-sky-50 cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <p className="px-3 pt-1.5 pb-2 text-[13px] font-semibold text-slate-900">
+          Reports
+        </p>
 
-        {/* Slim Flush Options List matching Settings popup */}
-        <div className="overflow-y-auto divide-y divide-slate-200 bg-white">
+        <div className="space-y-0.5">
           {REPORT_CATEGORIES.map((item) => {
-            const Icon = item.Icon;
             const isSelected = isReportsTabActive && selectedCategory === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onSelectCategory(item.id)}
-                className={`flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors min-h-[44px] cursor-pointer ${
+                className={`block w-full rounded-md px-3 py-2 text-left text-[13px] leading-snug transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-sky-50 text-black'
-                    : 'hover:bg-slate-50 text-black'
+                    ? 'bg-[#EEF6FF] font-medium text-[#2563EB]'
+                    : 'font-normal text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className={`flex h-7 w-7 items-center justify-center rounded-md border shrink-0 ${isSelected ? 'border-sky-200 bg-white' : 'border-slate-200 bg-slate-50'}`}>
-                    <Icon className={`h-3.5 w-3.5 ${item.iconColorClass || 'text-black'}`} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-sm font-medium">{item.title}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {item.badgeClass ? (
-                    <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${item.badgeClass}`}>
-                      {item.shortLabel}
-                    </span>
-                  ) : (
-                    <span className="hidden sm:inline text-[11px] text-black">{item.shortLabel}</span>
-                  )}
-                  <ChevronRight className="h-3.5 w-3.5 text-black" />
-                </div>
+                {item.title}
               </button>
             );
           })}

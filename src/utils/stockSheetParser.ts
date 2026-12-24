@@ -210,11 +210,75 @@ function detectColumns(rows: string[][]): { headerIdx: number; cols: ColMap } {
   };
 }
 
-export async function parseStockUploadFile(file: File): Promise<StockUploadResult> {
+export type EditableStockField = keyof DepotStockRowValues;
+
+function findSingleColumnFallback(
+  rows: string[][],
+  headerIdx: number,
+  cols: ColMap
+): number {
+  const skipIndices = new Set<number>(
+    [cols.name, cols.code, cols.packSize].filter((idx) => idx >= 0)
+  );
+  if (headerIdx >= 0) {
+    const headerRow = rows[headerIdx].map(normHeader);
+    // Prefer common quantity/value headers
+    for (let i = 0; i < headerRow.length; i += 1) {
+      if (skipIndices.has(i)) continue;
+      const h = headerRow[i];
+      if (!h || h === 'sl' || h === 'sn' || h === 's n' || h === 'serial' || h === 'no') continue;
+      if (
+        h.includes('qty') ||
+        h.includes('quantity') ||
+        h.includes('pcs') ||
+        h.includes('stock') ||
+        h.includes('value') ||
+        h.includes('amount') ||
+        h.includes('total') ||
+        h.includes('count') ||
+        h.includes('unit')
+      ) {
+        return i;
+      }
+    }
+    // Otherwise pick the first non-meta column that contains numeric data
+    const sampleRows = rows.slice(headerIdx + 1, headerIdx + 15);
+    for (let i = 0; i < headerRow.length; i += 1) {
+      if (skipIndices.has(i)) continue;
+      const h = headerRow[i];
+      if (h === 'sl' || h === 'sn' || h === 's n' || h === 'serial' || h === 'no') continue;
+      const hasNumeric = sampleRows.some((r) => {
+        const raw = (r[i] || '').trim();
+        return raw !== '' && parseNum(raw) !== null;
+      });
+      if (hasNumeric) return i;
+    }
+    return -1;
+  }
+  // No header row: try column 4, then 1, etc.
+  const firstCols = rows.slice(0, 10);
+  const maxLen = firstCols.reduce((m, r) => Math.max(m, r.length), 0);
+  for (let i = maxLen - 1; i >= 0; i -= 1) {
+    if (skipIndices.has(i)) continue;
+    const hasNumeric = firstCols.some((r) => {
+      const raw = (r[i] || '').trim();
+      return raw !== '' && parseNum(raw) !== null;
+    });
+    if (hasNumeric) return i;
+  }
+  return -1;
+}
+
+export async function parseStockUploadFile(
+  file: File,
+  options?: { targetField?: EditableStockField }
+): Promise<StockUploadResult> {
   const rows = await readAllRows(file);
   if (rows.length === 0) {
     throw new Error('ফাইলটি খালি বা পড়া যায়নি।');
   }
+
+  const targetField = options?.targetField;
 
   const { headerIdx, cols } = detectColumns(rows);
   const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
@@ -258,6 +322,18 @@ export async function parseStockUploadFile(file: File): Promise<StockUploadResul
     'physicalOthers',
   ];
 
+  const fieldsToExtract: Array<keyof DepotStockRowValues> = targetField
+    ? [targetField]
+    : NUMERIC_FIELDS;
+
+  let resolvedTargetColIdx = -1;
+  if (targetField) {
+    resolvedTargetColIdx =
+      cols[targetField] >= 0
+        ? cols[targetField]
+        : findSingleColumnFallback(rows, headerIdx, cols);
+  }
+
   for (let r = startRow; r < rows.length; r += 1) {
     const row = rows[r];
     if (!row || row.every((c) => !c || !c.trim())) continue;
@@ -293,8 +369,8 @@ export async function parseStockUploadFile(file: File): Promise<StockUploadResul
 
     const patch: StockUploadPatch = {};
     let hasValue = false;
-    for (const field of NUMERIC_FIELDS) {
-      const idx = cols[field];
+    for (const field of fieldsToExtract) {
+      const idx = targetField ? resolvedTargetColIdx : cols[field];
       if (idx < 0) continue;
       const val = parseNum(row[idx]);
       if (val !== null) {
@@ -307,7 +383,7 @@ export async function parseStockUploadFile(file: File): Promise<StockUploadResul
     if (typeof patch.factoryToDepot === 'number' && patch.factoryToDepot < 0) {
       const absNeg = Math.abs(patch.factoryToDepot);
       patch.factoryToDepot = 0;
-      if (cols.sample >= 0) {
+      if (!targetField && cols.sample >= 0) {
         patch.sample = (patch.sample ?? 0) + absNeg;
       } else {
         patch.sampleDelta = absNeg;
@@ -317,12 +393,18 @@ export async function parseStockUploadFile(file: File): Promise<StockUploadResul
     if (hasValue) {
       const key = String(matchedSl);
       const prev = updates[key] || {};
+      const merged: StockUploadPatch = { ...prev };
+      for (const field of fieldsToExtract) {
+        const val = patch[field];
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          merged[field] = (Number(prev[field]) || 0) + val;
+        }
+      }
       const mergedDelta = (prev.sampleDelta ?? 0) + (patch.sampleDelta ?? 0);
-      updates[key] = {
-        ...prev,
-        ...patch,
-        ...(mergedDelta > 0 ? { sampleDelta: mergedDelta } : {}),
-      };
+      if (mergedDelta > 0) {
+        merged.sampleDelta = mergedDelta;
+      }
+      updates[key] = merged;
       matchedCount += 1;
     }
   }

@@ -66,9 +66,6 @@ interface CodeWiseGroupRow {
   netAmount: number;
 }
 
-const PAYMENT_METHOD_FILTERS = ['Cash', 'Nagad', 'Bkash', 'IBBL', 'Transfer'] as const;
-type PaymentMethodFilter = 'all' | (typeof PAYMENT_METHOD_FILTERS)[number];
-
 function normalizeBankLabel(raw: string, fallbackAccount: AccountType): string {
   const cleaned = String(raw || '').trim();
   if (cleaned) {
@@ -179,7 +176,6 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
   onDeleteTransaction,
   onDeleteDeposit,
 }) => {
-  const [filterMethod, setFilterMethod] = useState<PaymentMethodFilter>('all');
   const [filterName, setFilterName] = useState<string>('ALL');
   const [nameMenuOpen, setNameMenuOpen] = useState(false);
   const [nameMenuSearch, setNameMenuSearch] = useState('');
@@ -320,12 +316,6 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
       if (filterName !== 'ALL' && r.name.trim() !== filterName) {
         return false;
       }
-      if (
-        filterMethod !== 'all' &&
-        classifyPaymentMethodLabel(r.bank).channelLabel !== filterMethod
-      ) {
-        return false;
-      }
       if (!q) return true;
       return (
         r.code.toLowerCase().includes(q) ||
@@ -335,7 +325,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
         r.date.toLowerCase().includes(q)
       );
     });
-  }, [allScopedCardRows, filterMethod, filterName, searchQuery]);
+  }, [allScopedCardRows, filterName, searchQuery]);
 
   const cardTotals = useMemo(() => {
     const uniqueCodes = new Set<string>();
@@ -506,23 +496,6 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                   Code-Wise Total
                 </button>
               </div>
-
-              <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
-                {(['all', ...PAYMENT_METHOD_FILTERS] as const).map((method) => (
-                  <button
-                    key={method}
-                    type="button"
-                    onClick={() => setFilterMethod(method)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      filterMethod === method
-                        ? 'bg-sky-50 text-black'
-                        : 'text-black hover:text-black'
-                    }`}
-                  >
-                    {method === 'all' ? 'All' : method}
-                  </button>
-                ))}
-              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -565,13 +538,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             </div>
           ) : txViewMode === 'code_wise' ? (
             <>
-              <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full border-collapse text-left text-xs sm:text-sm">
-                  <thead>
+              <div className="mt-4 hidden md:block max-h-[calc(100dvh-215px)] min-h-[260px] overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
+                  <thead className="sticky top-0 z-20">
                     <tr className="bg-slate-50 text-xs font-semibold text-black">
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Date</th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Code</th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Date</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Code</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">
                         <div className="inline-flex items-center gap-1.5">
                           <span>Name</span>
                           <button
@@ -591,9 +564,9 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                           </button>
                         </div>
                       </th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
-                      <th className="border-b border-slate-200 px-3 py-2.5 text-right">Total Amount</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
+                      <th className="bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-right">Total Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -624,23 +597,23 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot>
-                    <tr className="bg-slate-50 font-semibold text-black">
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs">Total</td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
+                  <tfoot className="sticky bottom-0 z-20">
+                    <tr className="bg-slate-50 font-semibold text-black shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs">Total</td>
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                         {cardTotals.uniqueCodeCount} Codes
                       </td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         {cardTotals.rowCount} Entries
                       </td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         -
                       </td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         All Codes Total
                       </td>
                       <td
-                        className={`border-t border-slate-200 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
+                        className={`bg-slate-50 border-t-2 border-slate-300 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
                           cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                         }`}
                       >
@@ -651,31 +624,33 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 </table>
               </div>
 
-              <div className="md:hidden mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/80">
-                {codeWiseRows.map((row) => (
-                  <div key={row.key} className="flex items-start justify-between gap-3 p-3">
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-num text-xs font-bold text-black">
-                          {row.code !== '-' ? `Code ${row.code}` : 'No Code'}
-                        </span>
-                        <span className="truncate text-sm font-semibold text-black">{row.name}</span>
+              <div className="md:hidden mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
+                <div className="max-h-[calc(100dvh-300px)] min-h-[220px] overflow-y-auto divide-y divide-slate-200">
+                  {codeWiseRows.map((row) => (
+                    <div key={row.key} className="flex items-start justify-between gap-3 p-3">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-num text-xs font-bold text-black">
+                            {row.code !== '-' ? `Code ${row.code}` : 'No Code'}
+                          </span>
+                          <span className="truncate text-sm font-semibold text-black">{row.name}</span>
+                        </div>
+                        <p className="truncate text-xs text-black">
+                          {formatDisplayDate(row.latestDate)} · {row.banks}
+                        </p>
+                        <p className="truncate text-[11px] text-black">{row.slipSummary}</p>
                       </div>
-                      <p className="truncate text-xs text-black">
-                        {formatDisplayDate(row.latestDate)} · {row.banks}
+                      <p
+                        className={`font-mono-num text-sm font-bold shrink-0 ${
+                          row.netAmount >= 0 ? 'text-black' : 'text-black'
+                        }`}
+                      >
+                        {formatTaka(row.netAmount)}
                       </p>
-                      <p className="truncate text-[11px] text-black">{row.slipSummary}</p>
                     </div>
-                    <p
-                      className={`font-mono-num text-sm font-bold shrink-0 ${
-                        row.netAmount >= 0 ? 'text-black' : 'text-black'
-                      }`}
-                    >
-                      {formatTaka(row.netAmount)}
-                    </p>
-                  </div>
-                ))}
-                <div className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5 text-xs font-bold">
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold">
                   <span className="text-black">
                     Total ({cardTotals.uniqueCodeCount} Codes · {cardTotals.rowCount} Entries)
                   </span>
@@ -691,13 +666,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             </>
           ) : (
             <>
-              <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full border-collapse text-left text-xs sm:text-sm">
-                  <thead>
+              <div className="mt-4 hidden md:block max-h-[calc(100dvh-215px)] min-h-[260px] overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
+                  <thead className="sticky top-0 z-20">
                     <tr className="bg-slate-50 text-xs font-semibold text-black">
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Date</th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Code</th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Date</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Code</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">
                         <div className="inline-flex items-center gap-1.5">
                           <span>Name</span>
                           <button
@@ -717,10 +692,10 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                           </button>
                         </div>
                       </th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
-                      <th className="border-b border-r border-slate-200 px-3 py-2.5 text-right">Amount</th>
-                      <th className="border-b border-slate-200 px-3 py-2.5 text-right">Action</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
+                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right">Amount</th>
+                      <th className="bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -776,83 +751,85 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                       );
                     })}
                   </tbody>
-                  <tfoot>
-                    <tr className="bg-slate-50 font-semibold text-black">
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs">Total</td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
+                  <tfoot className="sticky bottom-0 z-20">
+                    <tr className="bg-slate-50 font-semibold text-black shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs">Total</td>
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                         {cardTotals.uniqueCodeCount} Codes
                       </td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         {cardTotals.rowCount} Entries
                       </td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         -
                       </td>
-                      <td className="border-t border-r border-slate-200 px-3 py-2.5 text-xs text-black">
+                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         Total Amount
                       </td>
                       <td
-                        className={`border-t border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
+                        className={`bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
                           cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                         }`}
                       >
                         {formatTaka(cardTotals.netAmount)}
                       </td>
-                      <td className="border-t border-slate-200 px-3 py-2.5" />
+                      <td className="bg-slate-50 border-t-2 border-slate-300 px-3 py-2.5" />
                     </tr>
                   </tfoot>
                 </table>
               </div>
 
-              <div className="md:hidden mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/80">
-                {filteredRows.map((row) => {
-                  const isIncome = row.type === 'income';
-                  return (
-                    <div key={row.id} className="flex items-start justify-between gap-3 p-3">
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          {row.code && (
-                            <span className="font-mono-num text-xs font-bold text-black shrink-0">
-                              {row.code}
-                            </span>
-                          )}
-                          <p className="truncate text-sm font-medium text-black">{row.name}</p>
-                        </div>
-                        <p className="truncate text-xs text-black">
-                          {formatDisplayDate(row.date)} · {row.bank}
-                        </p>
-                        {(row.slipHash || row.slip) && (
-                          <div className="mt-1">
-                            <SlipPhotoCell
-                              slipHash={row.slipHash}
-                              fallbackText={row.slip}
-                              onOpenPhoto={setViewerPhotoUrl}
-                            />
+              <div className="md:hidden mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
+                <div className="max-h-[calc(100dvh-300px)] min-h-[220px] overflow-y-auto divide-y divide-slate-200">
+                  {filteredRows.map((row) => {
+                    const isIncome = row.type === 'income';
+                    return (
+                      <div key={row.id} className="flex items-start justify-between gap-3 p-3">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            {row.code && (
+                              <span className="font-mono-num text-xs font-bold text-black shrink-0">
+                                {row.code}
+                              </span>
+                            )}
+                            <p className="truncate text-sm font-medium text-black">{row.name}</p>
                           </div>
-                        )}
+                          <p className="truncate text-xs text-black">
+                            {formatDisplayDate(row.date)} · {row.bank}
+                          </p>
+                          {(row.slipHash || row.slip) && (
+                            <div className="mt-1">
+                              <SlipPhotoCell
+                                slipHash={row.slipHash}
+                                fallbackText={row.slip}
+                                onOpenPhoto={setViewerPhotoUrl}
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <p
+                            className={`font-mono-num text-sm font-semibold ${
+                              isIncome ? 'text-black' : 'text-black'
+                            }`}
+                          >
+                            {isIncome ? '+' : '-'}
+                            {formatTaka(row.amount)}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteCardRow(row)}
+                            aria-label="Delete transaction"
+                            className="p-2 text-black hover:text-black cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <p
-                          className={`font-mono-num text-sm font-semibold ${
-                            isIncome ? 'text-black' : 'text-black'
-                          }`}
-                        >
-                          {isIncome ? '+' : '-'}
-                          {formatTaka(row.amount)}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteCardRow(row)}
-                          aria-label="Delete transaction"
-                          className="p-2 text-black hover:text-black cursor-pointer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-                <div className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5 text-xs font-bold">
+                    );
+                  })}
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold">
                   <span className="text-black">
                     Total ({cardTotals.uniqueCodeCount} Codes · {cardTotals.rowCount} Entries)
                   </span>

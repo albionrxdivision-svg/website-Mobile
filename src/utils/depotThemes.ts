@@ -131,9 +131,14 @@ function hashString(input: string): number {
  * depot list guarantees adjacent depots never share the same color.
  */
 export function getDepotVisualTheme(depotKey: string, indexHint?: number): DepotVisualTheme {
+  const normalizedKey = (depotKey || 'depot').toLowerCase();
+  if (normalizedKey.includes('gaibandha')) {
+    const fuchsiaTheme = DEPOT_VISUAL_THEMES.find((t) => t.id === 'fuchsia');
+    if (fuchsiaTheme) return fuchsiaTheme;
+  }
   const idx =
     typeof indexHint === 'number' && indexHint >= 0
       ? indexHint % DEPOT_VISUAL_THEMES.length
-      : hashString((depotKey || 'depot').toLowerCase()) % DEPOT_VISUAL_THEMES.length;
+      : hashString(normalizedKey) % DEPOT_VISUAL_THEMES.length;
   return DEPOT_VISUAL_THEMES[idx];
 }

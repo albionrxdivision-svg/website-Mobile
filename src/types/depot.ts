@@ -36,6 +36,15 @@ export type ReportCategory =
   | 'da_commission'
   | 'sales_sheet';
 
+export type StockSubPage =
+  | 'closing_stock'
+  | 'factory_to_depot'
+  | 'market_returns'
+  | 'depot_received'
+  | 'depot_transfer'
+  | 'software_stock'
+  | 'sample_monthly';
+
 export type ReportScope = 'selected_month' | 'all_time';
 export type AsmNameScope = 'depot_team' | 'asm_direct';
 export type AreaManagerRoleFilter = 'ALL' | 'RSM' | 'RSC' | 'AM';

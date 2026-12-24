@@ -155,6 +155,18 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   }, [previousMonthKey, scope, members, monthlySales, submissions]);
 
   const depotWiseRows = useMemo(() => {
+    const PREFERRED_ORDER: Array<{ key: string; label: string }> = [
+      { key: 'rangpur', label: 'Rangpur' },
+      { key: 'gaibandha', label: 'Gaibandha' },
+      { key: 'rajshahi', label: 'Rajshahi' },
+      { key: 'dinajpur', label: 'Dinajpur' },
+    ];
+    const getOrderRank = (key: string, title: string): number => {
+      const hay = `${key} ${title}`.toLowerCase();
+      const idx = PREFERRED_ORDER.findIndex((p) => hay.includes(p.key));
+      return idx >= 0 ? idx : PREFERRED_ORDER.length;
+    };
+
     const scopedSummaries = buildScopedMemberSummaries(
       members,
       monthlySales,
@@ -163,45 +175,77 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       scope
     );
     const currentRows = buildDepotWiseReport(scopedSummaries);
+
+    let activeRows: ReturnType<typeof buildDepotWiseReport>;
     if (scope !== 'selected_month' || prevDuesByDepot.byDepotKey.size === 0) {
-      return currentRows.filter((row) => row.totalTpPlusVat > 0 || row.approvedJoma > 0);
-    }
-
-    const seenKeys = new Set<string>();
-    const merged = currentRows.map((row) => {
-      seenKeys.add(row.key);
-      const carriedDues = prevDuesByDepot.byDepotKey.get(row.key)?.dues ?? 0;
-      const totalDueBase = carriedDues + row.totalTpPlusVat;
-      const dues = Math.max(0, totalDueBase - row.approvedJoma);
-      const advance = Math.max(0, row.approvedJoma - totalDueBase);
-      const collectionPercent =
-        totalDueBase > 0 ? Math.min(100, Math.round((row.approvedJoma / totalDueBase) * 100)) : 0;
-      return {
-        ...row,
-        dues,
-        advance,
-        collectionPercent,
-      };
-    });
-
-    // Include depots that still carry unpaid Dues from last month even if this month has 0 sales/deposits
-    for (const [key, entry] of prevDuesByDepot.byDepotKey.entries()) {
-      if (seenKeys.has(key)) continue;
-      merged.push({
-        ...entry.row,
-        totalTpSales: 0,
-        totalTpPlusVat: 0,
-        approvedJoma: 0,
-        pendingJoma: 0,
-        dues: entry.dues,
-        advance: 0,
-        collectionPercent: 0,
+      activeRows = currentRows.filter((row) => row.totalTpPlusVat > 0 || row.approvedJoma > 0);
+    } else {
+      const seenKeys = new Set<string>();
+      const merged = currentRows.map((row) => {
+        seenKeys.add(row.key);
+        const carriedDues = prevDuesByDepot.byDepotKey.get(row.key)?.dues ?? 0;
+        const totalDueBase = carriedDues + row.totalTpPlusVat;
+        const dues = Math.max(0, totalDueBase - row.approvedJoma);
+        const advance = Math.max(0, row.approvedJoma - totalDueBase);
+        const collectionPercent =
+          totalDueBase > 0 ? Math.min(100, Math.round((row.approvedJoma / totalDueBase) * 100)) : 0;
+        return {
+          ...row,
+          dues,
+          advance,
+          collectionPercent,
+        };
       });
+
+      // Include depots that still carry unpaid Dues from last month even if this month has 0 sales/deposits
+      for (const [key, entry] of prevDuesByDepot.byDepotKey.entries()) {
+        if (seenKeys.has(key)) continue;
+        merged.push({
+          ...entry.row,
+          totalTpSales: 0,
+          totalTpPlusVat: 0,
+          approvedJoma: 0,
+          pendingJoma: 0,
+          dues: entry.dues,
+          advance: 0,
+          collectionPercent: 0,
+        });
+      }
+
+      activeRows = merged.filter(
+        (row) => row.totalTpPlusVat > 0 || row.approvedJoma > 0 || row.dues > 0
+      );
     }
 
-    return merged.filter(
-      (row) => row.totalTpPlusVat > 0 || row.approvedJoma > 0 || row.dues > 0
-    );
+    if (activeRows.length === 0) return activeRows;
+
+    const existingList = [...activeRows];
+    for (const p of PREFERRED_ORDER) {
+      const exists = existingList.some((r) => `${r.key} ${r.title}`.toLowerCase().includes(p.key));
+      if (!exists) {
+        existingList.push({
+          key: `DEPOT:${p.key}`,
+          title: p.label,
+          leaderLabel: 'Depot Consolidated Summary',
+          memberCount: 0,
+          totalTpSales: 0,
+          totalTpPlusVat: 0,
+          approvedJoma: 0,
+          pendingJoma: 0,
+          dues: 0,
+          advance: 0,
+          collectionPercent: 0,
+          members: [],
+        });
+      }
+    }
+
+    return existingList.sort((a, b) => {
+      const rankA = getOrderRank(a.key, a.title);
+      const rankB = getOrderRank(b.key, b.title);
+      if (rankA !== rankB) return rankA - rankB;
+      return a.title.localeCompare(b.title);
+    });
   }, [members, monthlySales, submissions, selectedMonth, scope, prevDuesByDepot]);
 
   const activeDepotIndex = useMemo(() => {
@@ -459,10 +503,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 : 'border-2 border-emerald-400 bg-emerald-50'
             }`}
           >
-            <p className="truncate text-[11px] sm:text-xs font-medium text-black">
+            <p className="truncate text-[11px] sm:text-xs font-medium text-emerald-700">
               Deposit
             </p>
-            <p className="mt-1 truncate font-mono-num tabular-nums text-sm sm:text-lg md:text-xl font-bold text-black tracking-tight">
+            <p className="mt-1 truncate font-mono-num tabular-nums text-sm sm:text-lg md:text-xl font-bold text-emerald-600 tracking-tight">
               {formatTaka(topSummary.deposit)}
             </p>
           </article>
@@ -474,10 +518,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 : 'border-2 border-rose-400 bg-rose-50'
             }`}
           >
-            <p className="truncate text-[11px] sm:text-xs font-medium text-black">
+            <p className="truncate text-[11px] sm:text-xs font-medium text-red-700">
               Dues
             </p>
-            <p className="mt-1 truncate font-mono-num tabular-nums text-sm sm:text-lg md:text-xl font-bold text-black tracking-tight">
+            <p className="mt-1 truncate font-mono-num tabular-nums text-sm sm:text-lg md:text-xl font-bold text-red-600 tracking-tight">
               {formatTaka(topSummary.dues)}
             </p>
           </article>
@@ -487,43 +531,33 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       {/* Depot / Zone Wise: 3 Cards Each (Monthly Sales, Deposit, Dues) */}
       <section aria-label="Depot and Zone wise summary" className="w-full border-t border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b border-slate-200">
-          <h2 className="text-sm sm:text-base font-semibold text-black">
+          <h2 className="text-base sm:text-lg font-bold text-black">
             Depot / Zone Wise
           </h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('reports')}
-            className="rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-black hover:bg-sky-50 min-h-[36px] whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-          >
-            Full Report
-          </button>
         </div>
 
         {depotWiseRows.length === 0 ? (
           <div className="border-b border-slate-200 bg-white px-3 sm:px-4 py-5 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-black">
+            <p className="text-sm text-black">
               No depot sales or member records found for this period yet.
             </p>
             <button
               type="button"
               onClick={() => onNavigate('settings', 'sales_upload')}
-              className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-lg bg-sky-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-sky-700 whitespace-nowrap shrink-0 cursor-pointer"
             >
               Upload Monthly Sales
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3 p-2 sm:p-3 bg-slate-50/70">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 p-2 sm:p-3 bg-slate-50/70">
             {depotWiseRows.map((row, idx) => {
               const theme = getDepotVisualTheme(row.key, idx);
               const isSelected = activeDepotRow?.key === row.key;
-              const cardSurfaceClass = isSelected
-                ? theme.cardSelectedClass
-                : theme.cardClass;
               return (
                 <div
                   key={row.key}
-                  className={`min-w-0 rounded-xl overflow-hidden shadow-2xs transition-all ${
+                  className={`min-w-0 rounded-xl overflow-hidden shadow-2xs transition-all flex flex-col ${
                     isSelected ? theme.cardSelectedClass : theme.groupBorderClass
                   }`}
                 >
@@ -532,55 +566,56 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     onClick={() =>
                       setSelectedDepotKey((prev) => (prev === row.key ? 'ALL' : row.key))
                     }
-                    className={`group w-full text-left flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2 cursor-pointer min-w-0 transition-colors ${theme.headerBgClass}`}
+                    className={`group w-full text-left flex items-center justify-between gap-2 px-3 py-2 cursor-pointer min-w-0 transition-colors ${theme.headerBgClass}`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${theme.dotClass}`} />
                       <h3
-                        className={`text-xs sm:text-sm font-bold truncate ${
+                        className={`text-sm sm:text-base font-bold truncate ${
                           isSelected ? 'text-black underline underline-offset-4' : theme.titleTextClass
                         }`}
                       >
                         {row.title}
                       </h3>
-                      <span className="text-[11px] font-medium text-black truncate shrink-0">
-                        {row.memberCount} {row.memberCount === 1 ? 'member' : 'members'}
-                      </span>
                     </div>
                     <span
-                      className={`font-mono-num tabular-nums text-[11px] font-bold shrink-0 ${theme.accentTextClass}`}
+                      className={`font-mono-num tabular-nums text-xs sm:text-sm font-bold shrink-0 ${theme.accentTextClass}`}
                     >
                       {row.collectionPercent}%
                     </span>
                   </button>
 
-                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-2 bg-white">
-                    <article className={`rounded-lg p-2 sm:p-2.5 min-w-0 transition-all ${cardSurfaceClass}`}>
-                      <p className="truncate text-[10px] sm:text-[11px] font-medium text-black">
+                  <div className="flex flex-1 flex-col gap-1.5 p-2.5 bg-white">
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 min-w-0">
+                      <span className="truncate text-xs sm:text-[13px] font-medium text-slate-700">
                         Monthly Sales
-                      </p>
-                      <p className="mt-1 truncate font-mono-num tabular-nums text-xs sm:text-sm lg:text-base font-bold text-black tracking-tight">
+                      </span>
+                      <span className="font-mono-num tabular-nums text-sm sm:text-[15px] font-bold text-black shrink-0">
                         {formatTaka(row.totalTpPlusVat)}
-                      </p>
-                    </article>
+                      </span>
+                    </div>
 
-                    <article className={`rounded-lg p-2 sm:p-2.5 min-w-0 transition-all ${cardSurfaceClass}`}>
-                      <p className="truncate text-[10px] sm:text-[11px] font-medium text-black">
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-2 min-w-0">
+                      <span className="truncate text-xs sm:text-[13px] font-semibold text-emerald-700">
                         Deposit
-                      </p>
-                      <p className="mt-1 truncate font-mono-num tabular-nums text-xs sm:text-sm lg:text-base font-bold text-black tracking-tight">
+                      </span>
+                      <span className="font-mono-num tabular-nums text-sm sm:text-[15px] font-bold text-emerald-600 shrink-0">
                         {formatTaka(row.approvedJoma)}
-                      </p>
-                    </article>
+                      </span>
+                    </div>
 
-                    <article className={`rounded-lg p-2 sm:p-2.5 min-w-0 transition-all ${cardSurfaceClass}`}>
-                      <p className="truncate text-[10px] sm:text-[11px] font-medium text-black">
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50/80 px-2.5 py-2 min-w-0">
+                      <span className="truncate text-xs sm:text-[13px] font-semibold text-red-700">
                         Dues
-                      </p>
-                      <p className="mt-1 truncate font-mono-num tabular-nums text-xs sm:text-sm lg:text-base font-bold text-black tracking-tight">
+                      </span>
+                      <span className="font-mono-num tabular-nums text-sm sm:text-[15px] font-bold text-red-600 shrink-0">
                         {formatTaka(row.dues)}
-                      </p>
-                    </article>
+                      </span>
+                    </div>
+
+                    <p className="px-1 pt-0.5 text-xs font-medium text-slate-500">
+                      {row.memberCount} {row.memberCount === 1 ? 'member' : 'members'}
+                    </p>
                   </div>
                 </div>
               );

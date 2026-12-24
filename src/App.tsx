@@ -30,6 +30,7 @@ import { SettingsPopupModal } from './components/SettingsPopupModal';
 import { SettingsTab } from './components/SettingsTab';
 import { PopupPayload, PopupVariant, SuccessPopup } from './components/SuccessPopup';
 import { NationalForecastTab } from './components/NationalForecastTab';
+import { StockPopupModal } from './components/StockPopupModal';
 import { StoreTab } from './components/StoreTab';
 import { WeeklyCollectionTab } from './components/WeeklyCollectionTab';
 import {
@@ -38,6 +39,10 @@ import {
   formatNotificationTime,
   verifyAdminPermissionPassword,
 } from './utils/adminPermission';
+import {
+  parseRouteFromLocation,
+  syncBrowserUrl,
+} from './utils/appRoutes';
 import {
   appendSecurityAuditLog,
   CyberSecurityConfig,
@@ -137,6 +142,7 @@ import {
   ReportCategory,
   ReportScope,
   SettingsSubPage,
+  StockSubPage,
   TakaJomaStatus,
   VoiceCallCenterPrefs,
 } from './types/depot';
@@ -549,23 +555,20 @@ export default function App() {
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
-  const [activeTab, setActiveTab] = useState<PortalTab>(() => {
-    if (typeof window !== 'undefined') {
-      const sub = new URLSearchParams(window.location.search).get('open_settings');
-      if (sub === 'google_drive' || sub === 'cloud_sync') return 'settings';
-    }
-    return 'home';
-  });
-  const [settingsSubPage, setSettingsSubPage] = useState<SettingsSubPage>(() => {
-    if (typeof window !== 'undefined') {
-      const sub = new URLSearchParams(window.location.search).get('open_settings');
-      if (sub === 'google_drive' || sub === 'cloud_sync') return sub;
-    }
-    return 'member_list';
-  });
+  const initialRoute = useMemo(() => parseRouteFromLocation(), []);
+  const [activeTab, setActiveTab] = useState<PortalTab>(() => initialRoute.tab || 'home');
+  const [settingsSubPage, setSettingsSubPage] = useState<SettingsSubPage>(
+    () => initialRoute.settingsSubPage || 'member_list'
+  );
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState<boolean>(false);
-  const [reportCategory, setReportCategory] = useState<ReportCategory>('monthly');
+  const [reportCategory, setReportCategory] = useState<ReportCategory>(
+    () => initialRoute.reportCategory || 'monthly'
+  );
   const [isReportsPopupOpen, setIsReportsPopupOpen] = useState<boolean>(false);
+  const [stockSubPage, setStockSubPage] = useState<StockSubPage>(
+    () => initialRoute.stockSubPage || 'closing_stock'
+  );
+  const [isStockPopupOpen, setIsStockPopupOpen] = useState<boolean>(false);
   const [headerPopover, setHeaderPopover] = useState<'none' | 'notifications' | 'account'>('none');
   const headerPopoverRef = useRef<HTMLDivElement | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
@@ -1526,26 +1529,82 @@ export default function App() {
     };
   }, [headerPopover]);
 
+  const urlInitializedRef = useRef(false);
+  const skipNextPushRef = useRef(false);
+
+  useEffect(() => {
+    const state = {
+      tab: activeTab,
+      settingsSubPage,
+      reportCategory,
+      stockSubPage,
+    };
+    if (!urlInitializedRef.current) {
+      urlInitializedRef.current = true;
+      syncBrowserUrl(state, 'replace');
+      return;
+    }
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      syncBrowserUrl(state, 'replace');
+      return;
+    }
+    syncBrowserUrl(state, 'push');
+  }, [activeTab, settingsSubPage, reportCategory, stockSubPage]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = parseRouteFromLocation();
+      skipNextPushRef.current = true;
+      setIsSettingsPopupOpen(false);
+      setIsReportsPopupOpen(false);
+      setIsStockPopupOpen(false);
+      setActiveTab(next.tab || 'home');
+      if (next.settingsSubPage) setSettingsSubPage(next.settingsSubPage);
+      if (next.reportCategory) setReportCategory(next.reportCategory);
+      if (next.stockSubPage) setStockSubPage(next.stockSubPage);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const handleNavigate = useCallback(
-    (tab: PortalTab, subPage?: SettingsSubPage, nextReportCategory?: ReportCategory) => {
+    (
+      tab: PortalTab,
+      subPage?: SettingsSubPage,
+      nextReportCategory?: ReportCategory,
+      nextStockSubPage?: StockSubPage
+    ) => {
       if (tab === 'settings' && (!subPage || subPage === 'main')) {
         setIsReportsPopupOpen(false);
+        setIsStockPopupOpen(false);
         setIsSettingsPopupOpen(true);
         return;
       }
       if (tab === 'reports' && !nextReportCategory) {
         setIsSettingsPopupOpen(false);
+        setIsStockPopupOpen(false);
         setIsReportsPopupOpen(true);
+        return;
+      }
+      if (tab === 'store' && !nextStockSubPage) {
+        setIsSettingsPopupOpen(false);
+        setIsReportsPopupOpen(false);
+        setIsStockPopupOpen(true);
         return;
       }
       setIsSettingsPopupOpen(false);
       setIsReportsPopupOpen(false);
+      setIsStockPopupOpen(false);
       setActiveTab(tab);
       if (tab === 'settings') {
         setSettingsSubPage(subPage || 'member_list');
       }
       if (tab === 'reports' && nextReportCategory) {
         setReportCategory(nextReportCategory);
+      }
+      if (tab === 'store' && nextStockSubPage) {
+        setStockSubPage(nextStockSubPage);
       }
     },
     []
@@ -4447,6 +4506,7 @@ export default function App() {
           {activeTab === 'store' && (
             <StoreTab
               members={appState.members}
+              selectedSubPage={stockSubPage}
               adjResetNonce={sheetAdjResetNonce}
               onSheetPrefsChange={scheduleSheetPrefsCloudSync}
             />
@@ -4615,6 +4675,14 @@ export default function App() {
         }
         onSelectCategory={(cat) => handleNavigate('reports', undefined, cat)}
         onClose={() => setIsReportsPopupOpen(false)}
+      />
+
+      <StockPopupModal
+        isOpen={isStockPopupOpen}
+        selectedSubPage={stockSubPage}
+        isStockTabActive={activeTab === 'store'}
+        onSelectSubPage={(sub) => handleNavigate('store', undefined, undefined, sub)}
+        onClose={() => setIsStockPopupOpen(false)}
       />
 
       <AdminDeletePasswordModal

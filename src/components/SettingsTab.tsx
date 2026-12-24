@@ -1006,11 +1006,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         return (
           <div className="divide-y divide-slate-200">
             <section className="p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="text-base font-semibold text-black">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
+                  <h3 className="text-base font-semibold text-black whitespace-nowrap">
                     {editingMemberId ? `Edit Member: ${newName || newCode}` : 'Member List Upload & Entry'}
                   </h3>
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black" />
+                    <input
+                      type="search"
+                      value={memberSearch}
+                      onChange={(e) => setMemberSearch(e.target.value)}
+                      placeholder="Search name, code, market, area, zone..."
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[36px] focus:border-sky-500 focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -1359,45 +1369,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </section>
 
             <section className="p-4 sm:p-5">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <h3 className="text-base font-semibold text-black">
-                  Member List ({filteredSalesMembers.length})
-                </h3>
-                <div className="relative flex-1 sm:max-w-md w-full">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black" />
-                  <input
-                    type="search"
-                    value={memberSearch}
-                    onChange={(e) => setMemberSearch(e.target.value)}
-                    placeholder="Search name, code, market, area, zone..."
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[38px]"
-                  />
-                </div>
-              </div>
-
-              <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-amber-50 px-2.5 py-1 font-bold text-black">
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                  AM
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-violet-400 bg-violet-50 px-2.5 py-1 font-bold text-black">
-                  <span className="h-2.5 w-2.5 rounded-full bg-violet-400" />
-                  ASM
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-cyan-400 bg-cyan-50 px-2.5 py-1 font-bold text-black">
-                  <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
-                  RSC
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-rose-50 px-2.5 py-1 font-bold text-black">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                  RSM / Zonal
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-black">
-                  <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
-                  MPO
-                </span>
-              </div>
-
               {filteredSalesMembers.length === 0 ? (
                 <p className="py-6 text-center text-sm text-black">No members found.</p>
               ) : (
@@ -1521,14 +1492,23 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             >
                               <button
                                 type="button"
+                                role="switch"
+                                aria-checked={isActive}
+                                aria-label={isActive ? `Deactivate ${m.name}` : `Activate ${m.name}`}
+                                title={isActive ? 'Active (click to deactivate)' : 'Inactive (click to activate)'}
                                 onClick={() => onToggleMemberActive(m.id)}
-                                className={`rounded border px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${
+                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                                   isActive
-                                    ? 'border-emerald-300 bg-emerald-50 text-black'
-                                    : 'border-rose-200 bg-rose-50 text-black'
+                                    ? 'border-emerald-600 bg-emerald-500'
+                                    : 'border-slate-300 bg-slate-300'
                                 }`}
                               >
-                                {isActive ? 'Yes' : 'No'}
+                                <span
+                                  aria-hidden="true"
+                                  className={`pointer-events-none inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                                    isActive ? 'translate-x-[18px]' : 'translate-x-[2px]'
+                                  }`}
+                                />
                               </button>
                             </td>
                             <td

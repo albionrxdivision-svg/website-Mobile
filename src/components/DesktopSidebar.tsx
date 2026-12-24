@@ -87,6 +87,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             <button
               key={id}
               type="button"
+              data-sidebar-tab={id}
               onClick={() => onSelectTab(id)}
               className={`w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                 isActive

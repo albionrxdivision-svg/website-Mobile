@@ -189,8 +189,8 @@ export function getLiveWebsiteBaseUrl(): string {
     !(window.location.hostname === 'localhost' && !window.location.port) &&
     window.location.protocol.startsWith('http')
   ) {
-    const pathname = window.location.pathname || '/';
-    return `${window.location.origin}${pathname}`;
+    const base = (import.meta.env.BASE_URL || '/').trim() || '/';
+    return `${window.location.origin}${base.startsWith('/') ? base : `/${base}`}`;
   }
   return getPublicWebsiteBaseUrl();
 }

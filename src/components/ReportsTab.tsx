@@ -440,7 +440,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
                 Group / Area
               </th>
-              <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+              <th className="sticky top-0 z-20 w-[150px] min-w-[125px] max-w-[170px] bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                 Leader · Team
               </th>
               <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
@@ -522,7 +522,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         )}
                       </span>
                     </td>
-                    <td className="border-b border-r border-slate-200 px-3 py-2.5 text-xs text-black whitespace-nowrap">
+                    <td
+                      title={`${grp.leaderLabel} · ${grp.memberCount} ${grp.memberCount === 1 ? 'member' : 'members'}`}
+                      className="w-[150px] min-w-[125px] max-w-[170px] border-b border-r border-slate-200 px-3 py-2 text-xs text-black whitespace-normal break-words leading-snug align-middle"
+                    >
                       {grp.leaderLabel} · {grp.memberCount} {grp.memberCount === 1 ? 'member' : 'members'}
                     </td>
                     <td
