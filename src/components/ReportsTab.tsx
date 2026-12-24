@@ -41,6 +41,7 @@ import {
   hasRxToken,
   isDaDesignation,
   isDepotLeaderDesignation,
+  isMpoDesignation,
   normalizeCodeKey,
   normalizeDepotGroupKey,
   sortTeamByHierarchy,
@@ -213,8 +214,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       return row;
     });
 
+    const visibleAllScopedSales = allScopedSales.filter((s) => !isMpoDesignation(s.designation));
+
     const depotMap = new Map<string, { key: string; label: string; count: number }>();
-    for (const s of allScopedSales) {
+    for (const s of visibleAllScopedSales) {
       const key = normalizeDepotGroupKey(s.zone);
       if (!key) continue;
       const cleanLabel =
@@ -241,12 +244,27 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             ? salesDepotFilter
             : 'ALL';
 
-    const scopedSales =
+    const underlyingScopedSales =
       effectiveSalesDepot === 'ALL'
         ? allScopedSales
         : allScopedSales.filter((s) => normalizeDepotGroupKey(s.zone) === effectiveSalesDepot);
 
-    const salesMpoTotals = calculateSalesSheetMpoTotals(scopedSales);
+    const scopedSales =
+      effectiveSalesDepot === 'ALL'
+        ? visibleAllScopedSales
+        : visibleAllScopedSales.filter(
+            (s) => normalizeDepotGroupKey(s.zone) === effectiveSalesDepot
+          );
+
+    const salesMpoTotals = calculateSalesSheetMpoTotals(underlyingScopedSales);
+    const resolvedTpSales =
+      salesMpoTotals.mpoCount === 0 && scopedSales.length > 0
+        ? scopedSales.reduce((acc, r) => acc + Math.max(0, Number(r.tpSales) || 0), 0)
+        : salesMpoTotals.salesTp;
+    const resolvedTpPlusVat =
+      salesMpoTotals.mpoCount === 0 && scopedSales.length > 0
+        ? scopedSales.reduce((acc, r) => acc + (Number(r.tpPlusVat) || 0), 0)
+        : salesMpoTotals.saleValue;
 
     return {
       income,
@@ -254,11 +272,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       net,
       incomeRatio,
       topExpenseCategories,
-      tpSales: salesMpoTotals.salesTp,
-      tpPlusVat: salesMpoTotals.saleValue,
+      tpSales: resolvedTpSales,
+      tpPlusVat: resolvedTpPlusVat,
       mpoCount: salesMpoTotals.mpoCount,
       filteredToMpo: salesMpoTotals.filteredToMpo,
-      allScopedSalesCount: allScopedSales.length,
+      allScopedSalesCount: visibleAllScopedSales.length,
       availableSalesDepots,
       effectiveSalesDepot,
       scopedSales,
@@ -389,6 +407,10 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         downloadSalesSheetPng({
           selectedMonth,
           records: monthlyAnalytics.scopedSales,
+          totals: {
+            saleValue: monthlyAnalytics.tpPlusVat,
+            salesTp: monthlyAnalytics.tpSales,
+          },
         });
         break;
       default:
@@ -397,7 +419,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     }
   };
 
-  const renderRoleColorLegend = () => (
+  const renderRoleColorLegend = (showMpo = true) => (
     <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
       <span className="inline-flex items-center gap-1.5 rounded border border-amber-400 bg-amber-50 px-2.5 py-1 font-bold text-black">
         <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
@@ -415,10 +437,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
         RSM / Zonal
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-black">
-        <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
-        MPO
-      </span>
+      {showMpo && (
+        <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-black">
+          <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
+          MPO
+        </span>
+      )}
     </div>
   );
 
@@ -1274,7 +1298,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               ) : (
                 <>
                   <div className="no-print flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div>{renderRoleColorLegend()}</div>
+                    <div>{renderRoleColorLegend(false)}</div>
                     {monthlyAnalytics.availableSalesDepots.length > 0 && (
                       <select
                         aria-label="Filter sales sheet by Depot"
@@ -1374,9 +1398,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                             colSpan={scope === 'all_time' ? 7 : 6}
                             className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right text-xs text-black"
                           >
-                            {monthlyAnalytics.filteredToMpo
-                              ? `Total MPO (${monthlyAnalytics.mpoCount} MPOs)`
-                              : `Total (${monthlyAnalytics.scopedSales.length} rows)`}
+                            {`Total (${monthlyAnalytics.scopedSales.length} rows)`}
                           </td>
                           <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                             {monthlyAnalytics.tpPlusVat.toLocaleString('en-IN', {

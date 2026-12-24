@@ -56,6 +56,7 @@ import {
   isDepotLeaderDesignation,
   isDistributionDesignation,
   isDistributionMember,
+  isMpoDesignation,
   normalizeDepotGroupKey,
   sortTeamByHierarchy,
   todayIso,
@@ -480,9 +481,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     });
   }, [scopedSales, appState.members]);
 
+  const visibleAllScopedSales = useMemo(
+    () => enrichedAllScopedSales.filter((s) => !isMpoDesignation(s.designation)),
+    [enrichedAllScopedSales]
+  );
+
   const availableSalesDepots = useMemo(() => {
     const map = new Map<string, { key: string; label: string; count: number }>();
-    for (const s of enrichedAllScopedSales) {
+    for (const s of visibleAllScopedSales) {
       const key = normalizeDepotGroupKey(s.zone);
       if (!key) continue;
       const cleanLabel =
@@ -498,7 +504,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       }
     }
     return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
-  }, [enrichedAllScopedSales]);
+  }, [visibleAllScopedSales]);
 
   const effectiveSalesDepotFilter = useMemo(() => {
     if (salesDepotFilter === 'ALL') return 'ALL';
@@ -508,30 +514,47 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     return availableSalesDepots.some((d) => d.key === salesDepotFilter) ? salesDepotFilter : 'ALL';
   }, [salesDepotFilter, availableSalesDepots]);
 
-  const enrichedScopedSales = useMemo(() => {
-    const depotFiltered =
-      effectiveSalesDepotFilter === 'ALL'
-        ? enrichedAllScopedSales
-        : enrichedAllScopedSales.filter(
-            (s) => normalizeDepotGroupKey(s.zone) === effectiveSalesDepotFilter
-          );
-    const q = salesSearch.trim().toLowerCase();
-    if (!q) return depotFiltered;
-    return depotFiltered.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q) ||
-        (s.designation || '').toLowerCase().includes(q) ||
-        (s.area || '').toLowerCase().includes(q) ||
-        (s.market || '').toLowerCase().includes(q) ||
-        (s.zone || '').toLowerCase().includes(q)
+  const matchesSalesDepotAndSearch = (
+    s: MonthlySalesRecord,
+    depotFilter: string,
+    queryText: string
+  ): boolean => {
+    if (depotFilter !== 'ALL' && normalizeDepotGroupKey(s.zone) !== depotFilter) {
+      return false;
+    }
+    if (!queryText) return true;
+    return (
+      s.name.toLowerCase().includes(queryText) ||
+      s.code.toLowerCase().includes(queryText) ||
+      (s.designation || '').toLowerCase().includes(queryText) ||
+      (s.area || '').toLowerCase().includes(queryText) ||
+      (s.market || '').toLowerCase().includes(queryText) ||
+      (s.zone || '').toLowerCase().includes(queryText)
     );
-  }, [enrichedAllScopedSales, effectiveSalesDepotFilter, salesSearch]);
+  };
 
-  const salesTotals = useMemo(
-    () => calculateSalesSheetMpoTotals(enrichedScopedSales),
-    [enrichedScopedSales]
-  );
+  const enrichedScopedSales = useMemo(() => {
+    const q = salesSearch.trim().toLowerCase();
+    return visibleAllScopedSales.filter((s) =>
+      matchesSalesDepotAndSearch(s, effectiveSalesDepotFilter, q)
+    );
+  }, [visibleAllScopedSales, effectiveSalesDepotFilter, salesSearch]);
+
+  const salesTotals = useMemo(() => {
+    const q = salesSearch.trim().toLowerCase();
+    const underlyingRows = enrichedAllScopedSales.filter((s) =>
+      matchesSalesDepotAndSearch(s, effectiveSalesDepotFilter, q)
+    );
+    const computed = calculateSalesSheetMpoTotals(underlyingRows);
+    if (computed.mpoCount === 0 && enrichedScopedSales.length > 0) {
+      return {
+        ...computed,
+        saleValue: enrichedScopedSales.reduce((acc, r) => acc + (Number(r.tpPlusVat) || 0), 0),
+        salesTp: enrichedScopedSales.reduce((acc, r) => acc + Math.max(0, Number(r.tpSales) || 0), 0),
+      };
+    }
+    return computed;
+  }, [enrichedAllScopedSales, enrichedScopedSales, effectiveSalesDepotFilter, salesSearch]);
 
   const menuItems = useMemo(
     () =>
@@ -2023,7 +2046,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         </option>
                       ))}
                       <option value="ALL">
-                        All Depots ({enrichedAllScopedSales.length})
+                        All Depots ({visibleAllScopedSales.length})
                       </option>
                     </select>
                   )}
@@ -2044,6 +2067,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         downloadSalesSheetPng({
                           selectedMonth: scope === 'selected_month' ? activeSalesMonth : '',
                           records: enrichedScopedSales,
+                          totals: {
+                            saleValue: salesTotals.saleValue,
+                            salesTp: salesTotals.salesTp,
+                          },
                         })
                       }
                       className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 min-h-[36px] cursor-pointer"
@@ -2081,10 +2108,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <span className="inline-flex items-center gap-1.5 rounded border border-rose-400 bg-rose-50 px-2.5 py-1 font-bold text-black">
                   <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
                   RSM / Zonal
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-black">
-                  <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
-                  MPO
                 </span>
               </div>
 
@@ -2353,9 +2376,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                           colSpan={6}
                           className="border-t-2 border-r border-slate-200 px-3 py-2.5 text-right text-xs text-black"
                         >
-                          {salesTotals.filteredToMpo
-                            ? `Total MPO (${salesTotals.mpoCount} MPOs)`
-                            : `Total (${enrichedScopedSales.length} rows)`}
+                          {`Total (${enrichedScopedSales.length} rows)`}
                         </td>
                         <td className="border-t-2 border-r border-slate-200 px-3 py-2.5 text-right font-mono-num text-black whitespace-nowrap">
                           {salesTotals.saleValue.toLocaleString('en-IN', {

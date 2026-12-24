@@ -555,8 +555,9 @@ export function downloadSingleGroupPng(options: {
 export function downloadSalesSheetPng(options: {
   selectedMonth: string;
   records: MonthlySalesRecord[];
+  totals?: { saleValue: number; salesTp: number };
 }): void {
-  const { selectedMonth, records } = options;
+  const { selectedMonth, records, totals } = options;
   const sorted = sortTeamByHierarchy(records, (s) => ({
     designation: s.designation || '',
     area: s.area || '',
@@ -566,6 +567,18 @@ export function downloadSalesSheetPng(options: {
   })).slice(0, 150);
 
   const mpoTotals = calculateSalesSheetMpoTotals(records);
+  const displaySaleValue =
+    totals !== undefined
+      ? totals.saleValue
+      : mpoTotals.mpoCount === 0 && records.length > 0
+        ? records.reduce((acc, r) => acc + (Number(r.tpPlusVat) || 0), 0)
+        : mpoTotals.saleValue;
+  const displaySalesTp =
+    totals !== undefined
+      ? totals.salesTp
+      : mpoTotals.mpoCount === 0 && records.length > 0
+        ? records.reduce((acc, r) => acc + Math.max(0, Number(r.tpSales) || 0), 0)
+        : mpoTotals.salesTp;
   const width = 1120;
   const rowHeight = 36;
   const tableTop = 192;
@@ -588,10 +601,9 @@ export function downloadSalesSheetPng(options: {
     width,
     `Monthly Sales Sheet · ${formatDisplayMonth(selectedMonth)}`,
     [
-      { label: 'Total MPOs', value: String(mpoTotals.mpoCount), color: '#00D4FF' },
       { label: 'Sheet Rows', value: String(records.length), color: '#D4E2F4' },
-      { label: 'Total MPO Sale Value', value: formatTaka(mpoTotals.saleValue), color: '#00D4FF' },
-      { label: 'Total MPO Sales TP', value: formatTaka(mpoTotals.salesTp), color: '#34F59B' },
+      { label: 'Total Sale Value', value: formatTaka(displaySaleValue), color: '#00D4FF' },
+      { label: 'Total Sales TP', value: formatTaka(displaySalesTp), color: '#34F59B' },
     ]
   );
 
@@ -699,26 +711,20 @@ export function downloadSalesSheetPng(options: {
 
     ctx.fillStyle = '#F8FBFF';
     ctx.font = '700 12px system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      mpoTotals.filteredToMpo
-        ? `Total MPO (${mpoTotals.mpoCount} MPOs)`
-        : `Total (${records.length} rows)`,
-      78,
-      totalY + 22
-    );
+    ctx.fillText(`Total (${records.length} rows)`, 78, totalY + 22);
 
     ctx.textAlign = 'right';
     ctx.font = '700 12px ui-monospace, SFMono-Regular, monospace';
     ctx.fillStyle = '#00D4FF';
     ctx.fillText(
-      mpoTotals.saleValue.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
+      displaySaleValue.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
       965,
       totalY + 22
     );
     ctx.fillStyle = '#34F59B';
     ctx.fillText(
-      mpoTotals.salesTp.toLocaleString('en-IN', {
-        minimumFractionDigits: mpoTotals.salesTp % 1 === 0 ? 0 : 2,
+      displaySalesTp.toLocaleString('en-IN', {
+        minimumFractionDigits: displaySalesTp % 1 === 0 ? 0 : 2,
         maximumFractionDigits: 2,
       }),
       width - 40,
