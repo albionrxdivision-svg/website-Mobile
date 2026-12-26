@@ -47,6 +47,7 @@ import {
   parseRouteFromLocation,
   syncBrowserUrl,
 } from './utils/appRoutes';
+import { cascadeMemberCodeChange } from './utils/accountCodeSync';
 import {
   appendSecurityAuditLog,
   CyberSecurityConfig,
@@ -1769,6 +1770,10 @@ export default function App() {
               memberTakaJoma: nextDeposits,
             };
           });
+
+          if (cleanCode && updatedMember) {
+            cascadeMemberCodeChange(oldCodeLower, updatedMember.name || memberInput.name, cleanCode);
+          }
 
           const activeUid = cloudUserRef.current?.uid;
           if (activeUid && updatedMember) {
@@ -4257,7 +4262,9 @@ export default function App() {
                                   ? 'Salary'
                                   : accountSubPage === 'ta_da'
                                     ? 'TA/DA'
-                                    : 'Accounts'
+                                    : accountSubPage === 'incentive'
+                                      ? 'Incentive'
+                                      : 'Accounts'
                                 : 'Settings'}
               </span>
             </div>

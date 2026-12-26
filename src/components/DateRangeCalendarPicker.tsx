@@ -551,7 +551,7 @@ export const DateRangeCalendarPicker: React.FC<DateRangeCalendarPickerProps> = (
 
               {/* Clean bottom bar for Custom Range feedback & quick actions */}
               {(customMode || activeRange || (draftStart && !draftEnd)) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px]">
                   <div className="text-black">
                     {draftStart && draftEnd ? (
                       <span className="font-medium text-black">

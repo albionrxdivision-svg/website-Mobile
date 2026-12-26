@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  RefreshCw,
   Search,
   Trash2,
   X,
@@ -17,11 +18,22 @@ import {
 import { Member } from '../types/depot';
 import { emitActivitySms } from '../utils/adminPermission';
 import {
+  ACCOUNT_CODES_UPDATED_EVENT,
+  buildKnownCodeMapFromSheets,
+  lookupKnownCode,
+  matchMemberByCodeOrName,
+  SALARY_STORAGE_KEY_SHARED,
+  syncAllAccountCodes,
+  TADA_STORAGE_KEY_SHARED,
+  updateRecordCodeAcrossSheets,
+} from '../utils/accountCodeSync';
+import {
   currentYearMonth,
   formatDisplayMonth,
   formatTaka,
 } from '../utils/depotCalculators';
-import { scanSalarySheetFile } from '../utils/salarySheetParser';
+import { scanSalarySheetFileWithMeta } from '../utils/salarySheetParser';
+import { scanTaDaSheetFile } from '../utils/tadaSheetParser';
 
 type PaymentStatus = 'Paid' | 'Pending';
 
@@ -59,27 +71,54 @@ export interface TaDaEntry {
   createdAtMs: number;
 }
 
-export const SALARY_STORAGE_KEY = 'rangpur_depot_salary_records_v1';
+export const SALARY_STORAGE_KEY = SALARY_STORAGE_KEY_SHARED;
 export const SALARY_RECORDS_UPDATED_EVENT = 'rangpur_depot_salary_records_updated';
 const SALARY_CUSTOM_DEPOTS_KEY = 'rangpur_depot_salary_custom_depots_v1';
-const TADA_STORAGE_KEY = 'rangpur_depot_tada_records_v1';
+const TADA_STORAGE_KEY = TADA_STORAGE_KEY_SHARED;
+
+const DEPOT_ALIAS_MAP: Record<string, { key: string; label: string }> = {
+  gaibanda: { key: 'gaibandha', label: 'Gaibandha' },
+  gaibandha: { key: 'gaibandha', label: 'Gaibandha' },
+  kishoregonj: { key: 'kishoreganj', label: 'Kishoreganj' },
+  kishoreganj: { key: 'kishoreganj', label: 'Kishoreganj' },
+  bogra: { key: 'bogura', label: 'Bogura' },
+  bogura: { key: 'bogura', label: 'Bogura' },
+  comilla: { key: 'cumilla', label: 'Cumilla' },
+  cumilla: { key: 'cumilla', label: 'Cumilla' },
+  barisal: { key: 'barishal', label: 'Barishal' },
+  barishal: { key: 'barishal', label: 'Barishal' },
+  chittagong: { key: 'chattogram', label: 'Chattogram' },
+  chattogram: { key: 'chattogram', label: 'Chattogram' },
+  jessore: { key: 'jashore', label: 'Jashore' },
+  jashore: { key: 'jashore', label: 'Jashore' },
+  mym: { key: 'mymensingh', label: 'Mymensingh' },
+  mymensingh: { key: 'mymensingh', label: 'Mymensingh' },
+  tangile: { key: 'tangail', label: 'Tangail' },
+  tangail: { key: 'tangail', label: 'Tangail' },
+};
 
 function normalizeDepotKey(raw: string): string {
-  return (raw || '')
+  const base = (raw || '')
     .trim()
     .toLowerCase()
-    .replace(/\bdepot\b/g, '')
+    .replace(/\b(?:depot|region)\b/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  if (!base) return '';
+  if (DEPOT_ALIAS_MAP[base]) return DEPOT_ALIAS_MAP[base].key;
+  return base;
 }
 
 function formatDepotLabel(raw: string): string {
   const cleaned = (raw || '')
     .trim()
     .replace(/\s+/g, ' ')
-    .replace(/\s+depot$/i, '')
+    .replace(/\s+(?:depot|region)$/i, '')
     .trim();
   if (!cleaned) return '';
+  const key = normalizeDepotKey(cleaned);
+  if (DEPOT_ALIAS_MAP[key]) return DEPOT_ALIAS_MAP[key].label;
   return cleaned
     .split(' ')
     .map((w) =>
@@ -88,6 +127,11 @@ function formatDepotLabel(raw: string): string {
         : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
     )
     .join(' ');
+}
+
+function isGeneralDepot(raw: string | undefined): boolean {
+  const key = normalizeDepotKey(raw || '');
+  return !key || key === 'general';
 }
 
 function inferDepotFromArea(area: string): string {
@@ -214,7 +258,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
   // Depot-wise separation state for Monthly Salary
   const [selectedDepotKey, setSelectedDepotKey] = useState<string>('ALL');
   const [customDepots, setCustomDepots] = useState<string[]>(() =>
-    readJsonArray<string>(SALARY_CUSTOM_DEPOTS_KEY)
+    readJsonArray<string>(SALARY_CUSTOM_DEPOTS_KEY).filter((d) => !isGeneralDepot(d))
   );
   const [isAddingDepot, setIsAddingDepot] = useState(false);
   const [newDepotName, setNewDepotName] = useState('');
@@ -238,9 +282,90 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
     note: '',
   });
 
+  const [editingCodeKey, setEditingCodeKey] = useState<string | null>(null);
+  const [editingCodeValue, setEditingCodeValue] = useState('');
+
   useEffect(() => {
     if (defaultMonth) setActiveMonth(defaultMonth);
   }, [defaultMonth]);
+
+  useEffect(() => {
+    setImportStatus(null);
+    setEditingCodeKey(null);
+  }, [mode]);
+
+  useEffect(() => {
+    const reload = () => {
+      setSalaries(readJsonArray<SalaryEntry>(SALARY_STORAGE_KEY));
+      setTaDas(readJsonArray<TaDaEntry>(TADA_STORAGE_KEY));
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SALARY_STORAGE_KEY || e.key === TADA_STORAGE_KEY) reload();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(ACCOUNT_CODES_UPDATED_EVENT, reload);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(ACCOUNT_CODES_UPDATED_EVENT, reload);
+    };
+  }, []);
+
+  // Automatically keep missing/outdated codes synced with Member List and sibling sheets
+  useEffect(() => {
+    if (members.length === 0) return;
+    const res = syncAllAccountCodes(members, {
+      crossFillMissing: true,
+      overwriteFromMembers: true,
+    });
+    if (res.salaryUpdated > 0) {
+      setSalaries(readJsonArray<SalaryEntry>(SALARY_STORAGE_KEY));
+    }
+    if (res.tadaUpdated > 0) {
+      setTaDas(readJsonArray<TaDaEntry>(TADA_STORAGE_KEY));
+    }
+  }, [members]);
+
+  const handleSyncAllCodes = () => {
+    const res = syncAllAccountCodes(members, {
+      crossFillMissing: true,
+      overwriteFromMembers: true,
+    });
+    setSalaries(readJsonArray<SalaryEntry>(SALARY_STORAGE_KEY));
+    setTaDas(readJsonArray<TaDaEntry>(TADA_STORAGE_KEY));
+    if (res.totalUpdated > 0) {
+      const msg = `Codes updated: Salary ${res.salaryUpdated}, TA/DA ${res.tadaUpdated}, Incentive ${res.incentiveUpdated}.`;
+      setImportStatus({ kind: 'ok', text: msg });
+      emitActivitySms('update', 'Codes Updated', msg);
+    } else {
+      setImportStatus({
+        kind: 'ok',
+        text: 'All matching employee codes in Salary, TA/DA & Incentive are already up to date.',
+      });
+    }
+  };
+
+  const commitInlineCodeEdit = (
+    targetMode: 'salary' | 'ta_da',
+    rec: { id: string; code: string; name: string }
+  ) => {
+    const nextCode = editingCodeValue.trim();
+    setEditingCodeKey(null);
+    if (nextCode === rec.code.trim()) return;
+    const res = updateRecordCodeAcrossSheets(
+      targetMode === 'salary' ? SALARY_STORAGE_KEY : TADA_STORAGE_KEY,
+      rec.id,
+      rec.name,
+      rec.code,
+      nextCode
+    );
+    setSalaries(readJsonArray<SalaryEntry>(SALARY_STORAGE_KEY));
+    setTaDas(readJsonArray<TaDaEntry>(TADA_STORAGE_KEY));
+    if (res.totalUpdated > 0) {
+      const msg = `${rec.name} code updated to ${nextCode || '(blank)'} (Salary: ${res.salaryUpdated}, TA/DA: ${res.tadaUpdated}, Incentive: ${res.incentiveUpdated}).`;
+      setImportStatus({ kind: 'ok', text: msg });
+      emitActivitySms('edit', 'Code Updated', msg);
+    }
+  };
 
   const memberOptions = useMemo(
     () => [...members].sort((a, b) => (a.name || '').localeCompare(b.name || '')),
@@ -268,32 +393,47 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
   const resolveSalaryDepot = useMemo(() => {
     return (rec: Pick<SalaryEntry, 'depot' | 'code' | 'name' | 'area'>): { key: string; label: string } => {
       const explicit = (rec.depot || '').trim();
-      if (explicit) {
-        const label = formatDepotLabel(explicit) || explicit;
-        return { key: normalizeDepotKey(label) || 'general', label };
+      if (explicit && !isGeneralDepot(explicit)) {
+        const key = normalizeDepotKey(explicit);
+        const label = formatDepotLabel(explicit);
+        if (key && label) return { key, label };
       }
       const m =
         (rec.code && memberByCodeMap.get(rec.code.trim().toLowerCase())) ||
         (rec.name && memberByNameMap.get(rec.name.trim().toLowerCase())) ||
+        matchMemberByCodeOrName(members, rec.code, rec.name) ||
         undefined;
       const memberDepot = (m?.depot || m?.zone || '').trim();
-      if (memberDepot) {
-        const label = formatDepotLabel(memberDepot) || memberDepot;
-        return { key: normalizeDepotKey(label) || 'general', label };
+      if (memberDepot && !isGeneralDepot(memberDepot)) {
+        const key = normalizeDepotKey(memberDepot);
+        const label = formatDepotLabel(memberDepot);
+        if (key && label) return { key, label };
       }
       const inferred = inferDepotFromArea(rec.area || '');
-      if (inferred) {
-        return { key: normalizeDepotKey(inferred) || 'general', label: inferred };
+      if (inferred && !isGeneralDepot(inferred)) {
+        const key = normalizeDepotKey(inferred);
+        if (key) return { key, label: inferred };
       }
-      return { key: 'general', label: 'General' };
+      return { key: 'general', label: '' };
     };
-  }, [memberByCodeMap, memberByNameMap]);
+  }, [memberByCodeMap, memberByNameMap, members]);
 
-  // All salaries in activeMonth matching search & status (before depot filter)
+  // Remove any legacy General depot entries from customDepots storage
+  useEffect(() => {
+    const rawCustom = readJsonArray<string>(SALARY_CUSTOM_DEPOTS_KEY);
+    const cleaned = rawCustom.filter((d) => !isGeneralDepot(d));
+    if (cleaned.length !== rawCustom.length) {
+      writeJsonArray(SALARY_CUSTOM_DEPOTS_KEY, cleaned);
+      setCustomDepots(cleaned);
+    }
+  }, []);
+
+  // All salaries in activeMonth matching search & status (excluding removed General Depot)
   const monthSalariesBase = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return salaries
       .filter((r) => r.yearMonth === activeMonth)
+      .filter((r) => !isGeneralDepot(resolveSalaryDepot(r).key))
       .filter((r) => statusFilter === 'ALL' || r.status === statusFilter)
       .filter((r) => {
         if (!q) return true;
@@ -310,12 +450,13 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [salaries, activeMonth, statusFilter, searchQuery, resolveSalaryDepot]);
 
-  // Available depots across members, custom depots, and activeMonth salary records
+  // Available depots deduplicated by canonical key (never includes General or duplicate spellings)
   const availableDepots = useMemo(() => {
     const map = new Map<string, { key: string; label: string; count: number }>();
     const ensure = (raw: string) => {
+      if (isGeneralDepot(raw)) return;
+      const key = normalizeDepotKey(raw);
       const label = formatDepotLabel(raw);
-      const key = normalizeDepotKey(label);
       if (!key || !label) return;
       if (!map.has(key)) map.set(key, { key, label, count: 0 });
     };
@@ -331,6 +472,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
     }
     for (const r of monthSalariesBase) {
       const resolved = resolveSalaryDepot(r);
+      if (isGeneralDepot(resolved.key)) continue;
       if (!map.has(resolved.key)) {
         map.set(resolved.key, { key: resolved.key, label: resolved.label, count: 0 });
       }
@@ -472,32 +614,38 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
       const working = [...salaries];
       const now = Date.now();
 
-      const findMemberByCode = (code: string) => {
-        const cleanCode = code.trim().toLowerCase();
-        if (!cleanCode) return undefined;
-        return members.find((m) => (m.code || '').trim().toLowerCase() === cleanCode);
-      };
+      const sheetCodeMap = buildKnownCodeMapFromSheets();
+      let targetYmForView = '';
+      let detectedDepotLabel = '';
 
       for (const file of files) {
         try {
-          const parsedRows = await scanSalarySheetFile(file);
+          const { rows: parsedRows, billMonth, regionDepot } = await scanSalarySheetFileWithMeta(file);
           if (parsedRows.length === 0) {
             failedNames.push(file.name);
             lastErrorMsg = `No salary rows found in ${file.name}.`;
             continue;
           }
+          const sheetDepot = formatDepotLabel(regionDepot || '');
+          if (sheetDepot && !detectedDepotLabel) detectedDepotLabel = sheetDepot;
+          const rowYm =
+            billMonth && /^\d{4}-\d{2}$/.test(billMonth) ? billMonth : activeMonth;
+          if (!targetYmForView) targetYmForView = rowYm;
+
           parsedRows.forEach((row, idx) => {
-            const matchedMember = findMemberByCode(row.code);
-            const code = row.code.trim() || matchedMember?.code || '';
+            const matchedMember = matchMemberByCodeOrName(members, row.code, row.name);
+            const code = lookupKnownCode(members, row.code, row.name, sheetCodeMap);
             const name = row.name.trim() || matchedMember?.name || '';
             if (!name && !code) return;
             const designation = row.designation.trim() || matchedMember?.designation || '';
             const area = row.area.trim() || matchedMember?.area || '';
             const resolvedDepot =
               activeDepotLabel ||
+              sheetDepot ||
               formatDepotLabel(matchedMember?.depot || matchedMember?.zone || '') ||
               inferDepotFromArea(area) ||
-              'General';
+              availableDepots[0]?.label ||
+              '';
             const basicSalary = round2(row.basicSalary);
             const allowance = round2(row.allowance);
             const deduction = round2(row.deduction);
@@ -509,7 +657,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
             const note = row.note.trim();
 
             const matchIdx = working.findIndex((existing) => {
-              if (existing.yearMonth !== activeMonth) return false;
+              if (existing.yearMonth !== rowYm) return false;
               if (code && existing.code.trim()) {
                 return existing.code.trim().toLowerCase() === code.toLowerCase();
               }
@@ -519,7 +667,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
             if (matchIdx >= 0) {
               working[matchIdx] = {
                 ...working[matchIdx],
-                depot: activeDepotLabel || working[matchIdx].depot || resolvedDepot,
+                depot: activeDepotLabel || sheetDepot || working[matchIdx].depot || resolvedDepot,
                 code: code || working[matchIdx].code,
                 name: name || working[matchIdx].name,
                 designation: designation || working[matchIdx].designation,
@@ -535,7 +683,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
             } else {
               working.push({
                 id: `sal_imp_${now}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-                yearMonth: activeMonth,
+                yearMonth: rowYm,
                 depot: resolvedDepot,
                 code,
                 name,
@@ -560,18 +708,159 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
       }
 
       if (addedCount > 0 || updatedCount > 0) {
+        const displayYm = targetYmForView || activeMonth;
         setSalaries(working);
         writeJsonArray(SALARY_STORAGE_KEY, working);
         notifySalaryUpdated();
+        if (targetYmForView && targetYmForView !== activeMonth) {
+          setActiveMonth(targetYmForView);
+        }
+        const effectiveDepot = activeDepotLabel || detectedDepotLabel;
+        if (!activeDepotLabel && detectedDepotLabel) {
+          const dk = normalizeDepotKey(detectedDepotLabel);
+          if (dk) setSelectedDepotKey(dk);
+        }
         const parts: string[] = [];
         if (addedCount > 0) parts.push(`${addedCount} added`);
         if (updatedCount > 0) parts.push(`${updatedCount} updated`);
-        const depotText = activeDepotLabel ? `${activeDepotLabel} Depot · ` : '';
-        const msg = `Auto-filled Monthly Salary (${depotText}${formatDisplayMonth(activeMonth)}): ${parts.join(', ')}.`;
+        const depotText = effectiveDepot ? `${effectiveDepot} Depot · ` : '';
+        const msg = `Auto-filled Monthly Salary (${depotText}${formatDisplayMonth(displayYm)}): ${parts.join(', ')}.`;
         setImportStatus({ kind: 'ok', text: msg });
         emitActivitySms('upload', 'Salary Auto-Filled', msg);
       } else {
         const msg = lastErrorMsg || `Could not extract salary rows from ${failedNames.join(', ')}.`;
+        setImportStatus({ kind: 'err', text: msg });
+        emitActivitySms('delete', 'Import Failed', msg);
+      }
+    } finally {
+      setIsImportingSheet(false);
+    }
+  };
+
+  const handleImportTaDaFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setIsImportingSheet(true);
+    setImportStatus(null);
+    try {
+      let addedCount = 0;
+      let updatedCount = 0;
+      const failedNames: string[] = [];
+      let lastErrorMsg = '';
+      const working = [...taDas];
+      const now = Date.now();
+      const fallbackDate = defaultDateForMonth(activeMonth);
+
+      const sheetCodeMap = buildKnownCodeMapFromSheets();
+      let targetYmForView = '';
+
+      for (const file of files) {
+        try {
+          const { rows: parsedRows, documentDate, billMonth } = await scanTaDaSheetFile(file);
+          if (parsedRows.length === 0) {
+            failedNames.push(file.name);
+            lastErrorMsg = `No TA/DA rows found in ${file.name}.`;
+            continue;
+          }
+          const sheetFallbackDate =
+            documentDate && /^\d{4}-\d{2}-\d{2}$/.test(documentDate) ? documentDate : fallbackDate;
+          if (billMonth && /^\d{4}-\d{2}$/.test(billMonth) && !targetYmForView) {
+            targetYmForView = billMonth;
+          }
+
+          parsedRows.forEach((row, idx) => {
+            const matchedMember = matchMemberByCodeOrName(members, row.code, row.name);
+            const code = lookupKnownCode(members, row.code, row.name, sheetCodeMap);
+            const name = row.name.trim() || matchedMember?.name || '';
+            if (!name && !code) return;
+            const designation = row.designation.trim() || matchedMember?.designation || '';
+            const area = row.area.trim() || matchedMember?.area || '';
+            const rowDate =
+              row.date && /^\d{4}-\d{2}-\d{2}$/.test(row.date) ? row.date : sheetFallbackDate;
+            const rowYm =
+              (billMonth && /^\d{4}-\d{2}$/.test(billMonth) ? billMonth : '') ||
+              rowDate.slice(0, 7) ||
+              activeMonth;
+            if (!targetYmForView) targetYmForView = rowYm;
+
+            const taAmount = round2(Math.max(0, row.taAmount));
+            const daAmount = round2(Math.max(0, row.daAmount));
+            const otherAmount = round2(Math.max(0, row.otherAmount));
+            const totalAmount =
+              row.totalAmount > 0 || (taAmount === 0 && daAmount === 0 && otherAmount === 0)
+                ? round2(Math.max(0, row.totalAmount))
+                : round2(taAmount + daAmount + otherAmount);
+            const status: PaymentStatus = row.status === 'Paid' ? 'Paid' : 'Pending';
+            const note = row.note.trim();
+
+            const matchIdx = working.findIndex((existing) => {
+              if (existing.yearMonth !== rowYm) return false;
+              if (existing.date !== rowDate) return false;
+              if (code && existing.code.trim()) {
+                return existing.code.trim().toLowerCase() === code.toLowerCase();
+              }
+              return existing.name.trim().toLowerCase() === name.toLowerCase();
+            });
+
+            if (matchIdx >= 0) {
+              working[matchIdx] = {
+                ...working[matchIdx],
+                code: code || working[matchIdx].code,
+                name: name || working[matchIdx].name,
+                designation: designation || working[matchIdx].designation,
+                area: area || working[matchIdx].area,
+                taAmount,
+                daAmount,
+                otherAmount,
+                totalAmount,
+                status,
+                note: note || working[matchIdx].note,
+              };
+              updatedCount += 1;
+            } else {
+              working.push({
+                id: `tada_imp_${now}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+                yearMonth: rowYm,
+                date: rowDate,
+                code,
+                name,
+                designation,
+                area,
+                taAmount,
+                daAmount,
+                otherAmount,
+                totalAmount,
+                status,
+                note,
+                createdAtMs: now + idx,
+              });
+              addedCount += 1;
+            }
+          });
+        } catch (err) {
+          failedNames.push(file.name);
+          lastErrorMsg =
+            err instanceof Error ? err.message : `Failed to extract ${file.name}.`;
+        }
+      }
+
+      if (addedCount > 0 || updatedCount > 0) {
+        const displayYm = targetYmForView || activeMonth;
+        setTaDas(working);
+        writeJsonArray(TADA_STORAGE_KEY, working);
+        if (targetYmForView && targetYmForView !== activeMonth) {
+          setActiveMonth(targetYmForView);
+        }
+        const parts: string[] = [];
+        if (addedCount > 0) parts.push(`${addedCount} added`);
+        if (updatedCount > 0) parts.push(`${updatedCount} updated`);
+        const msg = `Auto-filled TA/DA (${formatDisplayMonth(displayYm)}): ${parts.join(', ')}.`;
+        setImportStatus({ kind: 'ok', text: msg });
+        emitActivitySms('upload', 'TA/DA Auto-Filled', msg);
+      } else {
+        const msg = lastErrorMsg || `Could not extract TA/DA rows from ${failedNames.join(', ')}.`;
         setImportStatus({ kind: 'err', text: msg });
         emitActivitySms('delete', 'Import Failed', msg);
       }
@@ -672,7 +961,8 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
         formatDepotLabel(form.depot) ||
         activeDepotLabel ||
         inferDepotFromArea(form.area) ||
-        'General';
+        availableDepots[0]?.label ||
+        '';
       if (editingId) {
         const next = salaries.map((r) =>
           r.id === editingId
@@ -975,7 +1265,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               type="file"
               accept="application/pdf,.pdf"
               multiple
-              onChange={(e) => void handleImportSalaryFiles(e)}
+              onChange={(e) =>
+                void (mode === 'salary' ? handleImportSalaryFiles(e) : handleImportTaDaFiles(e))
+              }
               className="hidden"
             />
             <input
@@ -983,7 +1275,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               type="file"
               accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
               multiple
-              onChange={(e) => void handleImportSalaryFiles(e)}
+              onChange={(e) =>
+                void (mode === 'salary' ? handleImportSalaryFiles(e) : handleImportTaDaFiles(e))
+              }
               className="hidden"
             />
             <input
@@ -991,62 +1285,83 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               type="file"
               accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               multiple
-              onChange={(e) => void handleImportSalaryFiles(e)}
+              onChange={(e) =>
+                void (mode === 'salary' ? handleImportSalaryFiles(e) : handleImportTaDaFiles(e))
+              }
               className="hidden"
             />
 
-            {/* Monthly Salary Auto-Fill Upload Icon Buttons: PDF, Picture, DOCX */}
-            {mode === 'salary' && (
-              <>
-                <button
-                  type="button"
-                  disabled={isImportingSheet}
-                  onClick={() => pdfInputRef.current?.click()}
-                  title="Upload Salary PDF to auto-fill table"
-                  aria-label="Upload Salary PDF"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 min-h-[34px] cursor-pointer disabled:opacity-60"
-                >
-                  {isImportingSheet ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <FileText className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                  )}
-                  <span>PDF</span>
-                </button>
+            {/* Auto-Fill Upload Icon Buttons: PDF, Picture, DOCX (Monthly Salary & TA/DA) */}
+            <button
+              type="button"
+              disabled={isImportingSheet}
+              onClick={() => pdfInputRef.current?.click()}
+              title={
+                mode === 'salary'
+                  ? 'Upload Salary PDF to auto-fill table'
+                  : 'Upload TA/DA PDF to auto-fill table'
+              }
+              aria-label={mode === 'salary' ? 'Upload Salary PDF' : 'Upload TA/DA PDF'}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 min-h-[34px] cursor-pointer disabled:opacity-60"
+            >
+              {isImportingSheet ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              ) : (
+                <FileText className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+              )}
+              <span>PDF</span>
+            </button>
 
-                <button
-                  type="button"
-                  disabled={isImportingSheet}
-                  onClick={() => pictureInputRef.current?.click()}
-                  title="Upload Salary Picture (PNG/JPG/WebP) to auto-fill table"
-                  aria-label="Upload Salary Picture"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 min-h-[34px] cursor-pointer disabled:opacity-60"
-                >
-                  {isImportingSheet ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <ImageIcon className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  )}
-                  <span>Picture</span>
-                </button>
+            <button
+              type="button"
+              disabled={isImportingSheet}
+              onClick={() => pictureInputRef.current?.click()}
+              title={
+                mode === 'salary'
+                  ? 'Upload Salary Picture (PNG/JPG/WebP) to auto-fill table'
+                  : 'Upload TA/DA Picture (PNG/JPG/WebP) to auto-fill table'
+              }
+              aria-label={mode === 'salary' ? 'Upload Salary Picture' : 'Upload TA/DA Picture'}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 min-h-[34px] cursor-pointer disabled:opacity-60"
+            >
+              {isImportingSheet ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              ) : (
+                <ImageIcon className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              )}
+              <span>Picture</span>
+            </button>
 
-                <button
-                  type="button"
-                  disabled={isImportingSheet}
-                  onClick={() => docxInputRef.current?.click()}
-                  title="Upload Salary DOCX to auto-fill table"
-                  aria-label="Upload Salary DOCX"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 min-h-[34px] cursor-pointer disabled:opacity-60"
-                >
-                  {isImportingSheet ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <FileUp className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                  )}
-                  <span>DOCX</span>
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              disabled={isImportingSheet}
+              onClick={() => docxInputRef.current?.click()}
+              title={
+                mode === 'salary'
+                  ? 'Upload Salary DOCX to auto-fill table'
+                  : 'Upload TA/DA DOCX to auto-fill table'
+              }
+              aria-label={mode === 'salary' ? 'Upload Salary DOCX' : 'Upload TA/DA DOCX'}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 min-h-[34px] cursor-pointer disabled:opacity-60"
+            >
+              {isImportingSheet ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              ) : (
+                <FileUp className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+              )}
+              <span>DOCX</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSyncAllCodes}
+              title="Update/sync employee codes across Salary, TA/DA & Incentive"
+              aria-label="Sync Codes"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 min-h-[34px] cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+              <span>Sync Codes</span>
+            </button>
 
             <button
               type="button"
@@ -1161,7 +1476,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
       </div>
 
       {/* Compact Auto-Fill Import Status */}
-      {mode === 'salary' && (isImportingSheet || importStatus) && (
+      {(isImportingSheet || importStatus) && (
         <div
           className={`no-print flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
             isImportingSheet
@@ -1174,7 +1489,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
           <span className="inline-flex items-center gap-2">
             {isImportingSheet && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
             {isImportingSheet
-              ? 'Reading file & auto-filling Monthly Salary table...'
+              ? mode === 'salary'
+                ? 'Reading file & auto-filling Monthly Salary table...'
+                : 'Reading file & auto-filling TA/DA table...'
               : importStatus?.text}
           </span>
           {!isImportingSheet && (
@@ -1371,8 +1688,43 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                           <td className="border-b border-r border-slate-200 px-2 py-2 text-center font-mono-num">
                             {idx + 1}
                           </td>
-                          <td className="border-b border-r border-slate-200 px-2.5 py-2 font-mono-num whitespace-nowrap">
-                            {rec.code || '-'}
+                          <td
+                            className={`border-b border-r border-slate-200 px-2 py-1.5 font-mono-num whitespace-nowrap ${
+                              !rec.code ? 'bg-amber-50/60' : ''
+                            }`}
+                          >
+                            {editingCodeKey === `sal:${rec.id}` ? (
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editingCodeValue}
+                                onChange={(e) => setEditingCodeValue(e.target.value)}
+                                onBlur={() => commitInlineCodeEdit('salary', rec)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    commitInlineCodeEdit('salary', rec);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingCodeKey(null);
+                                  }
+                                }}
+                                className="w-[68px] rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs font-mono-num text-black focus:outline-none"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCodeKey(`sal:${rec.id}`);
+                                  setEditingCodeValue(rec.code || '');
+                                }}
+                                title="Click to update code across Salary, TA/DA & Incentive"
+                                className={`min-w-[36px] rounded px-1 py-0.5 text-left cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:underline decoration-dashed ${
+                                  rec.code ? 'text-black' : 'text-amber-700 font-semibold'
+                                }`}
+                              >
+                                {rec.code || '+ Code'}
+                              </button>
+                            )}
                           </td>
                           <td className="border-b border-r border-slate-200 px-3 py-2 font-semibold text-black whitespace-nowrap">
                             {rec.name}
@@ -1454,32 +1806,32 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr className="bg-slate-100 font-bold text-black">
+                      <tr className="bg-slate-50/70 font-bold text-slate-900">
                         <td
                           colSpan={5}
-                          className="border-t-2 border-t-slate-400 border-r border-slate-200 px-3 py-2 text-right"
+                          className="border-t border-t-slate-200 border-r border-slate-200 px-3 py-2 text-right"
                         >
                           {group.label} Depot Total ({group.totals.count})
                         </td>
-                        <td className="border-t-2 border-t-slate-400 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
+                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
                           {formatTaka(group.totals.basic)}
                         </td>
-                        <td className="border-t-2 border-t-slate-400 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
+                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
                           {formatTaka(group.totals.allowance)}
                         </td>
-                        <td className="border-t-2 border-t-slate-400 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-rose-800">
+                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-rose-800">
                           {formatTaka(group.totals.deduction)}
                         </td>
-                        <td className="border-t-2 border-t-slate-400 border-r border-slate-200 px-3 py-2 text-right font-mono-num">
+                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-3 py-2 text-right font-mono-num">
                           {formatTaka(group.totals.net)}
                         </td>
                         <td
                           colSpan={2}
-                          className="border-t-2 border-t-slate-400 border-r border-slate-200 px-2.5 py-2 text-center text-[11px]"
+                          className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-center text-[11px]"
                         >
                           Paid: {formatTaka(group.totals.paid)}
                         </td>
-                        <td className="no-print border-t-2 border-t-slate-400" />
+                        <td className="no-print border-t border-t-slate-200" />
                       </tr>
                     </tfoot>
                   </table>
@@ -1554,7 +1906,10 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               {filteredTaDas.length === 0 ? (
                 <tr>
                   <td colSpan={13} className="py-12 text-center text-sm text-slate-600">
-                    No TA/DA entries for {formatDisplayMonth(activeMonth)}. Click{' '}
+                    No TA/DA entries for {formatDisplayMonth(activeMonth)}. Upload a{' '}
+                    <span className="font-semibold text-rose-700">PDF</span>,{' '}
+                    <span className="font-semibold text-emerald-700">Picture</span>, or{' '}
+                    <span className="font-semibold text-blue-700">DOCX</span> or click{' '}
                     <span className="font-semibold text-blue-700">+ Add TA/DA</span> to add bills.
                   </td>
                 </tr>
@@ -1574,8 +1929,43 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                     <td className="border-b border-r border-slate-200 px-2.5 py-2 font-mono-num whitespace-nowrap">
                       {rec.date}
                     </td>
-                    <td className="border-b border-r border-slate-200 px-2.5 py-2 font-mono-num whitespace-nowrap">
-                      {rec.code || '-'}
+                    <td
+                      className={`border-b border-r border-slate-200 px-2 py-1.5 font-mono-num whitespace-nowrap ${
+                        !rec.code ? 'bg-amber-50/60' : ''
+                      }`}
+                    >
+                      {editingCodeKey === `tada:${rec.id}` ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingCodeValue}
+                          onChange={(e) => setEditingCodeValue(e.target.value)}
+                          onBlur={() => commitInlineCodeEdit('ta_da', rec)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitInlineCodeEdit('ta_da', rec);
+                            } else if (e.key === 'Escape') {
+                              setEditingCodeKey(null);
+                            }
+                          }}
+                          className="w-[68px] rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs font-mono-num text-black focus:outline-none"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCodeKey(`tada:${rec.id}`);
+                            setEditingCodeValue(rec.code || '');
+                          }}
+                          title="Click to update code across Salary, TA/DA & Incentive"
+                          className={`min-w-[36px] rounded px-1 py-0.5 text-left cursor-pointer hover:bg-blue-50 hover:text-blue-700 hover:underline decoration-dashed ${
+                            rec.code ? 'text-black' : 'text-amber-700 font-semibold'
+                          }`}
+                        >
+                          {rec.code || '+ Code'}
+                        </button>
+                      )}
                     </td>
                     <td className="border-b border-r border-slate-200 px-3 py-2 font-semibold text-black whitespace-nowrap">
                       {rec.name}
@@ -1920,7 +2310,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                 </p>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+              <div className="-mx-4 -mb-4 flex items-center justify-end gap-2 rounded-b-xl border-t border-slate-200 bg-slate-50/70 px-4 py-2.5">
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}

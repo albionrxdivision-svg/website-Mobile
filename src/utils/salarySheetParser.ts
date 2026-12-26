@@ -13,6 +13,87 @@ export interface ParsedSalaryRow {
   note: string;
 }
 
+export interface ParsedSalarySheetResult {
+  rows: ParsedSalaryRow[];
+  billMonth?: string; // YYYY-MM from header (e.g. Month Of Nov'26 -> 2026-11)
+  regionDepot?: string; // Region/Depot from header (e.g. Region: Rangpur -> Rangpur)
+}
+
+const SALARY_MONTH_MAP: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+function extractSalaryDocumentMetadata(lines: string[]): {
+  billMonth?: string;
+  regionDepot?: string;
+} {
+  let billMonth: string | undefined;
+  let regionDepot: string | undefined;
+
+  for (const rawLine of lines.slice(0, 18)) {
+    const line = cleanText(rawLine);
+    if (!line) continue;
+
+    if (!regionDepot) {
+      const m = /\b(?:region|depot|zone)\s*[:\-]\s*([A-Za-z][A-Za-z\s-]{1,30}?)(?:\s+(?:date|month|salary|sheet)|$)/i.exec(
+        line
+      );
+      if (m) {
+        const cleaned = m[1].replace(/\bdepot\b/gi, '').replace(/\s+/g, ' ').trim();
+        if (cleaned && !/^(?:all|rx|brand|division)$/i.test(cleaned)) {
+          regionDepot = cleaned
+            .split(' ')
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+            .join(' ');
+        }
+      }
+    }
+
+    if (!billMonth) {
+      const mm =
+        /\b(?:month\s+of|for\s+the\s+month\s+of|salary\s+of)\s+([a-z]{3,9})['’\-\s,/]*(\d{2,4})\b/i.exec(
+          line
+        ) ||
+        /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)['’\-\s,/]+(\d{2,4})\b/i.exec(
+          line
+        );
+      if (mm) {
+        const mNum = SALARY_MONTH_MAP[mm[1].toLowerCase()];
+        let year = Number.parseInt(mm[2], 10);
+        if (year < 100) year += 2000;
+        if (mNum && year >= 2000 && year <= 2100) {
+          billMonth = `${year}-${String(mNum).padStart(2, '0')}`;
+        }
+      }
+    }
+  }
+
+  return { billMonth, regionDepot };
+}
+
 interface PosWord {
   x0: number;
   x1: number;
@@ -42,7 +123,7 @@ const DESIGNATION_RE =
 const DATE_TOKEN_RE = /\b\d{1,2}\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*\d{2,4}\b/;
 
 const SKIP_LINE_RE =
-  /\b(grand\s*total|sub\s*total|page\s*total|net\s*total|^total\b|total\s*:|salary\s*sheets?|salary\s*statement|salary\s*summary|albion\s*(?:rx|laboratories)|rx\s*brand\s*division|region\s*:\s*rangpur|for\s+the\s+month\s+of|prepared\s*by|checked\s*by|verified\s*by|approved\s*by|received\s*by|signature|sr\.?\s*executive\s*\(accounts\)|moheuddin\s*rubel|page\s+\d+)\b/i;
+  /\b(grand\s*total|sub\s*total|page\s*total|net\s*total|^total\b|total\s*:|salary\s*sheets?|salary\s*statement|salary\s*summary|albion\s*(?:[rd]x|laboratories)|[rd]x\s*brand\s*division|region\s*:\s*\w+|for\s+the\s+month\s+of|prepared\s*by|checked\s*by|verified\s*by|approved\s*by|received\s*by|signature|sr\.?\s*executive\s*\(accounts\)|moheuddin\s*rubel|page\s+\d+)\b/i;
 
 const BORDER_NOISE_RE = /^[|¦[\]{}\\~_—–]+$/;
 
@@ -673,9 +754,14 @@ function enhanceCanvasContrast(canvas: HTMLCanvasElement): void {
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = imgData.data;
     for (let i = 0; i < d.length; i += 4) {
-      const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      // Clean near-white paper backgrounds while keeping dark & colored handwriting readable
-      const boosted = gray > 218 ? 255 : Math.max(0, Math.min(255, (gray - 18) * 1.15));
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      // Preserve colored handwriting/remarks (like pink "Bike Loan - 2.5k") by weighting toward min channel
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const minCh = Math.min(r, g, b);
+      const effective = lum > 228 && minCh > 210 ? 255 : Math.min(lum, minCh * 1.15);
+      const boosted = effective > 225 ? 255 : Math.max(0, Math.min(255, (effective - 15) * 1.12));
       d[i] = boosted;
       d[i + 1] = boosted;
       d[i + 2] = boosted;
@@ -683,6 +769,54 @@ function enhanceCanvasContrast(canvas: HTMLCanvasElement): void {
     ctx.putImageData(imgData, 0, 0);
   } catch {
     // Skip pixel enhancement if tainted
+  }
+}
+
+async function renderImageToCleanCanvas(source: File, enhance: boolean): Promise<HTMLCanvasElement> {
+  let imgWidth = 0;
+  let imgHeight = 0;
+  let drawSource: CanvasImageSource;
+  let cleanup: (() => void) | undefined;
+
+  if (typeof createImageBitmap === 'function') {
+    const bitmap = await createImageBitmap(source);
+    imgWidth = bitmap.width;
+    imgHeight = bitmap.height;
+    drawSource = bitmap;
+    cleanup = () => bitmap.close();
+  } else {
+    const url = URL.createObjectURL(source);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to load image for OCR.'));
+      el.src = url;
+    });
+    imgWidth = img.naturalWidth || img.width;
+    imgHeight = img.naturalHeight || img.height;
+    drawSource = img;
+    cleanup = () => URL.revokeObjectURL(url);
+  }
+
+  try {
+    const targetScale = imgWidth > 0 && imgWidth < 1750 ? Math.min(2.2, 1850 / imgWidth) : 1;
+    const width = Math.min(3200, Math.max(1, Math.round(imgWidth * targetScale)));
+    const height = Math.min(4200, Math.max(1, Math.round(imgHeight * targetScale)));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas context unavailable for OCR.');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(drawSource, 0, 0, width, height);
+    if (enhance) enhanceCanvasContrast(canvas);
+    return canvas;
+  } finally {
+    cleanup?.();
   }
 }
 
@@ -798,6 +932,7 @@ async function extractAndParsePdf(file: File): Promise<ParsedSalaryRow[]> {
       await worker.setParameters({
         tessedit_pageseg_mode: PSM.AUTO,
         preserve_interword_spaces: '1',
+        user_defined_dpi: '300',
       });
       const ocrRows: ParsedSalaryRow[] = [];
       const ocrLines: string[] = [];
@@ -840,27 +975,77 @@ async function extractAndParsePdf(file: File): Promise<ParsedSalaryRow[]> {
 }
 
 /**
- * Extracts and parses salary rows from an uploaded Picture (PNG/JPG/WebP)
- * using preprocessed tesseract.js OCR with bounding-box column alignment.
+ * Extracts and parses salary rows + header metadata from an uploaded Picture (PNG/JPG/WebP)
+ * using dual-pass tesseract.js OCR (clean AUTO @ 300dpi -> SPARSE_TEXT/enhanced fallback).
  */
-async function extractAndParseImage(file: File): Promise<ParsedSalaryRow[]> {
+async function extractAndParseImageWithMeta(file: File): Promise<ParsedSalarySheetResult> {
   const { createWorker, PSM } = await import('tesseract.js');
-  const canvas = await preprocessImageToCanvas(file);
   const worker = await createWorker('eng');
   try {
+    const cleanCanvas = await renderImageToCleanCanvas(file, false);
+
+    // Pass 1: PSM.AUTO @ 300dpi on clean canvas gives near-100% accuracy on landscape Albion salary sheets
     await worker.setParameters({
       tessedit_pageseg_mode: PSM.AUTO,
       preserve_interword_spaces: '1',
+      user_defined_dpi: '300',
     });
-    const { posRows, lines } = await runOcrOnCanvas(canvas, worker);
-    const parsedByPos = parsePositionedRows(posRows, 18);
-    if (parsedByPos.rows.length > 0) return parsedByPos.rows;
+    const pass1 = await runOcrOnCanvas(cleanCanvas, worker);
+    const pass1PosLines = pass1.posRows.map((r) => cleanText(r.map((w) => w.text).join(' ')));
+    const meta1 = extractSalaryDocumentMetadata([...pass1.lines, ...pass1PosLines]);
 
-    // Fallback: rebuild line strings from posRows (cleaner left-to-right reading order)
-    const reconstructedLines = posRows.map((r) => cleanText(r.map((w) => w.text).join(' ')));
-    const heuristicFromPos = parseRowsHeuristically(reconstructedLines);
-    if (heuristicFromPos.length > 0) return heuristicFromPos;
-    return parseRowsHeuristically(lines);
+    const p1Pos = parsePositionedRows(pass1.posRows, 18).rows;
+    const p1Heur = parseRowsHeuristically(pass1PosLines);
+    const p1Text = parseRowsHeuristically(pass1.lines);
+    let bestRows = [p1Pos, p1Heur, p1Text].sort((a, b) => b.length - a.length)[0] || [];
+    let bestMeta = meta1;
+
+    // Pass 2: If Pass 1 produced few rows or missed remarks/headers, try SPARSE_TEXT on clean canvas
+    if (bestRows.length < 2) {
+      await worker.setParameters({
+        tessedit_pageseg_mode: PSM.SPARSE_TEXT,
+        user_defined_dpi: '300',
+      });
+      const pass2 = await runOcrOnCanvas(cleanCanvas, worker);
+      const pass2PosLines = pass2.posRows.map((r) => cleanText(r.map((w) => w.text).join(' ')));
+      const meta2 = extractSalaryDocumentMetadata([...pass2.lines, ...pass2PosLines]);
+      const p2Pos = parsePositionedRows(pass2.posRows, 18).rows;
+      const p2Heur = parseRowsHeuristically(pass2PosLines);
+      const candidate = p2Pos.length >= p2Heur.length ? p2Pos : p2Heur;
+      if (candidate.length > bestRows.length) {
+        bestRows = candidate;
+        bestMeta = {
+          billMonth: meta2.billMonth || bestMeta.billMonth,
+          regionDepot: meta2.regionDepot || bestMeta.regionDepot,
+        };
+      }
+    }
+
+    // Pass 3: Contrast-enhanced canvas (preserves colored ink) if still empty
+    if (bestRows.length === 0) {
+      const enhancedCanvas = await preprocessImageToCanvas(file);
+      await worker.setParameters({
+        tessedit_pageseg_mode: PSM.AUTO,
+        preserve_interword_spaces: '1',
+        user_defined_dpi: '300',
+      });
+      const pass3 = await runOcrOnCanvas(enhancedCanvas, worker);
+      const pass3PosLines = pass3.posRows.map((r) => cleanText(r.map((w) => w.text).join(' ')));
+      const meta3 = extractSalaryDocumentMetadata([...pass3.lines, ...pass3PosLines]);
+      const p3Pos = parsePositionedRows(pass3.posRows, 18).rows;
+      const p3Heur = parseRowsHeuristically(pass3PosLines);
+      const p3Text = parseRowsHeuristically(pass3.lines);
+      const candidate = [p3Pos, p3Heur, p3Text].sort((a, b) => b.length - a.length)[0] || [];
+      if (candidate.length > bestRows.length) {
+        bestRows = candidate;
+        bestMeta = {
+          billMonth: meta3.billMonth || bestMeta.billMonth,
+          regionDepot: meta3.regionDepot || bestMeta.regionDepot,
+        };
+      }
+    }
+
+    return { rows: bestRows, ...bestMeta };
   } finally {
     await worker.terminate();
   }
@@ -1079,15 +1264,19 @@ function splitIdentityPart(leftRaw: string): {
   const dm = DESIGNATION_RE.exec(restText);
   if (dm && dm.index !== undefined) {
     designation = dm[1].trim();
-    const before = restText.slice(0, dm.index).replace(/[-,|/]+$/, '').trim();
+    const before = restText.slice(0, dm.index).replace(/[-,|/(]+$/, '').replace(/^[([|,]+/, '').trim();
     const after = restText
       .slice(dm.index + dm[0].length)
       .replace(/^[-,|/]+/, '')
+      .replace(/\s*-\s*8$/, ' -B')
       .trim();
     if (before) name = before;
     if (after) area = after;
+  } else {
+    name = restText.replace(/^[([|,]+/, '').trim();
   }
 
+  name = name.replace(/^[([|,]+/, '').replace(/\s+\.$/, '').trim();
   if (/^(?:total|grand|sub)\b/i.test(name)) return null;
   return { code, name, designation, area };
 }
@@ -1206,8 +1395,13 @@ function parseRowsHeuristically(lines: string[]): ParsedSalaryRow[] {
           break;
         }
         if (leadingNums.length > 0 && Math.max(...leadingNums) >= 1000) {
-          const noteRaw = rTokens.slice(noteStartIdx).join(' ').trim();
-          const status: 'Paid' | 'Pending' = /\b(?:paid|disbursed|sent)\b/i.test(noteRaw)
+          const rawNote = cleanCellValue(rTokens.slice(noteStartIdx).join(' '));
+          // Filter tiny OCR bracket garbage on colored notes while keeping real remarks
+          const noteClean =
+            rawNote && (rawNote.match(/[A-Za-z0-9]{2,}/g) || []).length >= 2 && !/^[[(]/.test(rawNote)
+              ? rawNote
+              : '';
+          const status: 'Paid' | 'Pending' = /\b(?:paid|disbursed|sent)\b/i.test(noteClean)
             ? 'Paid'
             : 'Pending';
           const amounts = assignSalaryAmounts(leadingNums, true);
@@ -1215,7 +1409,7 @@ function parseRowsHeuristically(lines: string[]): ParsedSalaryRow[] {
             ...identity,
             ...amounts,
             status,
-            note: cleanCellValue(noteRaw),
+            note: noteClean,
           });
           continue;
         }
@@ -1309,7 +1503,7 @@ function inferImageMime(file: File): string {
 
 async function tryServerGeminiScan(
   body: Record<string, string>
-): Promise<{ rows: ParsedSalaryRow[] } | { unavailable: true } | { error: string }> {
+): Promise<ParsedSalarySheetResult | { unavailable: true } | { error: string }> {
   try {
     const resp = await fetch('/api/scan-salary-sheet', {
       method: 'POST',
@@ -1318,10 +1512,22 @@ async function tryServerGeminiScan(
     });
     const data = (await resp.json().catch(() => ({}))) as {
       rows?: ParsedSalaryRow[];
+      billMonth?: string;
+      regionDepot?: string;
       error?: string;
     };
     if (resp.ok && Array.isArray(data.rows)) {
-      return { rows: data.rows };
+      return {
+        rows: data.rows,
+        billMonth:
+          typeof data.billMonth === 'string' && /^\d{4}-\d{2}$/.test(data.billMonth)
+            ? data.billMonth
+            : undefined,
+        regionDepot:
+          typeof data.regionDepot === 'string' && data.regionDepot.trim()
+            ? data.regionDepot.trim()
+            : undefined,
+      };
     }
     const errText = String(data.error || '').toLowerCase();
     if (
@@ -1344,7 +1550,7 @@ async function tryServerGeminiScan(
   }
 }
 
-export async function scanSalarySheetFile(file: File): Promise<ParsedSalaryRow[]> {
+export async function scanSalarySheetFileWithMeta(file: File): Promise<ParsedSalarySheetResult> {
   const lowerName = file.name.toLowerCase();
   const isPdf = file.type === 'application/pdf' || lowerName.endsWith('.pdf');
   const isDocx =
@@ -1367,18 +1573,19 @@ export async function scanSalarySheetFile(file: File): Promise<ParsedSalaryRow[]
     if (!text.trim()) {
       throw new Error('No readable text or table found inside this DOCX file.');
     }
+    const meta = extractSalaryDocumentMetadata(lines);
     for (const tbl of tables) {
       const parsed = parseSalaryRowsFromGridAndLines(tbl, tbl.map((r) => r.join(' | ')));
-      if (parsed.length > 0) return parsed;
+      if (parsed.length > 0) return { rows: parsed, ...meta };
     }
     const localRows = parseSalaryRowsFromGridAndLines(
       lines.map((l) => l.split(/\s*\|\s*/)),
       lines
     );
-    if (localRows.length > 0) return localRows;
+    if (localRows.length > 0) return { rows: localRows, ...meta };
 
     const serverRes = await tryServerGeminiScan({ extractedText: text, fileName: file.name });
-    if ('rows' in serverRes && serverRes.rows.length > 0) return serverRes.rows;
+    if ('rows' in serverRes && serverRes.rows.length > 0) return serverRes;
     throw new Error('Could not detect salary rows in this DOCX file.');
   }
 
@@ -1390,25 +1597,30 @@ export async function scanSalarySheetFile(file: File): Promise<ParsedSalaryRow[]
       base64Data,
       fileName: file.name,
     });
-    if ('rows' in serverRes && serverRes.rows.length > 0) return serverRes.rows;
+    if ('rows' in serverRes && serverRes.rows.length > 0) return serverRes;
     if ('error' in serverRes) throw new Error(serverRes.error);
 
     const localRows = await extractAndParsePdf(file);
-    if (localRows.length > 0) return localRows;
+    if (localRows.length > 0) return { rows: localRows };
     throw new Error('No salary rows could be detected in this PDF file.');
   }
 
-  // 3) Picture: try server AI when configured; seamlessly fall back to enhanced bbox OCR
+  // 3) Picture: try server AI when configured; seamlessly fall back to dual-pass OCR
   const base64Data = await fileToBase64(file);
   const serverRes = await tryServerGeminiScan({
     mimeType: inferImageMime(file),
     base64Data,
     fileName: file.name,
   });
-  if ('rows' in serverRes && serverRes.rows.length > 0) return serverRes.rows;
+  if ('rows' in serverRes && serverRes.rows.length > 0) return serverRes;
   if ('error' in serverRes) throw new Error(serverRes.error);
 
-  const localRows = await extractAndParseImage(file);
-  if (localRows.length > 0) return localRows;
+  const localResult = await extractAndParseImageWithMeta(file);
+  if (localResult.rows.length > 0) return localResult;
   throw new Error('No salary rows could be read from this picture. Try a clearer image.');
+}
+
+export async function scanSalarySheetFile(file: File): Promise<ParsedSalaryRow[]> {
+  const result = await scanSalarySheetFileWithMeta(file);
+  return result.rows;
 }

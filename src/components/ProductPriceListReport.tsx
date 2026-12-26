@@ -671,7 +671,7 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="sticky bottom-[60px] md:bottom-0 z-20 flex items-center justify-between border-t-2 border-t-black bg-slate-200 px-3 py-2.5 text-xs font-bold text-black shadow-[0_-2px_6px_rgba(0,0,0,0.12)]">
+        <div className="sticky bottom-[60px] md:bottom-0 z-20 flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
           <span>
             Total Priced Products: {filledCount} / {rows.length}
           </span>

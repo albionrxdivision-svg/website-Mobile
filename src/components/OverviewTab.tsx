@@ -438,7 +438,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   </div>
 
                   {/* Quick Footer */}
-                  <div className="mt-2.5 flex items-center justify-between border-t border-slate-200 pt-2">
+                  <div className="-mx-3 -mb-3 mt-2.5 flex items-center justify-between rounded-b-[10px] border-t border-slate-200 bg-slate-50/70 px-3 py-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -613,9 +613,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       </span>
                     </div>
 
-                    <p className="px-1 pt-0.5 text-xs font-medium text-slate-500">
-                      {row.memberCount} {row.memberCount === 1 ? 'member' : 'members'}
-                    </p>
+                  </div>
+
+                  <div className="mt-auto border-t border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700">
+                    {row.memberCount} {row.memberCount === 1 ? 'member' : 'members'}
                   </div>
                 </div>
               );

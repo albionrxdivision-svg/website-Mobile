@@ -13,6 +13,7 @@ import {
   formatTaka,
 } from '../utils/depotCalculators';
 import { SalaryAndTaDaPanel } from './SalaryAndTaDaPanel';
+import { IncentivePanel } from './IncentivePanel';
 
 interface AccountsTabProps {
   accountsBreakdown: AccountsBreakdownSummary;
@@ -116,6 +117,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     return (
       <SalaryAndTaDaPanel
         mode={activeSubPage}
+        members={members}
+        defaultMonth={selectedMonth}
+      />
+    );
+  }
+
+  if (activeSubPage === 'incentive') {
+    return (
+      <IncentivePanel
         members={members}
         defaultMonth={selectedMonth}
       />

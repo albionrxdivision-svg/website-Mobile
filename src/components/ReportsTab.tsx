@@ -844,7 +844,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   return (
     <div className="w-full">
       <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
-        {/* Compact Reports Header with Pop-up Switcher & Action Exports */}
+        {/* Compact Reports Header with Pop-up Switcher & Action Exports (MPO Return List renders its own unified single-row header) */}
+        {selectedCategory !== 'mpo_return_list' && (
         <section className="no-print px-3 py-2 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -886,26 +887,22 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <BarChart3 className="h-3.5 w-3.5" />
                 <span>Reports Menu</span>
               </button>
-              {selectedCategory !== 'mpo_return_list' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleDownloadActivePng}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
-                  >
-                    <ImageDown className="h-3.5 w-3.5 text-black" />
-                    <span>PNG</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportSalesCsv}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
-                  >
-                    <Download className="h-3.5 w-3.5 text-black" />
-                    <span>CSV</span>
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                onClick={handleDownloadActivePng}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
+              >
+                <ImageDown className="h-3.5 w-3.5 text-black" />
+                <span>PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportSalesCsv}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-black" />
+                <span>CSV</span>
+              </button>
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -917,6 +914,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
           </div>
         </section>
+        )}
 
         <section className="print-surface">
           {/* 1. Monthly Report */}
@@ -1507,6 +1505,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               monthlySales={monthlySales}
               defaultMonth={selectedMonth}
               activeDateRange={activeDateRange}
+              headerTitle={activeCategoryMeta.title}
+              headerIcon={<activeCategoryMeta.Icon className="h-4 w-4 text-black" />}
+              onOpenReportsMenu={onOpenReportsPopup}
+              onChangeMonth={(nextMonth) => {
+                if (nextMonth) onSelectMonth?.(nextMonth);
+              }}
             />
           )}
         </section>

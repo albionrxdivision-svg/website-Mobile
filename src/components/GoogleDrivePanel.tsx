@@ -922,7 +922,7 @@ export const GoogleDrivePanel: React.FC<GoogleDrivePanelProps> = ({
                     </div>
 
                     {isExpanded && (
-                      <div className="border-t border-slate-200 bg-slate-50 px-3.5 py-3 space-y-2">
+                      <div className="border-t border-slate-200 bg-slate-50/70 px-3.5 py-2.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-[11px] font-semibold text-black">
                             Previous Versions / Revisions in Google Drive

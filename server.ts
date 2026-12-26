@@ -342,7 +342,7 @@ async function startServer() {
   app.use('/api', createRateLimiter('api_general', 120, 60_000));
   const aiScanLimiter = createRateLimiter('ai_scan', 20, 60_000);
   const ttsLimiter = createRateLimiter('ai_tts', 30, 60_000);
-  app.use(['/api/scan-slip', '/api/scan-sales-sheet', '/api/scan-member-sheet'], aiScanLimiter);
+  app.use(['/api/scan-slip', '/api/scan-sales-sheet', '/api/scan-member-sheet', '/api/scan-salary-sheet', '/api/scan-tada-sheet', '/api/scan-incentive-sheet'], aiScanLimiter);
   app.use('/api/tts', ttsLimiter);
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -751,11 +751,14 @@ async function startServer() {
       }
 
       const prompt = [
-        'Extract EVERY employee salary row from this Bangladeshi pharmaceutical depot / company monthly salary sheet.',
+        'Extract EVERY employee salary row from this Bangladeshi pharmaceutical depot / company monthly salary sheet (including Albion Rx Brand Division ASM-AM Salary Sheets).',
         'Ignore header banners, page numbers, signatures (Prepared by / Checked by / Approved by), and summary/Grand Total footer rows.',
         'Ignore "Joining Date", "Sales", and blank "Payment Details" columns — do NOT put Sales values into basicSalary or allowance.',
+        'Also extract document-level metadata:',
+        '- billMonth: Billing month from the title formatted as YYYY-MM (e.g. "For The Month Of Nov\'26" -> "2026-11"; "" if absent).',
+        '- regionDepot: Region/Depot name from the header (e.g. "Region: Rangpur" -> "Rangpur"; "" if absent).',
         'For each employee row return exact values mapped to:',
-        '- code: Employee ID / Code / MPO Code (string; "" if blank, do NOT skip rows with blank code).',
+        '- code: Employee ID / Code / MPO Code (string; "" if blank — do NOT skip rows with blank code like "Md. Harisur Rahman").',
         '- name: Full employee name (string).',
         '- designation: Desg. / Designation such as ASM, RSC, Sr.AM, AM, Sr.MPO, MPO, RSM, DIC, DA, Driver, Peon, etc. (string; "" if missing).',
         '- area: Area / Market / Territory / Depot / HQ (string; "" if missing).',
@@ -764,8 +767,8 @@ async function startServer() {
         '- deduction: Deduction Salary. / Deduction / Fine / Advance / Loan / Absence / PF / Tax numeric sum (0 if blank).',
         '- netSalary: Total Amount Payable (Tk.) / Net Payable / Net Salary numeric amount. If not shown explicitly, compute basicSalary + allowance - deduction.',
         '- status: "Paid" if explicitly marked Paid/Disbursed/Sent, otherwise "Pending".',
-        '- note: Remarks (including handwritten notes like "Bike Loan - 2.5k / (-) Bike Service Charges - 500" or "Due to short Sales"; "" if blank).',
-        'Do NOT skip any employee row across any page.',
+        '- note: Remarks (including small colored/handwritten notes like "Bike Loan - 2.5k / (-) Bike Service Charges - 500" or "Due to short Sales"; "" if blank).',
+        'Do NOT skip any bold or regular employee row across any page.',
       ].join('\n');
 
       contentBlocks.push({ type: 'text', text: prompt });
@@ -773,6 +776,8 @@ async function startServer() {
       const salarySchema = {
         type: 'object',
         properties: {
+          billMonth: { type: 'string' },
+          regionDepot: { type: 'string' },
           rows: {
             type: 'array',
             items: {
@@ -804,7 +809,7 @@ async function startServer() {
             },
           },
         },
-        required: ['rows'],
+        required: ['billMonth', 'regionDepot', 'rows'],
       };
 
       const ai = createGeminiClient(apiKey);
@@ -843,15 +848,26 @@ async function startServer() {
         throw lastErr;
       }
 
-      let parsed: { rows?: unknown } = {};
+      let parsed: { billMonth?: unknown; regionDepot?: unknown; rows?: unknown } = {};
       try {
-        parsed = JSON.parse(rawJsonText || '{}') as { rows?: unknown };
+        parsed = JSON.parse(rawJsonText || '{}') as {
+          billMonth?: unknown;
+          regionDepot?: unknown;
+          rows?: unknown;
+        };
       } catch {
         res.status(502).json({
           error: 'Could not parse extracted salary rows. Please try a clearer PDF, image, or DOCX.',
         });
         return;
       }
+
+      const rawBillMonth = String(parsed.billMonth ?? '').trim();
+      const billMonth = /^[0-9]{4}-[0-9]{2}$/.test(rawBillMonth) ? rawBillMonth : '';
+      const regionDepot = String(parsed.regionDepot ?? '')
+        .replace(/\bdepot\b/gi, '')
+        .trim()
+        .slice(0, 60);
 
       const rawRows = Array.isArray(parsed.rows) ? parsed.rows : [];
       const sanitizedRows = rawRows
@@ -889,11 +905,495 @@ async function startServer() {
         })
         .filter((r) => r.name !== '' || r.code !== '');
 
-      res.json({ rows: sanitizedRows });
+      res.json({ billMonth, regionDepot, rows: sanitizedRows });
     } catch (err) {
       const mapped = extractGeminiError(
         err,
         'Failed to extract salary sheet data. Please try again.'
+      );
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/scan-tada-sheet', async (req: Request, res: Response) => {
+    try {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        res.status(403).json({
+          error:
+            'GEMINI_API_KEY is not configured. Please add your key in AI Studio Settings > Secrets.',
+        });
+        return;
+      }
+
+      const rawMime =
+        typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+      const rawBase64 =
+        typeof req.body?.base64Data === 'string'
+          ? req.body.base64Data.replace(/\s+/g, '')
+          : '';
+      const extractedText =
+        typeof req.body?.extractedText === 'string' ? req.body.extractedText.trim() : '';
+      const fileName =
+        typeof req.body?.fileName === 'string' ? req.body.fileName.trim().slice(0, 180) : '';
+
+      type ContentBlock =
+        | { type: 'document'; mime_type: string; data: string }
+        | { type: 'image'; mime_type: string; data: string }
+        | { type: 'text'; text: string };
+
+      const contentBlocks: ContentBlock[] = [];
+
+      if (extractedText) {
+        contentBlocks.push({
+          type: 'text',
+          text: `DOCUMENT CONTENT (${fileName || 'tada-sheet.docx'}):\n\n${extractedText.slice(0, 180_000)}`,
+        });
+      } else if (rawBase64) {
+        if (rawBase64.length > 14_000_000) {
+          res.status(400).json({
+            error: 'File is too large. Please upload a smaller PDF or image (under ~10 MB).',
+          });
+          return;
+        }
+        const normalizedMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+        if (normalizedMime === 'application/pdf') {
+          contentBlocks.push({
+            type: 'document',
+            mime_type: 'application/pdf',
+            data: rawBase64,
+          });
+        } else if (
+          normalizedMime === 'image/png' ||
+          normalizedMime === 'image/jpeg' ||
+          normalizedMime === 'image/webp'
+        ) {
+          contentBlocks.push({
+            type: 'image',
+            mime_type: normalizedMime,
+            data: rawBase64,
+          });
+        } else {
+          res.status(400).json({
+            error: 'Unsupported file format. Please upload a PDF, PNG/JPG/WebP image, or DOCX file.',
+          });
+          return;
+        }
+      } else {
+        res.status(400).json({
+          error: 'No file content provided. Please upload a PDF, image, or DOCX TA/DA sheet.',
+        });
+        return;
+      }
+
+      const prompt = [
+        'Extract EVERY employee TA/DA bill row from this Bangladeshi pharmaceutical depot / company monthly TA/DA sheet (including Albion Rx Brand ASM/RSM/RSC/AM TADA Bill formats).',
+        'Ignore header banners, page numbers, "In word: ..." text, signatures (Prepared by / Checked by / Approved by), and summary/"Total payable"/"Grand Total" footer rows.',
+        'Also extract document-level metadata:',
+        '- documentDate: Printed sheet date from the header (e.g. "Date: 02/12/2026" -> "2026-12-02"; Bangladeshi DD/MM/YYYY format; "" if absent).',
+        '- billMonth: Billing month from the title formatted as YYYY-MM (e.g. "Month Of Nov\'26" -> "2026-11"; "" if absent).',
+        'For each employee row return exact values mapped to:',
+        '- date: Row bill/tour date formatted as YYYY-MM-DD ("" if the table has no per-row Date column).',
+        '- code: Employee ID / Code / MPO Code. If an employee code is glued to the end of the name (e.g. "Mahabub Alam1412"), split it into code="1412" and name="Mahabub Alam". ("" if blank).',
+        '- name: Full employee name (clean without trailing glued code digits).',
+        '- designation: Desg. / Designation such as RSM, ASM, RSC, Sr.AM, AM, Sr.MPO, MPO, DIC, DA, Driver, etc. ("" if missing).',
+        '- area: Area / Market / Region / Territory / Route / HQ / Depot ("" if missing).',
+        '- taAmount: TA / Travel / Conveyance / Transport / Fare / Fuel amount (0 if missing; strip commas/Tk/৳).',
+        '- daAmount: DA / Daily Allowance / Food / Halt amount (0 if missing).',
+        '- otherAmount: Other / Misc / Hotel / Lodging / Mobile amount (0 if missing).',
+        '- totalAmount: Total TA/DA payable amount (e.g. "Payable TADA" column). If not shown explicitly, compute taAmount + daAmount + otherAmount.',
+        '- status: "Paid" ONLY if explicitly marked Paid/Disbursed/Sent, otherwise "Pending".',
+        '- note: Remarks / Purpose / Route details, OR any non-status text inside the "Payment Status" column (such as "Extra Allowance" or "Arrear Oct\'26 TADA - 8133/-"). Do NOT drop remarks.',
+        'If a row only shows a single combined "Payable TADA" / "TA/DA" amount, put it in taAmount and totalAmount with daAmount = 0 and otherAmount = 0.',
+        'Do NOT skip any bold or regular employee row across any page.',
+      ].join('\n');
+
+      contentBlocks.push({ type: 'text', text: prompt });
+
+      const tadaSchema = {
+        type: 'object',
+        properties: {
+          documentDate: { type: 'string' },
+          billMonth: { type: 'string' },
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                date: { type: 'string' },
+                code: { type: 'string' },
+                name: { type: 'string' },
+                designation: { type: 'string' },
+                area: { type: 'string' },
+                taAmount: { type: 'number' },
+                daAmount: { type: 'number' },
+                otherAmount: { type: 'number' },
+                totalAmount: { type: 'number' },
+                status: { type: 'string', enum: ['Paid', 'Pending'] },
+                note: { type: 'string' },
+              },
+              required: [
+                'date',
+                'code',
+                'name',
+                'designation',
+                'area',
+                'taAmount',
+                'daAmount',
+                'otherAmount',
+                'totalAmount',
+                'status',
+                'note',
+              ],
+            },
+          },
+        },
+        required: ['documentDate', 'billMonth', 'rows'],
+      };
+
+      const ai = createGeminiClient(apiKey);
+      let rawJsonText = '';
+      let lastErr: unknown = null;
+      const attemptLevels: Array<'low' | 'medium'> = ['low', 'medium'];
+
+      for (let i = 0; i < attemptLevels.length; i += 1) {
+        try {
+          const interaction = await ai.interactions.create({
+            model: 'gemini-helium',
+            input: contentBlocks as unknown as string,
+            system_instruction:
+              'You are a precision tabular document parser for monthly TA/DA sheets. Output strictly valid JSON matching the requested schema.',
+            generation_config: { thinking_level: attemptLevels[i] },
+            store: false,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: tadaSchema,
+            },
+          });
+          rawJsonText = (interaction.output_text ?? '').trim();
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!isTransientDemandError(err)) {
+            throw err;
+          }
+          await sleepMs(600);
+        }
+      }
+
+      if (lastErr) {
+        throw lastErr;
+      }
+
+      let parsed: { documentDate?: unknown; billMonth?: unknown; rows?: unknown } = {};
+      try {
+        parsed = JSON.parse(rawJsonText || '{}') as {
+          documentDate?: unknown;
+          billMonth?: unknown;
+          rows?: unknown;
+        };
+      } catch {
+        res.status(502).json({
+          error: 'Could not parse extracted TA/DA rows. Please try a clearer PDF, image, or DOCX.',
+        });
+        return;
+      }
+
+      const rawDocDate = String(parsed.documentDate ?? '').trim();
+      const documentDate = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rawDocDate) ? rawDocDate : '';
+      const rawBillMonth = String(parsed.billMonth ?? '').trim();
+      const billMonth = /^[0-9]{4}-[0-9]{2}$/.test(rawBillMonth) ? rawBillMonth : '';
+
+      const rawRows = Array.isArray(parsed.rows) ? parsed.rows : [];
+      const sanitizedRows = rawRows
+        .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+        .map((r) => {
+          const clean = stripDangerousKeys(r) as Record<string, unknown>;
+          const toNum = (v: unknown) => {
+            const n =
+              typeof v === 'number'
+                ? v
+                : Number.parseFloat(String(v ?? '').replace(/,/g, '').replace(/[^\d.-]/g, ''));
+            return Number.isFinite(n) && n >= 0 && n <= 1_000_000_000 ? Math.round(n * 100) / 100 : 0;
+          };
+          const taAmount = toNum(clean.taAmount);
+          const daAmount = toNum(clean.daAmount);
+          const otherAmount = toNum(clean.otherAmount);
+          const rawTotal = toNum(clean.totalAmount);
+          const totalAmount =
+            rawTotal > 0 || (taAmount === 0 && daAmount === 0 && otherAmount === 0)
+              ? rawTotal
+              : Math.round((taAmount + daAmount + otherAmount) * 100) / 100;
+          const rawDate = String(clean.date ?? '').trim();
+          const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rawDate) ? rawDate : '';
+          const status = String(clean.status || '').trim().toLowerCase() === 'paid' ? 'Paid' : 'Pending';
+          return {
+            date,
+            code: String(clean.code ?? '').trim().slice(0, 50),
+            name: String(clean.name ?? '').trim().slice(0, 120),
+            designation: String(clean.designation ?? '').trim().slice(0, 100),
+            area: String(clean.area ?? '').trim().slice(0, 100),
+            taAmount,
+            daAmount,
+            otherAmount,
+            totalAmount,
+            status,
+            note: String(clean.note ?? '').trim().slice(0, 300),
+          };
+        })
+        .filter((r) => r.name !== '' || r.code !== '');
+
+      res.json({ documentDate, billMonth, rows: sanitizedRows });
+    } catch (err) {
+      const mapped = extractGeminiError(
+        err,
+        'Failed to extract TA/DA sheet data. Please try again.'
+      );
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/scan-incentive-sheet', async (req: Request, res: Response) => {
+    try {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        res.status(403).json({
+          error:
+            'GEMINI_API_KEY is not configured. Please add your key in AI Studio Settings > Secrets.',
+        });
+        return;
+      }
+
+      const rawMime =
+        typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+      const rawBase64 =
+        typeof req.body?.base64Data === 'string'
+          ? req.body.base64Data.replace(/\s+/g, '')
+          : '';
+      const extractedText =
+        typeof req.body?.extractedText === 'string' ? req.body.extractedText.trim() : '';
+      const fileName =
+        typeof req.body?.fileName === 'string' ? req.body.fileName.trim().slice(0, 180) : '';
+
+      type ContentBlock =
+        | { type: 'document'; mime_type: string; data: string }
+        | { type: 'image'; mime_type: string; data: string }
+        | { type: 'text'; text: string };
+
+      const contentBlocks: ContentBlock[] = [];
+
+      if (extractedText) {
+        contentBlocks.push({
+          type: 'text',
+          text: `DOCUMENT CONTENT (${fileName || 'incentive-sheet.docx'}):\n\n${extractedText.slice(0, 180_000)}`,
+        });
+      } else if (rawBase64) {
+        if (rawBase64.length > 14_000_000) {
+          res.status(400).json({
+            error: 'File is too large. Please upload a smaller PDF or image (under ~10 MB).',
+          });
+          return;
+        }
+        const normalizedMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+        if (normalizedMime === 'application/pdf') {
+          contentBlocks.push({
+            type: 'document',
+            mime_type: 'application/pdf',
+            data: rawBase64,
+          });
+        } else if (
+          normalizedMime === 'image/png' ||
+          normalizedMime === 'image/jpeg' ||
+          normalizedMime === 'image/webp'
+        ) {
+          contentBlocks.push({
+            type: 'image',
+            mime_type: normalizedMime,
+            data: rawBase64,
+          });
+        } else {
+          res.status(400).json({
+            error: 'Unsupported file format. Please upload a PDF, PNG/JPG/WebP image, or DOCX file.',
+          });
+          return;
+        }
+      } else {
+        res.status(400).json({
+          error: 'No file content provided. Please upload a PDF, image, or DOCX incentive sheet.',
+        });
+        return;
+      }
+
+      const prompt = [
+        'Extract EVERY employee incentive row from this Bangladeshi pharmaceutical depot / company incentive sheet (including Albion Rx Brand Incentive & Quarterly formats).',
+        'Ignore header banners, page numbers, "In Word: ..." text, signatures (Prepared by / Checked by / Approved by), and summary/"Grand Total" footer rows.',
+        'Also extract document-level metadata:',
+        '- documentDate: Printed sheet date from the header (e.g. "Date: 03/12/2026" -> "2026-12-03"; Bangladeshi DD/MM/YYYY format; "" if absent).',
+        '- billMonth: Billing month from the title formatted as YYYY-MM (e.g. "Incentive Month Of Sep \'26" -> "2026-09"; "" if absent).',
+        '- quarterlyLabel: Quarterly column/header label if present (e.g. "3rd Quarterly"; "" if absent).',
+        'For each employee row return exact values mapped to:',
+        '- date: Row date formatted as YYYY-MM-DD ("" if no per-row date column).',
+        '- code: Employee ID / Code. If the Code cell is blank but the Name contains a trailing code like "(1363)" or "1415", extract it into code. ("" if absent).',
+        '- name: Full employee name (preserve exact name; strip redundant trailing code digits if extracted into code).',
+        '- region: Region / Depot (e.g. "Rangpur Region", "Gaibanda Region", "Dinajpur Region", "MYM Region", "Tangail Region", "Kishoregonj Region", "Dhaka").',
+        '- payableAmount: Monthly incentive amount from "Total Payable Amount (Tk)" / "Total Payable Amonut (Tk)" (0 if blank; strip commas/Tk/৳).',
+        '- quarterlyAmount: Quarterly bonus amount from "3rd Quarterly" / "Quarterly" column (0 if blank).',
+        '- grandTotal: Total from "Grand Total" column (or payableAmount + quarterlyAmount if blank).',
+        '- paymentMethod: Value from "Payment Method" / "Payment Methood" column ("" if blank).',
+        '- status: "Paid" ONLY if explicitly marked Paid/Disbursed/Sent, otherwise "Pending".',
+        '- note: Any extra remarks/notes ("" if blank).',
+        'Do NOT shift Grand Total left into the Quarterly column when Quarterly is blank.',
+        'Do NOT skip any employee row across any page.',
+      ].join('\n');
+
+      contentBlocks.push({ type: 'text', text: prompt });
+
+      const incentiveSchema = {
+        type: 'object',
+        properties: {
+          documentDate: { type: 'string' },
+          billMonth: { type: 'string' },
+          quarterlyLabel: { type: 'string' },
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                date: { type: 'string' },
+                code: { type: 'string' },
+                name: { type: 'string' },
+                region: { type: 'string' },
+                payableAmount: { type: 'number' },
+                quarterlyAmount: { type: 'number' },
+                grandTotal: { type: 'number' },
+                paymentMethod: { type: 'string' },
+                status: { type: 'string', enum: ['Paid', 'Pending'] },
+                note: { type: 'string' },
+              },
+              required: [
+                'date',
+                'code',
+                'name',
+                'region',
+                'payableAmount',
+                'quarterlyAmount',
+                'grandTotal',
+                'paymentMethod',
+                'status',
+                'note',
+              ],
+            },
+          },
+        },
+        required: ['documentDate', 'billMonth', 'quarterlyLabel', 'rows'],
+      };
+
+      const ai = createGeminiClient(apiKey);
+      let rawJsonText = '';
+      let lastErr: unknown = null;
+      const attemptLevels: Array<'low' | 'medium'> = ['low', 'medium'];
+
+      for (let i = 0; i < attemptLevels.length; i += 1) {
+        try {
+          const interaction = await ai.interactions.create({
+            model: 'gemini-helium',
+            input: contentBlocks as unknown as string,
+            system_instruction:
+              'You are a precision tabular document parser for monthly and quarterly incentive sheets. Output strictly valid JSON matching the requested schema.',
+            generation_config: { thinking_level: attemptLevels[i] },
+            store: false,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: incentiveSchema,
+            },
+          });
+          rawJsonText = (interaction.output_text ?? '').trim();
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!isTransientDemandError(err)) {
+            throw err;
+          }
+          await sleepMs(600);
+        }
+      }
+
+      if (lastErr) {
+        throw lastErr;
+      }
+
+      let parsed: {
+        documentDate?: unknown;
+        billMonth?: unknown;
+        quarterlyLabel?: unknown;
+        rows?: unknown;
+      } = {};
+      try {
+        parsed = JSON.parse(rawJsonText || '{}') as {
+          documentDate?: unknown;
+          billMonth?: unknown;
+          quarterlyLabel?: unknown;
+          rows?: unknown;
+        };
+      } catch {
+        res.status(502).json({
+          error: 'Could not parse extracted incentive rows. Please try a clearer PDF, image, or DOCX.',
+        });
+        return;
+      }
+
+      const rawDocDate = String(parsed.documentDate ?? '').trim();
+      const documentDate = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rawDocDate) ? rawDocDate : '';
+      const rawBillMonth = String(parsed.billMonth ?? '').trim();
+      const billMonth = /^[0-9]{4}-[0-9]{2}$/.test(rawBillMonth) ? rawBillMonth : '';
+      const quarterlyLabel = String(parsed.quarterlyLabel ?? '').trim().slice(0, 60);
+
+      const rawRows = Array.isArray(parsed.rows) ? parsed.rows : [];
+      const sanitizedRows = rawRows
+        .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+        .map((r) => {
+          const clean = stripDangerousKeys(r) as Record<string, unknown>;
+          const toNum = (v: unknown) => {
+            const n =
+              typeof v === 'number'
+                ? v
+                : Number.parseFloat(String(v ?? '').replace(/,/g, '').replace(/[^\d.-]/g, ''));
+            return Number.isFinite(n) && n >= 0 && n <= 1_000_000_000 ? Math.round(n * 100) / 100 : 0;
+          };
+          const payableAmount = toNum(clean.payableAmount);
+          const quarterlyAmount = toNum(clean.quarterlyAmount);
+          const rawGrand = toNum(clean.grandTotal);
+          const grandTotal =
+            rawGrand > 0 || (payableAmount === 0 && quarterlyAmount === 0)
+              ? rawGrand
+              : Math.round((payableAmount + quarterlyAmount) * 100) / 100;
+          const rawDate = String(clean.date ?? '').trim();
+          const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rawDate) ? rawDate : '';
+          const status = String(clean.status || '').trim().toLowerCase() === 'paid' ? 'Paid' : 'Pending';
+          return {
+            date,
+            code: String(clean.code ?? '').trim().slice(0, 50),
+            name: String(clean.name ?? '').trim().slice(0, 160),
+            region: String(clean.region ?? '').trim().slice(0, 100),
+            payableAmount,
+            quarterlyAmount,
+            grandTotal,
+            paymentMethod: String(clean.paymentMethod ?? '').trim().slice(0, 80),
+            status,
+            note: String(clean.note ?? '').trim().slice(0, 300),
+          };
+        })
+        .filter((r) => r.name !== '' || r.code !== '');
+
+      res.json({ documentDate, billMonth, quarterlyLabel, rows: sanitizedRows });
+    } catch (err) {
+      const mapped = extractGeminiError(
+        err,
+        'Failed to extract incentive sheet data. Please try again.'
       );
       res.status(mapped.status).json({ error: mapped.message });
     }

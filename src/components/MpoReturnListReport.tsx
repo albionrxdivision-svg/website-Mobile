@@ -16,7 +16,11 @@ import {
 } from 'lucide-react';
 import { Member, MonthlySalesRecord } from '../types/depot';
 import { DEPOT_STOCK_PRODUCTS } from '../data/depotStockCatalog';
-import { readStoredProductPrices } from './ProductPriceListReport';
+import {
+  PRODUCT_PRICES_STORAGE_KEY,
+  PRODUCT_PRICES_UPDATED_EVENT,
+  readStoredProductPrices,
+} from './ProductPriceListReport';
 import {
   readStoredSalaryRecords,
   SALARY_RECORDS_UPDATED_EVENT,
@@ -332,6 +336,10 @@ interface MpoReturnListReportProps {
   monthlySales?: MonthlySalesRecord[];
   defaultMonth: string;
   activeDateRange?: { start: string; end: string } | null;
+  headerTitle?: string;
+  headerIcon?: React.ReactNode;
+  onOpenReportsMenu?: () => void;
+  onChangeMonth?: (nextMonth: string) => void;
 }
 
 interface ReturnProductLine {
@@ -400,11 +408,20 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
   monthlySales = [],
   defaultMonth,
   activeDateRange = null,
+  headerTitle,
+  headerIcon,
+  onOpenReportsMenu,
+  onChangeMonth,
 }) => {
   const [activeMonth, setActiveMonth] = useState<string>(defaultMonth || currentYearMonth());
   useEffect(() => {
     if (defaultMonth) setActiveMonth(defaultMonth);
   }, [defaultMonth]);
+  const updateMonth = (next: string) => {
+    if (!next) return;
+    setActiveMonth(next);
+    onChangeMonth?.(next);
+  };
   const [allRecords, setAllRecords] = useState<MpoReturnRecord[]>(() => readAllReturns());
   const [allMeta, setAllMeta] = useState<Record<string, MpoReturnSheetMeta>>(() => readAllMeta());
   const [salaryRecords, setSalaryRecords] = useState<SalaryEntry[]>(() => readStoredSalaryRecords());
@@ -924,6 +941,126 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
         new CustomEvent(MPO_RETURNS_UPDATED_EVENT, { detail: { months } })
       );
     }
+  };
+
+  const [editingTpVatId, setEditingTpVatId] = useState<string | null>(null);
+  const [editingTpVatValue, setEditingTpVatValue] = useState('');
+
+  // Auto-sync TP+VAT and Total Value from Product Price List on mount and whenever prices change
+  useEffect(() => {
+    const syncTpVatFromCatalog = () => {
+      const prices = readStoredProductPrices();
+      if (Object.keys(prices).length === 0) return;
+      const byCode = new Map<string, (typeof DEPOT_STOCK_PRODUCTS)[number]>();
+      const byName = new Map<string, (typeof DEPOT_STOCK_PRODUCTS)[number]>();
+      for (const p of DEPOT_STOCK_PRODUCTS) {
+        if (p.code) byCode.set(normText(p.code), p);
+        if (p.name) byName.set(normText(p.name), p);
+      }
+
+      setAllRecords((prev) => {
+        if (prev.length === 0) return prev;
+        let changed = false;
+        const affectedMonths = new Set<string>();
+
+        const next = prev.map((rec) => {
+          const matched =
+            (rec.productCode && byCode.get(normText(rec.productCode))) ||
+            (rec.productName && byName.get(normText(rec.productName))) ||
+            undefined;
+          if (!matched) return rec;
+          const catalogTpVat = round2(Number(prices[String(matched.sl)]?.tpVat) || 0);
+          if (catalogTpVat <= 0) return rec;
+          const nextAmount = round2(rec.qty * catalogTpVat);
+          if (rec.unitPrice === catalogTpVat && rec.amount === nextAmount) return rec;
+          changed = true;
+          if (rec.yearMonth) affectedMonths.add(rec.yearMonth);
+          return {
+            ...rec,
+            unitPrice: catalogTpVat,
+            amount: nextAmount,
+          };
+        });
+
+        if (!changed) return prev;
+        writeAllReturns(next);
+        const months = Array.from(affectedMonths);
+        for (const ym of months) {
+          syncMpoReturnsIntoClosingStock(ym, 'Rangpur');
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent(MPO_RETURNS_UPDATED_EVENT, { detail: { months } })
+          );
+        }
+        return next;
+      });
+    };
+
+    syncTpVatFromCatalog();
+    const onPricesUpdated = () => syncTpVatFromCatalog();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === PRODUCT_PRICES_STORAGE_KEY) syncTpVatFromCatalog();
+    };
+    window.addEventListener(PRODUCT_PRICES_UPDATED_EVENT, onPricesUpdated);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(PRODUCT_PRICES_UPDATED_EVENT, onPricesUpdated);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const commitInlineTpVatEdit = (rec: MpoReturnRecord) => {
+    const raw = editingTpVatValue.trim();
+    setEditingTpVatId(null);
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) return;
+    const newTpVat = round2(parsed);
+    if (newTpVat === round2(rec.unitPrice)) return;
+
+    const targetCodeNorm = normText(rec.productCode);
+    const targetNameNorm = normText(rec.productName);
+    const matchedCatalog =
+      DEPOT_STOCK_PRODUCTS.find(
+        (p) =>
+          (targetCodeNorm && normText(p.code) === targetCodeNorm) ||
+          (targetNameNorm && normText(p.name) === targetNameNorm)
+      ) || undefined;
+
+    // Update this product's TP+VAT across matching MPO Return rows and recalculate Total Value
+    const nextRecords = allRecords.map((r) => {
+      const matchesSameRow = r.id === rec.id;
+      const matchesSameProduct =
+        (targetCodeNorm && normText(r.productCode) === targetCodeNorm) ||
+        (targetNameNorm && normText(r.productName) === targetNameNorm);
+      if (!matchesSameRow && !matchesSameProduct) return r;
+      return {
+        ...r,
+        unitPrice: newTpVat,
+        amount: round2(r.qty * newTpVat),
+      };
+    });
+    persistRecords(nextRecords);
+
+    // Sync updated TP+VAT back into Product Price List catalog when matched
+    if (matchedCatalog && typeof window !== 'undefined') {
+      try {
+        const prices = readStoredProductPrices();
+        const key = String(matchedCatalog.sl);
+        const existing = prices[key] || { tp: 0, vat: 0, tpVat: 0, mrp: 0 };
+        prices[key] = { ...existing, tpVat: newTpVat };
+        window.localStorage.setItem(PRODUCT_PRICES_STORAGE_KEY, JSON.stringify(prices));
+        window.dispatchEvent(new CustomEvent(PRODUCT_PRICES_UPDATED_EVENT));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    emitActivitySms(
+      'edit',
+      'TP+VAT Updated',
+      `${rec.productName} TP+VAT updated to ${fmtTrim(newTpVat, 2)}.`
+    );
   };
 
   const updateActiveMeta = (patch: Partial<MpoReturnSheetMeta>) => {
@@ -1726,140 +1863,156 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
 
   return (
     <div className="space-y-3 p-3 sm:p-4">
-      {/* Top Toolbar (Hidden on Print) */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-          {/* Month Switcher */}
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
-            <button
-              type="button"
-              onClick={() => setActiveMonth((m) => shiftYearMonth(m, -1))}
-              aria-label="Previous month"
-              className="px-2 py-1.5 text-black hover:bg-slate-100 rounded-l-lg cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <input
-              type="month"
-              value={activeMonth}
-              onChange={(e) => {
-                if (e.target.value) setActiveMonth(e.target.value);
-              }}
-              aria-label="Select return month"
-              className="bg-transparent px-1.5 py-1 text-xs font-semibold text-black outline-none [color-scheme:light]"
-            />
-            <button
-              type="button"
-              onClick={() => setActiveMonth((m) => shiftYearMonth(m, 1))}
-              aria-label="Next month"
-              className="px-2 py-1.5 text-black hover:bg-slate-100 rounded-r-lg cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* View Switcher */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setViewMode('sheet')}
-              className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
-                viewMode === 'sheet'
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-slate-600 hover:text-black'
-              }`}
-            >
-              MPO Sheet
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('summary')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
-                viewMode === 'summary'
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-slate-600 hover:text-black'
-              }`}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              <span>All MPO ({mposWithReturnsCount})</span>
-            </button>
-          </div>
-
-          {viewMode === 'sheet' ? (
-            <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[200px]">
-              <input
-                type="text"
-                list="mpo-return-code-list"
-                value={quickCodeInput}
-                onChange={(e) => handleQuickCodeChange(e.target.value)}
-                placeholder="MPO Code"
-                aria-label="Lookup by MPO Code"
-                className="w-[100px] rounded-lg border border-amber-400 bg-[#FFFF00]/55 px-2.5 py-1.5 text-xs font-extrabold text-black placeholder:font-medium placeholder:text-slate-700 min-h-[34px] focus:border-blue-600 focus:bg-[#FFFF00]/80 focus:outline-none tabular-nums"
-              />
-              <datalist id="mpo-return-code-list">
-                {mpoOptions
-                  .filter((o) => o.code)
-                  .map((o) => (
-                    <option key={o.key} value={o.code}>
-                      {o.name}
-                      {o.area ? ` — ${o.area}` : ''}
-                    </option>
-                  ))}
-              </datalist>
-              <select
-                aria-label="Select MPO"
-                value={selectedMpoKey}
-                onChange={(e) => setSelectedMpoKey(e.target.value)}
-                className="min-w-[180px] max-w-xs flex-1 rounded-lg border border-blue-300 bg-blue-50/50 px-2.5 py-1.5 text-xs font-semibold text-black min-h-[34px] cursor-pointer focus:border-blue-500 focus:outline-none"
+      {/* Unified Single-Row Header & Toolbar (Hidden on Print) */}
+      <div className="no-print flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-2.5 [scrollbar-width:thin]">
+        {headerTitle && (
+          <div className="mr-1 inline-flex h-[34px] shrink-0 items-center gap-2 pr-2 border-r border-slate-200">
+            {headerIcon && (
+              <button
+                type="button"
+                onClick={onOpenReportsMenu}
+                title={onOpenReportsMenu ? 'Open Reports Menu' : undefined}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer"
               >
-                {mpoOptions.length === 0 && <option value="">No MPO available</option>}
-                {mpoOptions.some((o) => o.recordCount > 0) && (
-                  <optgroup label={`Returned in ${monthQuote}`}>
-                    {mpoOptions
-                      .filter((o) => o.recordCount > 0)
-                      .map((o) => (
-                        <option key={o.key} value={o.key}>
-                          {o.code ? `${o.code} — ` : ''}
-                          {o.name} ({o.recordCount} items · ৳{fmtTrim(o.totalInvoice, 0)})
-                        </option>
-                      ))}
-                  </optgroup>
-                )}
-                <optgroup label="All MPO / Members">
+                {headerIcon}
+              </button>
+            )}
+            <h2 className="whitespace-nowrap text-sm font-bold text-black">
+              {headerTitle}
+            </h2>
+          </div>
+        )}
+
+        {/* Month Switcher */}
+        <div className="inline-flex h-[34px] shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50">
+          <button
+            type="button"
+            onClick={() => updateMonth(shiftYearMonth(activeMonth, -1))}
+            aria-label="Previous month"
+            className="inline-flex h-full items-center px-1.5 text-black hover:bg-slate-100 rounded-l-lg cursor-pointer"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+          <input
+            type="month"
+            value={activeMonth}
+            onChange={(e) => {
+              if (e.target.value) updateMonth(e.target.value);
+            }}
+            aria-label="Select return month"
+            className="w-[122px] bg-transparent px-1 py-1 text-xs font-semibold text-black outline-none [color-scheme:light]"
+          />
+          <button
+            type="button"
+            onClick={() => updateMonth(shiftYearMonth(activeMonth, 1))}
+            aria-label="Next month"
+            className="inline-flex h-full items-center px-1.5 text-black hover:bg-slate-100 rounded-r-lg cursor-pointer"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* View Switcher */}
+        <div className="inline-flex h-[34px] shrink-0 items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setViewMode('sheet')}
+            className={`h-full whitespace-nowrap rounded-md px-2 transition-colors cursor-pointer ${
+              viewMode === 'sheet'
+                ? 'bg-white text-blue-700 shadow-xs'
+                : 'text-slate-600 hover:text-black'
+            }`}
+          >
+            MPO Sheet
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('summary')}
+            className={`inline-flex h-full items-center gap-1 whitespace-nowrap rounded-md px-2 transition-colors cursor-pointer ${
+              viewMode === 'summary'
+                ? 'bg-white text-blue-700 shadow-xs'
+                : 'text-slate-600 hover:text-black'
+            }`}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+            <span>All MPO ({mposWithReturnsCount})</span>
+          </button>
+        </div>
+
+        {viewMode === 'sheet' ? (
+          <>
+            <input
+              type="text"
+              list="mpo-return-code-list"
+              value={quickCodeInput}
+              onChange={(e) => handleQuickCodeChange(e.target.value)}
+              placeholder="Code"
+              aria-label="Lookup by MPO Code"
+              className="h-[34px] w-[62px] shrink-0 rounded-lg border border-amber-400 bg-[#FFFF00]/55 px-2 text-xs font-extrabold text-black placeholder:font-medium placeholder:text-slate-700 focus:border-blue-600 focus:bg-[#FFFF00]/80 focus:outline-none tabular-nums"
+            />
+            <datalist id="mpo-return-code-list">
+              {mpoOptions
+                .filter((o) => o.code)
+                .map((o) => (
+                  <option key={o.key} value={o.code}>
+                    {o.name}
+                    {o.area ? ` — ${o.area}` : ''}
+                  </option>
+                ))}
+            </datalist>
+            <select
+              aria-label="Select MPO"
+              value={selectedMpoKey}
+              onChange={(e) => setSelectedMpoKey(e.target.value)}
+              className="h-[34px] min-w-[150px] max-w-[240px] flex-1 shrink rounded-lg border border-blue-300 bg-blue-50/50 px-2 text-xs font-semibold text-black cursor-pointer truncate focus:border-blue-500 focus:outline-none"
+            >
+              {mpoOptions.length === 0 && <option value="">No MPO available</option>}
+              {mpoOptions.some((o) => o.recordCount > 0) && (
+                <optgroup label={`Returned in ${monthQuote}`}>
                   {mpoOptions
-                    .filter((o) => o.recordCount === 0)
+                    .filter((o) => o.recordCount > 0)
                     .map((o) => (
                       <option key={o.key} value={o.key}>
                         {o.code ? `${o.code} — ` : ''}
-                        {o.name}
-                        {o.area ? ` (${o.area})` : ''}
+                        {o.name} ({o.recordCount} items · ৳{fmtTrim(o.totalInvoice, 0)})
                       </option>
                     ))}
                 </optgroup>
-              </select>
-            </div>
-          ) : (
-            <div className="relative flex-1 min-w-[180px] max-w-xs">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search MPO, code, AM, area..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[34px] focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-          )}
-        </div>
+              )}
+              <optgroup label="All MPO / Members">
+                {mpoOptions
+                  .filter((o) => o.recordCount === 0)
+                  .map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.code ? `${o.code} — ` : ''}
+                      {o.name}
+                      {o.area ? ` (${o.area})` : ''}
+                    </option>
+                  ))}
+              </optgroup>
+            </select>
+          </>
+        ) : (
+          <div className="relative h-[34px] min-w-[160px] max-w-[260px] flex-1 shrink">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search MPO, code, AM, area..."
+              className="h-full w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 text-xs text-black focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+        )}
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => openAddForm(viewMode === 'sheet')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 min-h-[34px] cursor-pointer"
+            className="inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 shrink-0" />
             <span>Add Product</span>
           </button>
 
@@ -1874,27 +2027,27 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
             type="button"
             disabled={isUploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 min-h-[34px] cursor-pointer disabled:opacity-60"
+            className="inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer disabled:opacity-60"
           >
-            <Upload className="h-3.5 w-3.5" />
+            <Upload className="h-3.5 w-3.5 shrink-0" />
             <span>{isUploading ? 'Uploading...' : 'Upload'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
+            className="inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-medium text-black hover:bg-slate-100 cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5 shrink-0" />
             <span>CSV</span>
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
+            className="inline-flex h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-black hover:bg-slate-100 cursor-pointer"
           >
-            <Printer className="h-3.5 w-3.5" />
+            <Printer className="h-3.5 w-3.5 shrink-0" />
             <span>Print PDF</span>
           </button>
         </div>
@@ -2377,9 +2530,9 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
         </div>
       )}
 
-      {/* VIEW 1: Exact Printable MPO-wise Return Sheet (matching reference image) */}
+      {/* VIEW 1: Exact Printable A4 Portrait MPO-wise Return Sheet */}
       {viewMode === 'sheet' && (
-        <div className="mpo-return-print-sheet mx-auto w-full max-w-[920px] rounded-xl border border-slate-300 bg-white p-4 sm:p-6 shadow-xs text-black">
+        <div className="mpo-return-print-sheet mx-auto w-full max-w-[210mm] min-h-[297mm] rounded-lg border border-slate-300 bg-white p-4 sm:p-[12mm] shadow-sm text-black">
           {!activeMpo ? (
             <div className="py-12 text-center text-sm text-slate-600">
               No MPO found. Click <span className="font-semibold text-blue-700">+ Add Product</span>{' '}
@@ -2528,8 +2681,47 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                           <td className="border border-black px-2 py-1.5 text-center font-extrabold tabular-nums">
                             {fmtTrim(rec.qty, 2)}
                           </td>
-                          <td className="border border-black px-2 py-1.5 text-center font-extrabold tabular-nums">
-                            {fmtTrim(rec.unitPrice, 2)}
+                          <td className="border border-black px-1 py-1 text-center font-extrabold tabular-nums">
+                            {editingTpVatId === rec.id ? (
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                autoFocus
+                                value={editingTpVatValue}
+                                onChange={(e) => setEditingTpVatValue(e.target.value)}
+                                onBlur={() => commitInlineTpVatEdit(rec)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    commitInlineTpVatEdit(rec);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingTpVatId(null);
+                                  }
+                                }}
+                                aria-label={`Edit TP+VAT for ${rec.productName}`}
+                                className="w-[90px] rounded border border-blue-500 bg-white px-1.5 py-0.5 text-center text-[12px] font-extrabold text-black focus:outline-none tabular-nums"
+                              />
+                            ) : (
+                              <>
+                                <span className="hidden print:inline">
+                                  {fmtTrim(rec.unitPrice, 2)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingTpVatId(rec.id);
+                                    setEditingTpVatValue(
+                                      rec.unitPrice > 0 ? String(round2(rec.unitPrice)) : ''
+                                    );
+                                  }}
+                                  title="Click to update TP+VAT (recalculates Total Value & syncs Price List)"
+                                  className="no-print min-w-[44px] rounded px-1.5 py-0.5 hover:bg-blue-50 hover:text-blue-700 hover:underline decoration-dashed cursor-pointer"
+                                >
+                                  {fmtTrim(rec.unitPrice, 2)}
+                                </button>
+                              </>
+                            )}
                           </td>
                           <td className="border border-black px-2 py-1.5 text-center font-extrabold italic tabular-nums">
                             {fmtTrim(rec.amount, 2)}

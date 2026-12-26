@@ -37,6 +37,11 @@
   margin: 6mm;
 }
 
+@page mpo-a4 {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
   html,
   body {
@@ -102,17 +107,22 @@
     box-shadow: none !important;
   }
   .mpo-return-print-sheet {
+    page: mpo-a4;
     border: none !important;
     border-radius: 0 !important;
     background: #ffffff !important;
     margin: 0 !important;
-    padding: 4mm 6mm !important;
+    padding: 0 !important;
     width: 100% !important;
     max-width: none !important;
+    min-height: auto !important;
   }
   .mpo-return-print-sheet table {
     width: 100% !important;
     border-collapse: collapse !important;
+  }
+  .mpo-return-print-sheet thead {
+    display: table-header-group !important;
   }
   .mpo-return-print-sheet tr {
     break-inside: avoid !important;

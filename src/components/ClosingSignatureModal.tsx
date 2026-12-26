@@ -331,7 +331,7 @@ export const ClosingSignatureModal: React.FC<ClosingSignatureModalProps> = ({
           {uploadError && <p className="text-[11px] text-black font-medium">{uploadError}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-2.5">
           <button
             type="button"
             onClick={onClose}

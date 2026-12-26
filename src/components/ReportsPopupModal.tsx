@@ -188,10 +188,10 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
         style={anchorPos ? { top: `${anchorPos.top}px`, left: `${anchorPos.left}px` } : undefined}
         className={`${
           anchorPos ? 'fixed' : 'relative'
-        } w-[240px] max-w-[90vw] max-h-[85dvh] overflow-y-auto rounded-lg border border-slate-200/90 bg-white p-2 shadow-[0_8px_28px_rgba(15,23,42,0.14)]`}
+        } w-[240px] max-w-[90vw] max-h-[85dvh] overflow-y-auto rounded-lg border border-slate-200/90 bg-white p-1.5 shadow-[0_8px_28px_rgba(15,23,42,0.14)]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="px-3 pt-1.5 pb-2 text-[13px] font-semibold text-slate-900">
+        <p className="px-3 pt-1 pb-1.5 text-[13px] font-semibold text-slate-900">
           Reports
         </p>
 
@@ -203,7 +203,7 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectCategory(item.id)}
-                className={`block w-full rounded-md px-3 py-2 text-left text-[13px] leading-snug transition-colors cursor-pointer ${
+                className={`block w-full rounded-md px-3 py-1.5 text-left text-[13px] leading-snug transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-[#EEF6FF] font-medium text-[#2563EB]'
                     : 'font-normal text-slate-600 hover:bg-slate-50 hover:text-slate-900'

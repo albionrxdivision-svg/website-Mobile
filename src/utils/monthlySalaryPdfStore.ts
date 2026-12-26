@@ -96,5 +96,6 @@ export function formatPdfSize(bytes: number): string {
 export function getAccountSubPageLabel(sub: AccountSubPage): string {
   if (sub === 'salary') return 'Salary';
   if (sub === 'ta_da') return 'TA/DA';
+  if (sub === 'incentive') return 'Incentive';
   return 'Accounts';
 }

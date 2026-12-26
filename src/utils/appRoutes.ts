@@ -146,7 +146,9 @@ export function buildRoutePath(state: RouteState): string {
           ? '/accounts/salary'
           : state.accountSubPage === 'ta_da'
             ? '/accounts/ta-da'
-            : '/accounts';
+            : state.accountSubPage === 'incentive'
+              ? '/accounts/incentive'
+              : '/accounts';
       break;
     case 'settings': {
       const key: Exclude<SettingsSubPage, 'main'> =
@@ -189,7 +191,9 @@ export function buildPageTitle(state: RouteState): string {
           ? 'Salary'
           : state.accountSubPage === 'ta_da'
             ? 'TA/DA'
-            : 'Accounts';
+            : state.accountSubPage === 'incentive'
+              ? 'Incentive'
+              : 'Accounts';
       break;
     case 'settings': {
       const key: Exclude<SettingsSubPage, 'main'> =
@@ -233,6 +237,7 @@ export function parseRouteFromLocation(): Partial<RouteState> {
   if (first === 'accounts') {
     if (second === 'salary') return { tab: 'accounts', accountSubPage: 'salary' };
     if (second === 'ta-da' || second === 'tada') return { tab: 'accounts', accountSubPage: 'ta_da' };
+    if (second === 'incentive') return { tab: 'accounts', accountSubPage: 'incentive' };
     return { tab: 'accounts', accountSubPage: 'overview' };
   }
 

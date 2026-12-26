@@ -6,7 +6,9 @@ import {
   ChevronRight,
   Download,
   ImageDown,
+  Minus,
   Pencil,
+  Plus,
   RotateCcw,
   Search,
   TrendingUp,
@@ -47,6 +49,7 @@ type RoleFilterValue = 'ALL' | 'MPO_GROUP' | 'AM_GROUP' | 'ASM' | 'RSM' | 'RSC';
 interface StoredForecastConfig {
   growthPct: number;
   targets: Record<string, number>;
+  maxDay?: number;
 }
 
 interface MonthDayDef {
@@ -291,7 +294,12 @@ function readStoredForecast(monthKey: string): StoredForecastConfig {
         }
       }
     }
-    return { growthPct, targets };
+    const parsedMaxDay = Number(parsed?.maxDay);
+    const maxDay =
+      Number.isFinite(parsedMaxDay) && parsedMaxDay >= 1
+        ? Math.min(31, Math.round(parsedMaxDay))
+        : undefined;
+    return maxDay !== undefined ? { growthPct, targets, maxDay } : { growthPct, targets };
   } catch {
     return { growthPct: 0, targets: {} };
   }
@@ -301,7 +309,8 @@ function writeStoredForecast(monthKey: string, cfg: StoredForecastConfig): void 
   try {
     const storageKey = `${NATIONAL_FORECAST_PREFIX}${monthKey}`;
     const hasCustomTargets = Object.keys(cfg.targets).length > 0;
-    if (!hasCustomTargets && (!cfg.growthPct || cfg.growthPct === 0)) {
+    const hasCustomMaxDay = typeof cfg.maxDay === 'number' && cfg.maxDay !== 7;
+    if (!hasCustomTargets && (!cfg.growthPct || cfg.growthPct === 0) && !hasCustomMaxDay) {
       localStorage.removeItem(storageKey);
     } else {
       localStorage.setItem(storageKey, JSON.stringify(cfg));
@@ -313,7 +322,29 @@ function writeStoredForecast(monthKey: string, cfg: StoredForecastConfig): void 
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
-function buildMonthDays(yearMonth: string): MonthDayDef[] {
+function getDaysInYearMonth(yearMonth: string): number {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || '').trim());
+  if (!m) return 31;
+  const year = Number.parseInt(m[1], 10);
+  const monthIdx = Number.parseInt(m[2], 10) - 1;
+  if (!Number.isFinite(year) || !Number.isFinite(monthIdx) || monthIdx < 0 || monthIdx > 11) {
+    return 31;
+  }
+  return new Date(year, monthIdx + 1, 0).getDate();
+}
+
+function formatDayColLabel(yearMonth: string, day: number): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || '').trim());
+  if (!m) return String(day);
+  const year = Number.parseInt(m[1], 10);
+  const monthIdx = Number.parseInt(m[2], 10) - 1;
+  if (!Number.isFinite(year) || !Number.isFinite(monthIdx) || monthIdx < 0 || monthIdx > 11) {
+    return String(day);
+  }
+  return `${day}-${SHORT_MONTHS[monthIdx]}-${String(year).slice(-2)}`;
+}
+
+function buildMonthDays(yearMonth: string, maxDayLimit = 7): MonthDayDef[] {
   const m = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || '').trim());
   if (!m) return [];
   const year = Number.parseInt(m[1], 10);
@@ -322,7 +353,7 @@ function buildMonthDays(yearMonth: string): MonthDayDef[] {
     return [];
   }
   const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
-  const maxDay = Math.min(7, daysInMonth);
+  const maxDay = Math.min(Math.max(1, Math.round(maxDayLimit)), daysInMonth);
   const monLabel = SHORT_MONTHS[monthIdx];
   const yrShort = String(year).slice(-2);
   const out: MonthDayDef[] = [];
@@ -373,7 +404,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 }) => {
   const activeMonth = selectedMonth || currentYearMonth();
   const prevMonth = useMemo(() => shiftYearMonth(activeMonth, -1), [activeMonth]);
-  const monthDays = useMemo(() => buildMonthDays(activeMonth), [activeMonth]);
+  const daysInActiveMonth = useMemo(() => getDaysInYearMonth(activeMonth), [activeMonth]);
 
   const [depotFilter, setDepotFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<RoleFilterValue>('ALL');
@@ -387,6 +418,24 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
   );
   const [growthDraft, setGrowthDraft] = useState<string>(String(readStoredForecast(activeMonth).growthPct));
   const [showResetNotice, setShowResetNotice] = useState(false);
+
+  const effectiveMaxDay = useMemo(() => {
+    const raw = typeof forecastConfig.maxDay === 'number' ? forecastConfig.maxDay : 7;
+    return Math.min(Math.max(1, Math.round(raw)), daysInActiveMonth);
+  }, [forecastConfig.maxDay, daysInActiveMonth]);
+
+  const monthDays = useMemo(
+    () => buildMonthDays(activeMonth, effectiveMaxDay),
+    [activeMonth, effectiveMaxDay]
+  );
+
+  const nextDayLabel = useMemo(
+    () =>
+      effectiveMaxDay < daysInActiveMonth
+        ? formatDayColLabel(activeMonth, effectiveMaxDay + 1)
+        : null,
+    [activeMonth, effectiveMaxDay, daysInActiveMonth]
+  );
 
   useEffect(() => {
     const loaded = readStoredForecast(activeMonth);
@@ -444,6 +493,21 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     setRowDraft('');
   };
 
+  const handleAddDayColumn = () => {
+    if (effectiveMaxDay >= daysInActiveMonth) return;
+    const nextMaxDay = effectiveMaxDay + 1;
+    persistForecast({ ...forecastConfig, maxDay: nextMaxDay });
+  };
+
+  const handleRemoveDayColumn = () => {
+    if (effectiveMaxDay <= 7) return;
+    const nextMaxDay = effectiveMaxDay - 1;
+    persistForecast({
+      ...forecastConfig,
+      maxDay: nextMaxDay === 7 ? undefined : nextMaxDay,
+    });
+  };
+
   const handleResetMonth = () => {
     const empty: StoredForecastConfig = { growthPct: 0, targets: {} };
     setGrowthDraft('0');
@@ -495,9 +559,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
         const dm = /^\d{4}-\d{2}-(\d{2})/.exec(dateStr);
         if (!dm) return false;
         const day = Number.parseInt(dm[1], 10);
-        return Number.isFinite(day) && day >= 1 && day <= 7;
+        return Number.isFinite(day) && day >= 1 && day <= effectiveMaxDay;
       }),
-    [submissions, activeMonth]
+    [submissions, activeMonth, effectiveMaxDay]
   );
 
   const hasPrevMonthSales = prevMonthSales.length > 0;
@@ -1505,7 +1569,33 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                         colSpan={monthDays.length}
                         className="sticky top-0 z-20 h-[30px] bg-sky-50 border-b border-r border-slate-300 px-2.5 py-1 text-center text-black font-bold tracking-wide whitespace-nowrap"
                       >
-                        Collection (1–7 {formatDisplayMonth(activeMonth)})
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <span>
+                            Collection (1–{effectiveMaxDay} {formatDisplayMonth(activeMonth)})
+                          </span>
+                          {effectiveMaxDay > 7 && (
+                            <button
+                              type="button"
+                              onClick={handleRemoveDayColumn}
+                              title={`Remove ${formatDayColLabel(activeMonth, effectiveMaxDay)} column`}
+                              aria-label={`Remove ${formatDayColLabel(activeMonth, effectiveMaxDay)} column`}
+                              className="no-print inline-flex h-5 w-5 items-center justify-center rounded border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                          )}
+                          {nextDayLabel && (
+                            <button
+                              type="button"
+                              onClick={handleAddDayColumn}
+                              title={`Add ${nextDayLabel} column`}
+                              aria-label={`Add ${nextDayLabel} column`}
+                              className="no-print inline-flex h-5 w-5 items-center justify-center rounded border border-sky-400 bg-white text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
                       </th>
                       <th
                         rowSpan={2}
@@ -1527,18 +1617,34 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                       </th>
                     </tr>
                     <tr>
-                      {monthDays.map((d) => (
-                        <th
-                          key={d.day}
-                          className={`sticky top-[30px] z-20 min-w-[78px] border-b border-r px-2 py-1.5 text-center font-bold whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.25)] ${
-                            d.isFriday
-                              ? 'bg-[#FFFF00] text-[#0A101D] border-[#9CA3AF]'
-                              : 'bg-[#FFFFFF] text-[#0A101D] border-[#CBD5E1]'
-                          }`}
-                        >
-                          {d.label}
-                        </th>
-                      ))}
+                      {monthDays.map((d, idx) => {
+                        const isLast = idx === monthDays.length - 1;
+                        return (
+                          <th
+                            key={d.day}
+                            className={`sticky top-[30px] z-20 min-w-[78px] border-b border-r px-2 py-1.5 text-center font-bold whitespace-nowrap shadow-[0_2px_4px_rgba(0,0,0,0.25)] ${
+                              d.isFriday
+                                ? 'bg-[#FFFF00] text-[#0A101D] border-[#9CA3AF]'
+                                : 'bg-[#FFFFFF] text-[#0A101D] border-[#CBD5E1]'
+                            }`}
+                          >
+                            <div className="inline-flex items-center justify-center gap-1">
+                              <span>{d.label}</span>
+                              {isLast && nextDayLabel && (
+                                <button
+                                  type="button"
+                                  onClick={handleAddDayColumn}
+                                  title={`Add ${nextDayLabel} column`}
+                                  aria-label={`Add ${nextDayLabel} column`}
+                                  className="no-print inline-flex h-4 w-4 items-center justify-center rounded border border-sky-400 bg-sky-50 text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
+                                >
+                                  <Plus className="h-2.5 w-2.5" />
+                                </button>
+                              )}
+                            </div>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </>
                 ) : (

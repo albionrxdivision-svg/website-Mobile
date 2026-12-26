@@ -47,7 +47,7 @@ export type StockSubPage =
   | 'sample_monthly'
   | 'product_price';
 
-export type AccountSubPage = 'overview' | 'salary' | 'ta_da';
+export type AccountSubPage = 'overview' | 'salary' | 'ta_da' | 'incentive';
 
 export type ReportScope = 'selected_month' | 'all_time';
 export type AsmNameScope = 'depot_team' | 'asm_direct';
