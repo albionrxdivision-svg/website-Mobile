@@ -109,27 +109,42 @@ async function driveFetch(
   return response;
 }
 
-export function buildDriveBackupPayload(
-  appState: DepotAppState,
-  userEmail?: string
-): DriveBackupPayload {
-  const sheetAdjustments: Record<string, string> = {};
+export const BACKUPABLE_LOCAL_PREFIXES = [
+  'rangpur_depot_sheet_adj_v1:',
+  'rangpur_depot_salary_col_label_v1:',
+  'rangpur_depot_weekly_ranges_v1:',
+  'rangpur_depot_national_forecast_v1:',
+  'rangpur_depot_report_mail_v1:',
+  'rangpur_depot_store_v1:',
+] as const;
+
+export const BACKUPABLE_LOCAL_EXACT_KEYS = [
+  'rangpur_depot_salary_records_v1',
+  'rangpur_depot_salary_custom_depots_v1',
+  'rangpur_depot_tada_records_v1',
+  'rangpur_depot_incentive_records_v1',
+  'rangpur_depot_mpo_returns_v1',
+  'rangpur_depot_mpo_return_meta_v1',
+  'rangpur_depot_product_prices_v1',
+  'rangpur_depot_voice_prefs_v1',
+] as const;
+
+export function isBackupableLocalStorageKey(key: string): boolean {
+  if (!key) return false;
+  if ((BACKUPABLE_LOCAL_EXACT_KEYS as readonly string[]).includes(key)) return true;
+  return BACKUPABLE_LOCAL_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+export function collectAllLocalBackupEntries(): Record<string, string> {
+  const entries: Record<string, string> = {};
   try {
     if (typeof localStorage !== 'undefined') {
       for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
-        if (
-          k &&
-          (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
-            k.startsWith('rangpur_depot_salary_col_label_v1:') ||
-            k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-            k.startsWith('rangpur_depot_national_forecast_v1:') ||
-            k.startsWith('rangpur_depot_report_mail_v1:') ||
-            k.startsWith('rangpur_depot_store_v1:'))
-        ) {
+        if (k && isBackupableLocalStorageKey(k)) {
           const val = localStorage.getItem(k);
           if (typeof val === 'string' && val.trim()) {
-            sheetAdjustments[k] = k.startsWith('rangpur_depot_salary_col_label_v1:')
+            entries[k] = k.startsWith('rangpur_depot_salary_col_label_v1:')
               ? val.trim().slice(0, 32)
               : val;
           }
@@ -139,9 +154,27 @@ export function buildDriveBackupPayload(
   } catch {
     // Ignore storage read errors
   }
+  return entries;
+}
+
+function countJsonArrayRecords(raw: string | undefined): number {
+  if (!raw) return 0;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function buildDriveBackupPayload(
+  appState: DepotAppState,
+  userEmail?: string
+): DriveBackupPayload {
+  const sheetAdjustments = collectAllLocalBackupEntries();
 
   return {
-    formatVersion: 3,
+    formatVersion: 4,
     appName: 'RANGPUR DEPOT',
     exportedAtMs: Date.now(),
     exportedByEmail: userEmail || '',
@@ -162,19 +195,43 @@ export function buildDriveBackupPayload(
 }
 
 export function formatDriveSummaryText(appState: DepotAppState): string {
-  return `${appState.members.length} members · ${appState.transactions.length} ledger · ${appState.memberTakaJoma.length} deposits · ${appState.monthlySales.length} sales`;
+  const parts = [
+    `${appState.members.length} members`,
+    `${appState.transactions.length} ledger`,
+    `${appState.memberTakaJoma.length} deposits`,
+    `${appState.monthlySales.length} sales`,
+  ];
+  const extras = collectAllLocalBackupEntries();
+  const salaryCount = countJsonArrayRecords(extras['rangpur_depot_salary_records_v1']);
+  const tadaCount = countJsonArrayRecords(extras['rangpur_depot_tada_records_v1']);
+  const incentiveCount = countJsonArrayRecords(extras['rangpur_depot_incentive_records_v1']);
+  const returnCount = countJsonArrayRecords(extras['rangpur_depot_mpo_returns_v1']);
+  if (salaryCount > 0) parts.push(`${salaryCount} salary`);
+  if (tadaCount > 0) parts.push(`${tadaCount} ta/da`);
+  if (incentiveCount > 0) parts.push(`${incentiveCount} incentive`);
+  if (returnCount > 0) parts.push(`${returnCount} returns`);
+  return parts.join(' · ');
 }
 
 export function hasLocalDepotData(appState: DepotAppState): boolean {
-  return (
+  if (
     appState.members.length > 0 ||
     appState.transactions.length > 0 ||
     appState.memberTakaJoma.length > 0 ||
     appState.monthlySales.length > 0
-  );
+  ) {
+    return true;
+  }
+  const extras = collectAllLocalBackupEntries();
+  return Object.keys(extras).length > 0;
 }
 
 export function computeDepotDataFingerprint(appState: DepotAppState): string {
+  const extras = collectAllLocalBackupEntries();
+  const sortedExtras: Record<string, string> = {};
+  for (const key of Object.keys(extras).sort()) {
+    sortedExtras[key] = extras[key];
+  }
   return JSON.stringify({
     t: appState.transactions,
     m: appState.members,
@@ -182,6 +239,7 @@ export function computeDepotDataFingerprint(appState: DepotAppState): string {
     s: appState.monthlySales,
     p: appState.onlinePaymentConfig,
     u: appState.memberAppDownloadUrl,
+    e: sortedExtras,
   });
 }
 

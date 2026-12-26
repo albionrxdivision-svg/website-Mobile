@@ -115,7 +115,9 @@ import {
   DriveBackupPrefs,
   computeDepotDataFingerprint,
   downloadDepotBackupFromDrive,
+  formatDriveSummaryText,
   hasLocalDepotData,
+  isBackupableLocalStorageKey,
   listDepotDriveBackups,
   saveDepotBackupToDrive,
 } from './services/googleDriveSync';
@@ -590,6 +592,8 @@ export default function App() {
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
   // Persisted Google Drive OAuth token state across reloads until explicit disconnect
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() => getDriveAccessToken());
+  const [driveLocalVersion, setDriveLocalVersion] = useState<number>(0);
+  const isRestoringDriveRef = useRef<boolean>(false);
   const [driveBusy, setDriveBusy] = useState<boolean>(false);
   const [driveSyncing, setDriveSyncing] = useState<boolean>(false);
   const [driveError, setDriveError] = useState<string>('');
@@ -2597,18 +2601,10 @@ export default function App() {
       }
 
       if (payload.sheetAdjustments && typeof payload.sheetAdjustments === 'object') {
+        isRestoringDriveRef.current = true;
         try {
           for (const [k, v] of Object.entries(payload.sheetAdjustments)) {
             if (
-              (k.startsWith('rangpur_depot_sheet_adj_v1:') ||
-                k.startsWith('rangpur_depot_weekly_ranges_v1:') ||
-                k.startsWith('rangpur_depot_national_forecast_v1:') ||
-                k.startsWith('rangpur_depot_report_mail_v1:') ||
-                k.startsWith('rangpur_depot_store_v1:')) &&
-              typeof v === 'string'
-            ) {
-              localStorage.setItem(k, v);
-            } else if (
               k.startsWith('rangpur_depot_salary_col_label_v1:') &&
               typeof v === 'string'
             ) {
@@ -2618,10 +2614,18 @@ export default function App() {
               } else {
                 localStorage.setItem(k, cleanLabel);
               }
+            } else if (isBackupableLocalStorageKey(k) && typeof v === 'string') {
+              localStorage.setItem(k, v);
             }
           }
+          window.dispatchEvent(new CustomEvent('rangpur_depot_account_codes_updated'));
+          window.dispatchEvent(new CustomEvent('rangpur_depot_salary_records_updated'));
+          window.dispatchEvent(new CustomEvent('rangpur-depot-product-prices-updated'));
+          window.dispatchEvent(new CustomEvent('rangpur-depot-mpo-returns-updated'));
         } catch {
           // Ignore storage quota errors
+        } finally {
+          isRestoringDriveRef.current = false;
         }
       }
       if (typeof payload.salaryColLabel === 'string') {
@@ -2720,6 +2724,38 @@ export default function App() {
       return 'Could not read the pre-reset backup snapshot.';
     }
   }, [handleApplyDriveRestore, showPopup]);
+
+  // Track edits across all localStorage modules (Salary, TA/DA, Incentive, MPO Returns, Prices, Stock, etc.)
+  // so Google Drive auto-sync immediately backs up any change everywhere in the app.
+  useEffect(() => {
+    const bumpIfActive = () => {
+      if (isRestoringDriveRef.current) return;
+      setDriveLocalVersion((v) => v + 1);
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (!e.key || isBackupableLocalStorageKey(e.key)) {
+        bumpIfActive();
+      }
+    };
+    const handleOnline = () => {
+      lastDriveFingerprintRef.current = '';
+      bumpIfActive();
+    };
+    window.addEventListener('rangpur_depot_salary_records_updated', bumpIfActive);
+    window.addEventListener('rangpur_depot_account_codes_updated', bumpIfActive);
+    window.addEventListener('rangpur-depot-product-prices-updated', bumpIfActive);
+    window.addEventListener('rangpur-depot-mpo-returns-updated', bumpIfActive);
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('rangpur_depot_salary_records_updated', bumpIfActive);
+      window.removeEventListener('rangpur_depot_account_codes_updated', bumpIfActive);
+      window.removeEventListener('rangpur-depot-product-prices-updated', bumpIfActive);
+      window.removeEventListener('rangpur-depot-mpo-returns-updated', bumpIfActive);
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
 
   // Automatic two-way / continuous Google Drive Storage Sync when Drive login is active
   useEffect(() => {
@@ -2845,7 +2881,7 @@ export default function App() {
         if (cancelled) return;
 
         const nowMs = Date.now();
-        const summary = `${latestState.members.length} members · ${latestState.transactions.length} ledger · ${latestState.memberTakaJoma.length} deposits · ${latestState.monthlySales.length} sales`;
+        const summary = formatDriveSummaryText(latestState);
         lastDriveFingerprintRef.current = computeDepotDataFingerprint(latestState);
         handleUpdateDrivePrefs({
           driveConnected: true,
@@ -2889,6 +2925,8 @@ export default function App() {
     drivePrefs.driveConnected,
     drivePrefs.autoBackupEnabled,
     driveAccessToken,
+    driveLocalVersion,
+    sheetAdjResetNonce,
     appState.transactions,
     appState.members,
     appState.memberTakaJoma,
@@ -2910,14 +2948,108 @@ export default function App() {
           : preferredCloudEmail || undefined;
       const result = await connectGoogleDriveOAuth(appState.memberAppDownloadUrl, hint);
       if (result) {
-        driveInitialCheckedRef.current = false;
+        const emailForMeta =
+          result.driveEmail || result.user.email || hint || preferredCloudEmail || '';
         setCloudUser(result.user);
         setDriveAccessToken(result.accessToken);
+        driveInitialCheckedRef.current = false;
+
+        // Immediately enable auto-sync and run a full backup/restore right on login
         handleUpdateDrivePrefs({
           driveConnected: true,
-          autoBackupEnabled: drivePrefsRef.current.autoBackupEnabled !== false,
-          driveEmail: result.driveEmail || result.user.email || hint || preferredCloudEmail,
+          autoBackupEnabled: true,
+          driveEmail: emailForMeta,
         });
+
+        setDriveSyncing(true);
+        try {
+          const files = await listDepotDriveBackups(result.accessToken);
+          let targetFileId = drivePrefsRef.current.lastFileId || '';
+          let targetFileName = drivePrefsRef.current.lastFileName || DRIVE_PRIMARY_FILE_NAME;
+
+          const matchedFile =
+            files.find((f) => f.id === targetFileId) ||
+            files.find((f) => f.name === DRIVE_PRIMARY_FILE_NAME) ||
+            files[0] ||
+            null;
+
+          const latestState = appStateRef.current;
+          const localHasData = hasLocalDepotData(latestState);
+
+          if (matchedFile) {
+            targetFileId = matchedFile.id;
+            targetFileName = matchedFile.name;
+
+            if (!localHasData) {
+              const payload = await downloadDepotBackupFromDrive(result.accessToken, matchedFile.id);
+              await handleApplyDriveRestore(payload);
+              const restoredSummary = formatDriveSummaryText(appStateRef.current);
+              const nowMs = Date.now();
+              lastDriveFingerprintRef.current = computeDepotDataFingerprint(appStateRef.current);
+              driveInitialCheckedRef.current = true;
+              handleUpdateDrivePrefs({
+                driveConnected: true,
+                autoBackupEnabled: true,
+                lastFileId: matchedFile.id,
+                lastFileName: matchedFile.name,
+                lastBackupAtMs: nowMs,
+                lastBackupSummary: restoredSummary,
+                driveEmail: emailForMeta,
+              });
+              showPopup(
+                'Google Drive Restored!',
+                `Auto-sync enabled & all data restored (${restoredSummary}).`,
+                'success',
+                3000
+              );
+              return;
+            }
+          }
+
+          if (localHasData) {
+            const saved = await saveDepotBackupToDrive(result.accessToken, latestState, {
+              existingFileId: targetFileId || undefined,
+              fileName: targetFileName || DRIVE_PRIMARY_FILE_NAME,
+              userEmail: emailForMeta,
+            });
+            const nowMs = Date.now();
+            const summary = formatDriveSummaryText(latestState);
+            lastDriveFingerprintRef.current = computeDepotDataFingerprint(latestState);
+            driveInitialCheckedRef.current = true;
+            handleUpdateDrivePrefs({
+              driveConnected: true,
+              autoBackupEnabled: true,
+              lastFileId: saved.id,
+              lastFileName: saved.name,
+              lastBackupAtMs: nowMs,
+              lastBackupSummary: summary,
+              driveEmail: emailForMeta,
+            });
+            void writeCloudDriveBackupMeta(result.user.uid, {
+              driveConnected: true,
+              driveEmail: emailForMeta,
+              driveFileId: saved.id,
+              driveAutoBackupEnabled: true,
+              lastBackupAtMs: nowMs,
+              lastBackupSummary: summary,
+            }).catch(() => {});
+            showPopup(
+              'Google Drive Backed Up!',
+              `All data backed up & auto-sync is ON (${summary}).`,
+              'success',
+              3200
+            );
+          } else {
+            driveInitialCheckedRef.current = true;
+          }
+        } catch (backupErr) {
+          const msg = backupErr instanceof Error ? backupErr.message : '';
+          if (msg) {
+            setDriveError(`Connected, but initial backup could not finish: ${msg}`);
+          }
+        } finally {
+          setDriveSyncing(false);
+        }
       }
     } catch (err: unknown) {
       const firebaseErr = err as { code?: string; message?: string };

@@ -644,10 +644,9 @@ function shouldUseGsiForCurrentHost(): boolean {
   if (isNativeCapacitor() || isLocalEmbeddedAssetHost()) return false;
   const host = window.location.hostname.toLowerCase();
   // GIS initTokenClient requires the exact page origin in Google Cloud Authorized JavaScript origins.
-  // Firebase Auth signInWithPopup/Redirect routes via firebaseapp.com/__/auth/handler, so external
-  // hosts like *.github.io work with zero Error 400: origin_mismatch once added to Firebase Authorized domains.
+  // Dynamic *.run.app preview/shared hosts and external hosts like *.github.io must use Firebase Auth
+  // signInWithPopup/Redirect (via firebaseapp.com/__/auth/handler) to avoid Error 400: origin_mismatch.
   return (
-    host.endsWith('.run.app') ||
     host.endsWith('.firebaseapp.com') ||
     host.endsWith('.web.app') ||
     host === 'localhost' ||

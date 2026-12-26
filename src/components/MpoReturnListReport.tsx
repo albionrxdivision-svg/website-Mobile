@@ -1948,7 +1948,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
               onChange={(e) => handleQuickCodeChange(e.target.value)}
               placeholder="Code"
               aria-label="Lookup by MPO Code"
-              className="h-[34px] w-[62px] shrink-0 rounded-lg border border-amber-400 bg-[#FFFF00]/55 px-2 text-xs font-extrabold text-black placeholder:font-medium placeholder:text-slate-700 focus:border-blue-600 focus:bg-[#FFFF00]/80 focus:outline-none tabular-nums"
+              className="h-[34px] w-[62px] shrink-0 rounded-lg border border-slate-300 bg-white px-2 text-xs font-extrabold text-black placeholder:font-medium placeholder:text-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none tabular-nums"
             />
             <datalist id="mpo-return-code-list">
               {mpoOptions
@@ -2152,7 +2152,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                     value={form.mpoCode}
                     onChange={(e) => handleFormMpoCodeChange(e.target.value)}
                     placeholder="e.g. 2465"
-                    className="w-full rounded-lg border border-amber-400 bg-[#FFFF00]/35 px-2.5 py-2 text-xs font-bold text-black focus:border-blue-500 focus:outline-none tabular-nums"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-black focus:border-blue-500 focus:outline-none tabular-nums"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -2561,10 +2561,10 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                 </div>
               </div>
 
-              {/* MPO Info Strip (yellow code badge + MPO Name + AM + Area) */}
+              {/* MPO Info Strip (code badge + MPO Name + AM + Area) */}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-black">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="hidden print:inline-block bg-[#FFFF00] px-2 py-1 font-extrabold text-black tabular-nums min-w-[48px] text-center">
+                  <span className="hidden print:inline-block rounded border border-slate-400 bg-white px-2 py-1 font-extrabold text-black tabular-nums min-w-[48px] text-center">
                     {activeMpo.code || '----'}
                   </span>
                   <input
@@ -2575,7 +2575,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                     placeholder="Code"
                     title="Type MPO Code to auto-fill Name, AM & Area"
                     aria-label="MPO Code"
-                    className="no-print w-[72px] bg-[#FFFF00] px-2 py-1 text-center font-extrabold text-black tabular-nums focus:outline-2 focus:outline-blue-600"
+                    className="no-print w-[72px] rounded border border-slate-300 bg-slate-50 px-2 py-1 text-center font-extrabold text-black tabular-nums focus:border-blue-600 focus:bg-white focus:outline-none"
                   />
                   <span className="font-extrabold text-black truncate">{activeMpo.name}</span>
                 </div>
@@ -3039,8 +3039,8 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                 {summaryTotals.qty.toLocaleString('en-IN')}
               </p>
             </div>
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                 Invoice Value
               </p>
               <p className="mt-0.5 font-mono-num text-base font-bold text-black">
@@ -3137,7 +3137,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                         {idx + 1}
                       </td>
                       <td className="border-b border-r border-slate-200 px-2.5 py-2 whitespace-nowrap">
-                        <span className="inline-block rounded bg-[#FFFF00] px-1.5 py-0.5 font-mono-num font-bold text-black">
+                        <span className="inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono-num font-bold text-black">
                           {opt.code || '-'}
                         </span>
                       </td>

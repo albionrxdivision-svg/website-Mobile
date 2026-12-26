@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, PenTool, Pencil, Printer, RotateCcw, Upload, X } from 'lucide-react';
+import { Check, Download, Lock, LockOpen, PenTool, Pencil, Printer, RefreshCw, RotateCcw, Upload, X } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -32,6 +32,11 @@ import {
   MPO_RETURNS_UPDATED_EVENT,
   writeMpoReturnSyncSnapshot,
 } from '../utils/mpoReturnMarketSync';
+import {
+  BizMotionStockModal,
+  BizMotionTargetField,
+  SoftwareStockApplyMode,
+} from './BizMotionStockModal';
 
 interface ClosingDepotStockReportProps {
   adjResetNonce?: number;
@@ -277,7 +282,8 @@ export function writeClosingReport(monthKey: string, depot: string, data: Stored
 export function applyClosingStockUpload(
   monthKey: string,
   depot: string,
-  updates: Record<string, StockUploadPatch>
+  updates: Record<string, StockUploadPatch>,
+  mode: 'add' | 'replace' = 'add'
 ): StoredClosingReport {
   const current = readClosingReport(monthKey, depot);
   const nextRows: Record<string, Partial<DepotStockRowValues>> = { ...current.rows };
@@ -287,7 +293,7 @@ export function applyClosingStockUpload(
     const merged: Partial<DepotStockRowValues> = { ...prev };
     for (const [field, val] of Object.entries(patch) as Array<[keyof DepotStockRowValues, number | undefined]>) {
       if (typeof val === 'number' && Number.isFinite(val)) {
-        merged[field] = (Number(merged[field]) || 0) + val;
+        merged[field] = mode === 'replace' ? val : (Number(merged[field]) || 0) + val;
       }
     }
     if (typeof sampleDelta === 'number' && sampleDelta > 0) {
@@ -1255,6 +1261,8 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   const [sigDates, setSigDates] = useState<SignatureDateMap>(() => readClosingSignatureDates());
   const [activeSigRole, setActiveSigRole] = useState<SignatureRole | null>(null);
   const [activeEditField, setActiveEditField] = useState<EditableStockField | null>(null);
+  const [bizMotionTarget, setBizMotionTarget] = useState<BizMotionTargetField | null>(null);
+  const [isEditUnlocked, setIsEditUnlocked] = useState(false);
   const [editingCell, setEditingCell] = useState<{ sl: number; field: EditableStockField } | null>(null);
   const [editingValue, setEditingValue] = useState<string>('');
   const skipBlurCommitRef = useRef(false);
@@ -1325,11 +1333,30 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     };
   }, [monthKey, depot]);
 
+  const requireAdminEdit = (title: string, description: string, action: () => void) => {
+    if (isEditUnlocked) {
+      action();
+      return;
+    }
+    if (!onRequireAdminReset) {
+      setUploadStatus({
+        kind: 'err',
+        text: 'Admin password verification is required before editing Closing Stock Monthly.',
+      });
+      return;
+    }
+    void onRequireAdminReset(title, description, async () => {
+      setIsEditUnlocked(true);
+      action();
+    });
+  };
+
   const handleSaveSignature = (
     role: SignatureRole,
     dataUrl: string | undefined,
     dateText: string
   ) => {
+    if (!isEditUnlocked) return;
     if (dataUrl) {
       const nextSigs: SignatureMap = { ...signatures, [role]: dataUrl };
       setSignatures(nextSigs);
@@ -1344,6 +1371,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   };
 
   const handleRemoveSignature = (role: SignatureRole) => {
+    if (!isEditUnlocked) return;
     const next: SignatureMap = { ...signatures };
     delete next[role];
     setSignatures(next);
@@ -1358,6 +1386,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   };
 
   const updateDate = (nextDate: string) => {
+    if (!isEditUnlocked) return;
     const next: StoredClosingReport = {
       ...report,
       date: nextDate,
@@ -1373,9 +1402,15 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   );
 
   const startCellEdit = (sl: number, field: EditableStockField, currentVal: number) => {
-    skipBlurCommitRef.current = false;
-    setEditingCell({ sl, field });
-    setEditingValue(currentVal === 0 ? '' : String(currentVal));
+    requireAdminEdit(
+      'Unlock Closing Stock Monthly',
+      `Enter Admin password to edit Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
+      () => {
+        skipBlurCommitRef.current = false;
+        setEditingCell({ sl, field });
+        setEditingValue(currentVal === 0 ? '' : String(currentVal));
+      }
+    );
   };
 
   const cancelCellEdit = () => {
@@ -1389,6 +1424,10 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     rawValue: string,
     moveDir?: 'down' | 'next' | 'prev'
   ) => {
+    if (!isEditUnlocked) {
+      cancelCellEdit();
+      return;
+    }
     const slKey = String(sl);
     const trimmed = rawValue.replace(/,/g, '').trim();
     const parsed = trimmed === '' ? 0 : Number(trimmed);
@@ -1642,7 +1681,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (!file || !isEditUnlocked) return;
     setIsUploading(true);
     setUploadStatus(null);
     try {
@@ -1683,7 +1722,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   const handleColumnUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !activeEditField) return;
+    if (!file || !activeEditField || !isEditUnlocked) return;
     const field = activeEditField;
     const label = STOCK_FIELD_LABELS[field];
     setIsUploading(true);
@@ -1724,6 +1763,35 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     }
   };
 
+  const handleApplyBizMotionStock = (
+    updates: Record<string, StockUploadPatch>,
+    mode: SoftwareStockApplyMode,
+    matchedCount: number,
+    unmatchedCount: number,
+    summaryLabel: string
+  ) => {
+    if (!isEditUnlocked) return;
+    const next = applyClosingStockUpload(monthKey, depot, updates, mode);
+    setReport(next);
+    onSheetPrefsChange?.();
+    window.dispatchEvent(
+      new CustomEvent('rangpur-depot-stock-updated', { detail: { monthKey, depot } })
+    );
+    const extra = unmatchedCount > 0 ? ` · ${unmatchedCount} skipped` : '';
+    const verb = mode === 'replace' ? 'updated' : 'added (summed)';
+    setUploadStatus({
+      kind: 'ok',
+      text: `${summaryLabel}: ${matchedCount} product ${verb}${extra}`,
+    });
+    emitActivitySms(
+      'upload',
+      'BizMotion Data Synced',
+      `${summaryLabel}: ${matchedCount} products ${verb} (${formatMonthLabel(monthKey)})${extra}.`
+    );
+    setBizMotionTarget(null);
+    setActiveEditField(null);
+  };
+
   const activeColumnStats = useMemo(() => {
     if (!activeEditField) return { filledCount: 0, total: 0 };
     let filledCount = 0;
@@ -1754,6 +1822,48 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               aria-label="Closing stock report month"
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-black focus:border-sky-600 focus:outline-none"
             />
+            <button
+              type="button"
+              onClick={() => {
+                if (isEditUnlocked) {
+                  setIsEditUnlocked(false);
+                  cancelCellEdit();
+                  setIsEditingDate(false);
+                  setActiveEditField(null);
+                  setBizMotionTarget(null);
+                  setActiveSigRole(null);
+                } else {
+                  requireAdminEdit(
+                    'Unlock Closing Stock Monthly',
+                    `Enter Admin password to enable editing in Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
+                    () => {}
+                  );
+                }
+              }}
+              title={
+                isEditUnlocked
+                  ? 'Editing unlocked — click to lock again'
+                  : 'Admin password required to edit Closing Stock Monthly'
+              }
+              aria-label={isEditUnlocked ? 'Lock editing' : 'Unlock editing with Admin password'}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isEditUnlocked
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+              }`}
+            >
+              {isEditUnlocked ? (
+                <>
+                  <LockOpen className="h-3.5 w-3.5" />
+                  <span>Unlocked</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Edit Lock</span>
+                </>
+              )}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1766,8 +1876,30 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
             />
             <button
               type="button"
+              onClick={() =>
+                requireAdminEdit(
+                  'Unlock Closing Stock Monthly',
+                  `Enter Admin password to import BizMotion stock into Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
+                  () => setBizMotionTarget('softwareStock')
+                )
+              }
+              title="Import Rangpur Depot Available from BizMotion into Software Stock or Opening Stock"
+              aria-label="Import BizMotion Stock"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-600 bg-sky-50 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>BizMotion</span>
+            </button>
+            <button
+              type="button"
               disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() =>
+                requireAdminEdit(
+                  'Unlock Closing Stock Monthly',
+                  `Enter Admin password to upload Excel / CSV into Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
+                  () => fileInputRef.current?.click()
+                )
+              }
               title={isUploading ? 'Uploading...' : 'Upload Excel / CSV'}
               aria-label="Upload Excel or CSV"
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-600 bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-60 transition-colors cursor-pointer"
@@ -1892,7 +2024,13 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsEditingDate(true)}
+                  onClick={() =>
+                    requireAdminEdit(
+                      'Unlock Closing Stock Monthly',
+                      `Enter Admin password to edit the report date for ${formatMonthLabel(monthKey)} (${depot} Depot).`,
+                      () => setIsEditingDate(true)
+                    )
+                  }
                   title="Edit report date"
                   aria-label="Edit report date"
                   className="no-print inline-flex h-[18px] w-[18px] items-center justify-center rounded border border-slate-300 bg-slate-100 text-slate-700 hover:border-sky-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
@@ -1920,7 +2058,11 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 <StockTableHeadRows
                   activeEditField={activeEditField}
                   onEditColumn={(field) => {
-                    setActiveEditField(field);
+                    requireAdminEdit(
+                      'Unlock Closing Stock Monthly',
+                      `Enter Admin password to edit ${STOCK_FIELD_LABELS[field]} in Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
+                      () => setActiveEditField(field)
+                    );
                   }}
                 />
               </thead>
@@ -2135,7 +2277,13 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 <button
                   key={role}
                   type="button"
-                  onClick={() => setActiveSigRole(role)}
+                  onClick={() =>
+                    requireAdminEdit(
+                      'Unlock Closing Stock Monthly',
+                      `Enter Admin password to edit ${SIGNATURE_ROLE_LABELS[role]} signature in Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
+                      () => setActiveSigRole(role)
+                    )
+                  }
                   title={`Click to ${sig ? 'change' : 'add'} signature & date for ${SIGNATURE_ROLE_LABELS[role]}`}
                   className="group flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600"
                 >
@@ -2258,9 +2406,38 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                     : `Upload Excel / CSV (${STOCK_FIELD_LABELS[activeEditField]})`}
                 </span>
               </button>
+
+              {(activeEditField === 'softwareStock' ||
+                activeEditField === 'openingStock' ||
+                activeEditField === 'factoryToDepot' ||
+                activeEditField === 'sales') && (
+                <button
+                  type="button"
+                  onClick={() => setBizMotionTarget(activeEditField)}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-sky-600 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 cursor-pointer transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  <span>
+                    {activeEditField === 'factoryToDepot' || activeEditField === 'sales'
+                      ? 'Import from BizMotion (Stock Movement)'
+                      : 'Import from BizMotion (Available / Movement)'}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </div>
+      )}
+
+      {bizMotionTarget && (
+        <BizMotionStockModal
+          monthLabel={formatMonthLabel(monthKey)}
+          depot={depot}
+          currentRows={report.rows}
+          initialTargetField={bizMotionTarget}
+          onApply={handleApplyBizMotionStock}
+          onClose={() => setBizMotionTarget(null)}
+        />
       )}
 
       {activeSigRole && (

@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  RefreshCw,
   RotateCcw,
   Search,
   Upload,
@@ -11,6 +12,7 @@ import { DEPOT_STOCK_PRODUCTS } from '../data/depotStockCatalog';
 import {
   EditableStockField,
   parseStockUploadFile,
+  StockUploadPatch,
 } from '../utils/stockSheetParser';
 import { StockSubPage } from '../types/depot';
 import { emitActivitySms } from '../utils/adminPermission';
@@ -25,6 +27,10 @@ import {
   syncMpoReturnsIntoClosingStock,
 } from './ClosingDepotStockReport';
 import { MPO_RETURNS_UPDATED_EVENT } from '../utils/mpoReturnMarketSync';
+import {
+  BizMotionStockModal,
+  SoftwareStockApplyMode,
+} from './BizMotionStockModal';
 
 interface StockMonthlyFieldReportProps {
   subPage: Exclude<StockSubPage, 'closing_stock'>;
@@ -87,6 +93,7 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyNonZero, setOnlyNonZero] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [showBizMotionModal, setShowBizMotionModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null
   );
@@ -265,6 +272,19 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
                   onChange={(e) => void handleFileUpload(e)}
                   className="hidden"
                 />
+                {(field === 'softwareStock' ||
+                  field === 'openingStock' ||
+                  field === 'factoryToDepot' ||
+                  field === 'sales') && (
+                  <button
+                    type="button"
+                    onClick={() => setShowBizMotionModal(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-600 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>BizMotion</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={isUploading}
@@ -433,6 +453,49 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
           </table>
         </div>
       </div>
+
+      {showBizMotionModal && (
+        <BizMotionStockModal
+          monthLabel={formatMonthLabel(monthKey)}
+          depot={depot}
+          currentRows={report.rows}
+          initialTargetField={
+            field === 'openingStock' ||
+            field === 'factoryToDepot' ||
+            field === 'sales'
+              ? field
+              : 'softwareStock'
+          }
+          onApply={(
+            updates: Record<string, StockUploadPatch>,
+            mode: SoftwareStockApplyMode,
+            matchedCount: number,
+            unmatchedCount: number,
+            summaryLabel: string
+          ) => {
+            const next = applyClosingStockUpload(monthKey, depot, updates, mode);
+            setReport(next);
+            onStockDataChange?.();
+            onSheetPrefsChange?.();
+            window.dispatchEvent(
+              new CustomEvent('rangpur-depot-stock-updated', { detail: { monthKey, depot } })
+            );
+            const extra = unmatchedCount > 0 ? ` · ${unmatchedCount} skipped` : '';
+            const verb = mode === 'replace' ? 'updated' : 'added (summed)';
+            setStatusMessage({
+              kind: 'ok',
+              text: `${summaryLabel}: ${matchedCount} products ${verb}${extra} — synced to Closing Stock Monthly (${formatMonthLabel(monthKey)}).`,
+            });
+            emitActivitySms(
+              'upload',
+              'BizMotion Data Synced',
+              `${summaryLabel}: ${matchedCount} products ${verb} (${formatMonthLabel(monthKey)})${extra}.`
+            );
+            setShowBizMotionModal(false);
+          }}
+          onClose={() => setShowBizMotionModal(false)}
+        />
+      )}
     </div>
   );
 };
