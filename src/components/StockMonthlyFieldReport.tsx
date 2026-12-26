@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  RotateCcw,
   Search,
   Upload,
 } from 'lucide-react';
@@ -12,14 +13,18 @@ import {
   parseStockUploadFile,
 } from '../utils/stockSheetParser';
 import { StockSubPage } from '../types/depot';
+import { emitActivitySms } from '../utils/adminPermission';
 import { STOCK_SUB_PAGES } from './StockPopupModal';
 import {
   applyClosingStockUpload,
   formatMonthLabel,
   getDefaultClosingMonthKey,
   readClosingReport,
+  resetClosingStockField,
   StoredClosingReport,
+  syncMpoReturnsIntoClosingStock,
 } from './ClosingDepotStockReport';
+import { MPO_RETURNS_UPDATED_EVENT } from '../utils/mpoReturnMarketSync';
 
 interface StockMonthlyFieldReportProps {
   subPage: Exclude<StockSubPage, 'closing_stock'>;
@@ -30,6 +35,11 @@ interface StockMonthlyFieldReportProps {
   monthKey?: string;
   onChangeMonthKey?: (monthKey: string) => void;
   onStockDataChange?: () => void;
+  onRequireAdminReset?: (
+    title: string,
+    description: string,
+    execute: () => Promise<void>
+  ) => Promise<boolean>;
 }
 
 function shiftMonthKey(monthKey: string, delta: number): string {
@@ -49,6 +59,7 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
   monthKey: controlledMonthKey,
   onChangeMonthKey,
   onStockDataChange,
+  onRequireAdminReset,
 }) => {
   const meta = useMemo(
     () => STOCK_SUB_PAGES.find((item) => item.id === subPage) || STOCK_SUB_PAGES[1],
@@ -82,9 +93,35 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    if (field === 'marketReturns') {
+      syncMpoReturnsIntoClosingStock(monthKey, depot);
+    }
     setReport(readClosingReport(monthKey, depot));
     setStatusMessage(null);
-  }, [monthKey, depot, subPage, adjResetNonce]);
+  }, [monthKey, depot, subPage, field, adjResetNonce]);
+
+  useEffect(() => {
+    const handleStockUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ monthKey?: string; depot?: string }>).detail;
+      if (!detail || (detail.monthKey === monthKey && (!detail.depot || detail.depot === depot))) {
+        setReport(readClosingReport(monthKey, depot));
+      }
+    };
+    const handleMpoReturnsUpdate = (event: Event) => {
+      if (field !== 'marketReturns') return;
+      const detail = (event as CustomEvent<{ months?: string[] }>).detail;
+      if (!detail?.months || detail.months.includes(monthKey)) {
+        syncMpoReturnsIntoClosingStock(monthKey, depot);
+        setReport(readClosingReport(monthKey, depot));
+      }
+    };
+    window.addEventListener('rangpur-depot-stock-updated', handleStockUpdate);
+    window.addEventListener(MPO_RETURNS_UPDATED_EVENT, handleMpoReturnsUpdate);
+    return () => {
+      window.removeEventListener('rangpur-depot-stock-updated', handleStockUpdate);
+      window.removeEventListener(MPO_RETURNS_UPDATED_EVENT, handleMpoReturnsUpdate);
+    };
+  }, [monthKey, depot, field]);
 
   const rows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -141,6 +178,11 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
         kind: 'ok',
         text: `Added (summed) ${result.matchedCount} products in ${meta.title} — synced to Closing Stock Monthly (${formatMonthLabel(monthKey)}).`,
       });
+      emitActivitySms(
+        'upload',
+        `${meta.title} Uploaded`,
+        `${result.matchedCount} products added (summed) and synced to Closing Stock Monthly.`
+      );
     } catch (err) {
       setStatusMessage({
         kind: 'err',
@@ -242,6 +284,41 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
             >
               <Download className="h-3.5 w-3.5" />
               <span>CSV</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!onRequireAdminReset) return;
+                void onRequireAdminReset(
+                  `Reset ${meta.title}`,
+                  `Enter Admin password to reset all ${meta.title} data for ${formatMonthLabel(monthKey)} (${depot} Depot).`,
+                  async () => {
+                    const next = resetClosingStockField(monthKey, depot, field);
+                    setReport(next);
+                    onStockDataChange?.();
+                    onSheetPrefsChange?.();
+                    window.dispatchEvent(
+                      new CustomEvent('rangpur-depot-stock-updated', { detail: { monthKey, depot } })
+                    );
+                    setStatusMessage({
+                      kind: 'ok',
+                      text: `${meta.title} (${formatMonthLabel(monthKey)}) has been reset — synced to Closing Stock Monthly.`,
+                    });
+                    emitActivitySms(
+                      'delete',
+                      `${meta.title} Reset`,
+                      `${meta.title} (${formatMonthLabel(monthKey)}) was reset by Admin.`
+                    );
+                  }
+                );
+              }}
+              title={`Reset ${meta.title} (Admin Password Required)`}
+              aria-label={`Reset ${meta.title}`}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset</span>
             </button>
           </div>
         </div>

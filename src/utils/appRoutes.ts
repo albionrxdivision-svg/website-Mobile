@@ -1,4 +1,5 @@
 import {
+  AccountSubPage,
   PortalTab,
   ReportCategory,
   SettingsSubPage,
@@ -10,6 +11,7 @@ export interface RouteState {
   settingsSubPage: SettingsSubPage;
   reportCategory: ReportCategory;
   stockSubPage: StockSubPage;
+  accountSubPage?: AccountSubPage;
 }
 
 const APP_TITLE_SUFFIX = 'RANGPUR DEPOT';
@@ -26,6 +28,7 @@ const REPORT_SLUGS: Record<ReportCategory, string> = {
   region_wise: 'region-wise',
   da_commission: 'da-commission',
   sales_sheet: 'monthly-sales-sheet',
+  mpo_return_list: 'mpo-return-list',
 };
 
 const REPORT_TITLES: Record<ReportCategory, string> = {
@@ -40,6 +43,7 @@ const REPORT_TITLES: Record<ReportCategory, string> = {
   region_wise: 'Region Wise Report',
   da_commission: 'DA (2%) Commission',
   sales_sheet: 'Monthly Sales Sheet',
+  mpo_return_list: 'MPO Return List',
 };
 
 const STOCK_SLUGS: Record<StockSubPage, string> = {
@@ -50,6 +54,7 @@ const STOCK_SLUGS: Record<StockSubPage, string> = {
   depot_transfer: 'depot-transfer-monthly',
   software_stock: 'software-stock-monthly',
   sample_monthly: 'sample-monthly',
+  product_price: 'product-price',
 };
 
 const STOCK_TITLES: Record<StockSubPage, string> = {
@@ -60,6 +65,7 @@ const STOCK_TITLES: Record<StockSubPage, string> = {
   depot_transfer: 'Depot Transfer Monthly',
   software_stock: 'Software Stock Monthly',
   sample_monthly: 'Sample Monthly',
+  product_price: 'Product Price',
 };
 
 const SETTINGS_SLUGS: Record<Exclude<SettingsSubPage, 'main'>, string> = {
@@ -135,7 +141,12 @@ export function buildRoutePath(state: RouteState): string {
       subPath = `/reports/${REPORT_SLUGS[state.reportCategory] || REPORT_SLUGS.monthly}`;
       break;
     case 'accounts':
-      subPath = '/accounts';
+      subPath =
+        state.accountSubPage === 'salary'
+          ? '/accounts/salary'
+          : state.accountSubPage === 'ta_da'
+            ? '/accounts/ta-da'
+            : '/accounts';
       break;
     case 'settings': {
       const key: Exclude<SettingsSubPage, 'main'> =
@@ -173,7 +184,12 @@ export function buildPageTitle(state: RouteState): string {
       label = REPORT_TITLES[state.reportCategory] || 'Reports';
       break;
     case 'accounts':
-      label = 'Accounts';
+      label =
+        state.accountSubPage === 'salary'
+          ? 'Salary'
+          : state.accountSubPage === 'ta_da'
+            ? 'TA/DA'
+            : 'Accounts';
       break;
     case 'settings': {
       const key: Exclude<SettingsSubPage, 'main'> =
@@ -214,7 +230,11 @@ export function parseRouteFromLocation(): Partial<RouteState> {
   if (first === 'weekly-collection') return { tab: 'weekly_collection' };
   if (first === 'national-forecast') return { tab: 'national_forecast' };
   if (first === 'transactions' || first === 'ledger') return { tab: 'ledger' };
-  if (first === 'accounts') return { tab: 'accounts' };
+  if (first === 'accounts') {
+    if (second === 'salary') return { tab: 'accounts', accountSubPage: 'salary' };
+    if (second === 'ta-da' || second === 'tada') return { tab: 'accounts', accountSubPage: 'ta_da' };
+    return { tab: 'accounts', accountSubPage: 'overview' };
+  }
 
   if (first === 'stock' || first === 'store') {
     const sub = second && STOCK_BY_SLUG[second];

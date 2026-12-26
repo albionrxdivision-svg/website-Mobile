@@ -172,7 +172,7 @@ export const SettingsPopupModal: React.FC<SettingsPopupModalProps> = ({
       }
       const trigger = document.querySelector('[data-sidebar-tab="settings"]') as HTMLElement | null;
       if (!trigger) {
-        setAnchorPos({ top: 120, left: 248 });
+        setAnchorPos({ top: 120, left: 216 });
         return;
       }
       const rect = trigger.getBoundingClientRect();

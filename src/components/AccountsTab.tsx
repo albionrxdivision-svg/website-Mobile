@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Banknote, Landmark, Smartphone, Trash2, X } from 'lucide-react';
 import {
   AccountsBreakdownSummary,
+  AccountSubPage,
   HisabTransaction,
+  Member,
   MemberTakaJoma,
 } from '../types/depot';
 import {
@@ -10,11 +12,15 @@ import {
   formatDisplayDate,
   formatTaka,
 } from '../utils/depotCalculators';
+import { SalaryAndTaDaPanel } from './SalaryAndTaDaPanel';
 
 interface AccountsTabProps {
   accountsBreakdown: AccountsBreakdownSummary;
   transactions: HisabTransaction[];
   submissions: MemberTakaJoma[];
+  members?: Member[];
+  selectedMonth?: string;
+  activeSubPage?: AccountSubPage;
   onDeleteTransaction?: (id: string) => Promise<void>;
   onDeleteDeposit?: (id: string) => Promise<void>;
 }
@@ -23,6 +29,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   accountsBreakdown,
   transactions,
   submissions,
+  members = [],
+  selectedMonth = '',
+  activeSubPage = 'overview',
   onDeleteTransaction,
   onDeleteDeposit,
 }) => {
@@ -102,6 +111,16 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       await onDeleteTransaction(entry.txId);
     }
   };
+
+  if (activeSubPage === 'salary' || activeSubPage === 'ta_da') {
+    return (
+      <SalaryAndTaDaPanel
+        mode={activeSubPage}
+        members={members}
+        defaultMonth={selectedMonth}
+      />
+    );
+  }
 
   return (
     <div className="w-full">

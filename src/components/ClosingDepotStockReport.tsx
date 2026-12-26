@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, PenTool, Pencil, Printer, Upload, X } from 'lucide-react';
+import { Check, Download, PenTool, Pencil, Printer, RotateCcw, Upload, X } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -13,6 +13,7 @@ import {
   parseStockUploadFile,
   StockUploadPatch,
 } from '../utils/stockSheetParser';
+import { emitActivitySms } from '../utils/adminPermission';
 import {
   ClosingSignatureModal,
   renderHandwrittenDateDataUrl,
@@ -20,6 +21,17 @@ import {
   SIGNATURE_ROLE_LABELS,
   SignatureRole,
 } from './ClosingSignatureModal';
+import {
+  PRODUCT_PRICES_UPDATED_EVENT,
+  ProductPriceEntry,
+  readStoredProductPrices,
+} from './ProductPriceListReport';
+import {
+  computeMpoReturnMarketDeltas,
+  markMpoReturnSnapshotAsSynced,
+  MPO_RETURNS_UPDATED_EVENT,
+  writeMpoReturnSyncSnapshot,
+} from '../utils/mpoReturnMarketSync';
 
 interface ClosingDepotStockReportProps {
   adjResetNonce?: number;
@@ -29,11 +41,17 @@ interface ClosingDepotStockReportProps {
   monthKey?: string;
   onChangeMonthKey?: (monthKey: string) => void;
   dataVersion?: number;
+  onRequireAdminReset?: (
+    title: string,
+    description: string,
+    execute: () => Promise<void>
+  ) => Promise<boolean>;
 }
 
 export interface StoredClosingReport {
   date?: string;
   rows: Record<string, Partial<DepotStockRowValues>>;
+  manualValueTpVatSl?: string[];
 }
 
 export interface ClosingReportSummary {
@@ -196,6 +214,9 @@ export function readClosingReport(monthKey: string, depot: string): StoredClosin
       const result: StoredClosingReport = {
         date: typeof parsed.date === 'string' ? parsed.date : defaultDateForMonth(monthKey),
         rows: normalizedRows,
+        manualValueTpVatSl: Array.isArray(parsed.manualValueTpVatSl)
+          ? parsed.manualValueTpVatSl.filter((x): x is string => typeof x === 'string')
+          : undefined,
       };
       if (migrated) {
         writeClosingReport(monthKey, depot, result);
@@ -243,6 +264,9 @@ export function writeClosingReport(monthKey: string, depot: string, data: Stored
     const payload: StoredClosingReport = {
       date: data.date || defaultDateForMonth(monthKey),
       rows: compactRows,
+      ...(data.manualValueTpVatSl && data.manualValueTpVatSl.length > 0
+        ? { manualValueTpVatSl: Array.from(new Set(data.manualValueTpVatSl)) }
+        : {}),
     };
     localStorage.setItem(key, JSON.stringify(payload));
   } catch {
@@ -274,9 +298,106 @@ export function applyClosingStockUpload(
   const next: StoredClosingReport = {
     date: current.date || defaultDateForMonth(monthKey),
     rows: nextRows,
+    manualValueTpVatSl: current.manualValueTpVatSl,
   };
   writeClosingReport(monthKey, depot, next);
   return next;
+}
+
+export function syncMpoReturnsIntoClosingStock(
+  monthKey: string,
+  depot = 'Rangpur'
+): boolean {
+  if (typeof window === 'undefined' || !monthKey) return false;
+  const result = computeMpoReturnMarketDeltas(monthKey, depot);
+  if (!result) return false;
+
+  const { deltas, nextSnapshot } = result;
+  const current = readClosingReport(monthKey, depot);
+  const nextRows: Record<string, Partial<DepotStockRowValues>> = { ...current.rows };
+
+  for (const [slKey, delta] of Object.entries(deltas)) {
+    const prev = nextRows[slKey] || {};
+    const prevMarketReturns = Number(prev.marketReturns) || 0;
+    const nextMarketReturns = Math.max(0, Math.round((prevMarketReturns + delta) * 100) / 100);
+    nextRows[slKey] = normalizeRowValues({
+      ...prev,
+      marketReturns: nextMarketReturns,
+    });
+  }
+
+  writeClosingReport(monthKey, depot, {
+    date: current.date || defaultDateForMonth(monthKey),
+    rows: nextRows,
+    manualValueTpVatSl: current.manualValueTpVatSl,
+  });
+  writeMpoReturnSyncSnapshot(monthKey, depot, nextSnapshot);
+  window.dispatchEvent(
+    new CustomEvent('rangpur-depot-stock-updated', { detail: { monthKey, depot } })
+  );
+  return true;
+}
+
+export function resetClosingReport(monthKey: string, depot: string): StoredClosingReport {
+  const current = readClosingReport(monthKey, depot);
+  const next: StoredClosingReport = {
+    date: current.date || defaultDateForMonth(monthKey),
+    rows: {},
+  };
+  writeClosingReport(monthKey, depot, next);
+  markMpoReturnSnapshotAsSynced(monthKey, depot);
+  return next;
+}
+
+export function resetClosingStockField(
+  monthKey: string,
+  depot: string,
+  field: EditableStockField
+): StoredClosingReport {
+  const current = readClosingReport(monthKey, depot);
+  const nextRows: Record<string, Partial<DepotStockRowValues>> = {};
+  for (const [slKey, row] of Object.entries(current.rows)) {
+    if (!row || typeof row !== 'object') continue;
+    const updated: Partial<DepotStockRowValues> = { ...row, [field]: 0 };
+    nextRows[slKey] = normalizeRowValues(updated);
+  }
+  const next: StoredClosingReport = {
+    date: current.date || defaultDateForMonth(monthKey),
+    rows: nextRows,
+    manualValueTpVatSl:
+      field === 'valueTpVat' ? undefined : current.manualValueTpVatSl,
+  };
+  writeClosingReport(monthKey, depot, next);
+  if (field === 'marketReturns') {
+    markMpoReturnSnapshotAsSynced(monthKey, depot);
+  }
+  return next;
+}
+
+function computeEffectiveUnitTpVat(
+  sl: number,
+  values: DepotStockRowValues,
+  productPrices?: Record<string, ProductPriceEntry>,
+  isManualValueOverride = false
+): number {
+  if (isManualValueOverride) {
+    return Math.round((Number(values.valueTpVat) || 0) * 100) / 100;
+  }
+  const unitTpVat = Number(productPrices?.[String(sl)]?.tpVat) || 0;
+  if (unitTpVat > 0) {
+    return Math.round(unitTpVat * 100) / 100;
+  }
+  return Math.round((Number(values.valueTpVat) || 0) * 100) / 100;
+}
+
+function computeEffectiveValueTpVat(
+  sl: number,
+  values: DepotStockRowValues,
+  productPrices?: Record<string, ProductPriceEntry>,
+  isManualValueOverride = false
+): number {
+  const unitRate = computeEffectiveUnitTpVat(sl, values, productPrices, isManualValueOverride);
+  return Math.round(unitRate * (Number(values.softwareStock) || 0) * 100) / 100;
 }
 
 function computeRowMetrics(v: DepotStockRowValues) {
@@ -295,6 +416,7 @@ export function getClosingStockSummary(
   depot = 'Rangpur'
 ): ClosingReportSummary {
   const stored = readClosingReport(monthKey, depot);
+  const productPrices = readStoredProductPrices();
   let filledProducts = 0;
   let totalValueTpVat = 0;
   let openingStock = 0;
@@ -316,13 +438,20 @@ export function getClosingStockSummary(
   let physicalTotal = 0;
   let physicalDiff = 0;
 
+  const manualValueSet = new Set(stored.manualValueTpVatSl || []);
   for (const prod of DEPOT_STOCK_PRODUCTS) {
     const partial = stored.rows[String(prod.sl)];
     if (!partial) continue;
     const full: DepotStockRowValues = { ...EMPTY_STOCK_ROW_VALUES, ...partial };
     const m = computeRowMetrics(full);
+    const effectiveValue = computeEffectiveValueTpVat(
+      prod.sl,
+      full,
+      productPrices,
+      manualValueSet.has(String(prod.sl))
+    );
     if (
-      full.valueTpVat !== 0 ||
+      effectiveValue !== 0 ||
       m.receivedSum !== 0 ||
       m.deductionSum !== 0 ||
       full.softwareStock !== 0 ||
@@ -330,7 +459,7 @@ export function getClosingStockSummary(
     ) {
       filledProducts += 1;
     }
-    totalValueTpVat += full.valueTpVat;
+    totalValueTpVat += effectiveValue;
     openingStock += full.openingStock;
     factoryToDepot += full.factoryToDepot;
     marketReturns += full.marketReturns;
@@ -424,10 +553,26 @@ export function exportClosingStockPdf(
     physicalDiff: 0,
   };
 
+  const productPricesForPdf = readStoredProductPrices();
+  const manualValueSetForPdf = new Set(stored.manualValueTpVatSl || []);
   const bodyRows = DEPOT_STOCK_PRODUCTS.map((product) => {
     const values: DepotStockRowValues = { ...EMPTY_STOCK_ROW_VALUES, ...(stored.rows[String(product.sl)] || {}) };
     const m = computeRowMetrics(values);
-    sum.valueTpVat += values.valueTpVat;
+    const effectiveUnitRate = computeEffectiveUnitTpVat(
+      product.sl,
+      values,
+      productPricesForPdf,
+      manualValueSetForPdf.has(String(product.sl))
+    );
+    const effectiveValue = computeEffectiveValueTpVat(
+      product.sl,
+      values,
+      productPricesForPdf,
+      manualValueSetForPdf.has(String(product.sl))
+    );
+    const displayValueTpVat =
+      values.softwareStock !== 0 ? effectiveValue : effectiveUnitRate;
+    sum.valueTpVat += effectiveValue;
     sum.openingStock += values.openingStock;
     sum.factoryToDepot += values.factoryToDepot;
     sum.marketReturns += values.marketReturns;
@@ -449,7 +594,7 @@ export function exportClosingStockPdf(
       product.name,
       product.code,
       product.packSize,
-      fmtCell(values.valueTpVat),
+      fmtCell(displayValueTpVat),
       fmtCell(values.openingStock),
       fmtCell(values.factoryToDepot),
       fmtCell(values.marketReturns),
@@ -710,12 +855,12 @@ const HeaderEditButton: React.FC<HeaderEditButtonProps> = ({
     <button
       type="button"
       onClick={() => onEditColumn(field)}
-      title={`Update ${label}`}
-      aria-label={`Update ${label}`}
-      className={`no-print mt-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-md border shadow-2xs transition-colors cursor-pointer ${
+      title={`Edit ${label}`}
+      aria-label={`Edit ${label}`}
+      className={`no-print mt-1 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full border shadow-xs transition-all cursor-pointer ${
         isActive
-          ? 'border-blue-700 bg-blue-600 text-white'
-          : 'border-blue-300 bg-blue-50 text-blue-700 hover:border-blue-600 hover:bg-blue-600 hover:text-white'
+          ? 'border-blue-800 bg-blue-700 text-white ring-2 ring-blue-300'
+          : 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700 hover:scale-105'
       }`}
     >
       <Pencil className="h-3 w-3" />
@@ -989,6 +1134,22 @@ const StockTableHeadRows: React.FC<StockTableHeadRowsProps> = ({
 const READONLY_CELL_BASE =
   'border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black select-text';
 
+const EDITABLE_STOCK_FIELDS: EditableStockField[] = [
+  'valueTpVat',
+  'openingStock',
+  'factoryToDepot',
+  'marketReturns',
+  'depotReceived',
+  'sales',
+  'damageExpiry',
+  'depotTransfer',
+  'sample',
+  'softwareStock',
+  'physical',
+  'physicalDamageExpiry',
+  'physicalOthers',
+];
+
 type GrandTotalsData = DepotStockRowValues & {
   totalNet: number;
   diff: number;
@@ -1070,6 +1231,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   monthKey: controlledMonthKey,
   onChangeMonthKey,
   dataVersion = 0,
+  onRequireAdminReset,
 }) => {
   const [internalMonthKey, setInternalMonthKey] = useState<string>(
     defaultMonthKey || getDefaultClosingMonthKey()
@@ -1086,10 +1248,16 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   const [report, setReport] = useState<StoredClosingReport>(() =>
     readClosingReport(monthKey, defaultDepot)
   );
+  const [productPrices, setProductPrices] = useState<Record<string, ProductPriceEntry>>(() =>
+    readStoredProductPrices()
+  );
   const [signatures, setSignatures] = useState<SignatureMap>(() => readClosingSignatures());
   const [sigDates, setSigDates] = useState<SignatureDateMap>(() => readClosingSignatureDates());
   const [activeSigRole, setActiveSigRole] = useState<SignatureRole | null>(null);
   const [activeEditField, setActiveEditField] = useState<EditableStockField | null>(null);
+  const [editingCell, setEditingCell] = useState<{ sl: number; field: EditableStockField } | null>(null);
+  const [editingValue, setEditingValue] = useState<string>('');
+  const skipBlurCommitRef = useRef(false);
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -1124,6 +1292,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   const handleFooterScroll = () => syncHorizontalScroll('footer');
 
   useEffect(() => {
+    syncMpoReturnsIntoClosingStock(monthKey, depot);
     setReport(readClosingReport(monthKey, depot));
     setSignatures(readClosingSignatures());
     setSigDates(readClosingSignatureDates());
@@ -1136,8 +1305,24 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
         setReport(readClosingReport(monthKey, depot));
       }
     };
+    const handleMpoReturnsUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ months?: string[] }>).detail;
+      if (!detail?.months || detail.months.includes(monthKey)) {
+        syncMpoReturnsIntoClosingStock(monthKey, depot);
+        setReport(readClosingReport(monthKey, depot));
+      }
+    };
+    const handlePriceUpdate = () => {
+      setProductPrices(readStoredProductPrices());
+    };
     window.addEventListener('rangpur-depot-stock-updated', handleStockUpdate);
-    return () => window.removeEventListener('rangpur-depot-stock-updated', handleStockUpdate);
+    window.addEventListener(MPO_RETURNS_UPDATED_EVENT, handleMpoReturnsUpdate);
+    window.addEventListener(PRODUCT_PRICES_UPDATED_EVENT, handlePriceUpdate);
+    return () => {
+      window.removeEventListener('rangpur-depot-stock-updated', handleStockUpdate);
+      window.removeEventListener(MPO_RETURNS_UPDATED_EVENT, handleMpoReturnsUpdate);
+      window.removeEventListener(PRODUCT_PRICES_UPDATED_EVENT, handlePriceUpdate);
+    };
   }, [monthKey, depot]);
 
   const handleSaveSignature = (
@@ -1155,6 +1340,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     writeClosingSignatureDates(nextDates);
     onSheetPrefsChange?.();
     setActiveSigRole(null);
+    emitActivitySms('update', 'Signature Updated', `${SIGNATURE_ROLE_LABELS[role]} signature saved.`);
   };
 
   const handleRemoveSignature = (role: SignatureRole) => {
@@ -1168,6 +1354,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     writeClosingSignatureDates(nextDates);
     onSheetPrefsChange?.();
     setActiveSigRole(null);
+    emitActivitySms('delete', 'Signature Deleted', `${SIGNATURE_ROLE_LABELS[role]} signature removed.`);
   };
 
   const updateDate = (nextDate: string) => {
@@ -1180,14 +1367,224 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     onSheetPrefsChange?.();
   };
 
+  const manualValueSet = useMemo(
+    () => new Set(report.manualValueTpVatSl || []),
+    [report.manualValueTpVatSl]
+  );
+
+  const startCellEdit = (sl: number, field: EditableStockField, currentVal: number) => {
+    skipBlurCommitRef.current = false;
+    setEditingCell({ sl, field });
+    setEditingValue(currentVal === 0 ? '' : String(currentVal));
+  };
+
+  const cancelCellEdit = () => {
+    setEditingCell(null);
+    setEditingValue('');
+  };
+
+  const commitCellEdit = (
+    sl: number,
+    field: EditableStockField,
+    rawValue: string,
+    moveDir?: 'down' | 'next' | 'prev'
+  ) => {
+    const slKey = String(sl);
+    const trimmed = rawValue.replace(/,/g, '').trim();
+    const parsed = trimmed === '' ? 0 : Number(trimmed);
+    const safeNum = Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : 0;
+
+    const currentRow = report.rows[slKey] || {};
+    const nextRows: Record<string, Partial<DepotStockRowValues>> = {
+      ...report.rows,
+      [slKey]: normalizeRowValues({
+        ...currentRow,
+        [field]: safeNum,
+      }),
+    };
+
+    let nextManualSl = report.manualValueTpVatSl ? [...report.manualValueTpVatSl] : [];
+    if (field === 'valueTpVat') {
+      if (trimmed === '') {
+        nextManualSl = nextManualSl.filter((x) => x !== slKey);
+      } else if (!nextManualSl.includes(slKey)) {
+        nextManualSl.push(slKey);
+      }
+    }
+
+    const nextReport: StoredClosingReport = {
+      date: report.date || defaultDateForMonth(monthKey),
+      rows: nextRows,
+      manualValueTpVatSl: nextManualSl.length > 0 ? nextManualSl : undefined,
+    };
+
+    setReport(nextReport);
+    writeClosingReport(monthKey, depot, nextReport);
+    onSheetPrefsChange?.();
+    if (field === 'marketReturns') {
+      markMpoReturnSnapshotAsSynced(monthKey, depot);
+    }
+    window.dispatchEvent(
+      new CustomEvent('rangpur-depot-stock-updated', { detail: { monthKey, depot } })
+    );
+
+    if (!moveDir) {
+      setEditingCell(null);
+      setEditingValue('');
+      return;
+    }
+
+    const prodIdx = DEPOT_STOCK_PRODUCTS.findIndex((p) => p.sl === sl);
+    const fieldIdx = EDITABLE_STOCK_FIELDS.indexOf(field);
+    let nextSl = sl;
+    let nextField: EditableStockField = field;
+    if (moveDir === 'down') {
+      if (prodIdx >= 0 && prodIdx + 1 < DEPOT_STOCK_PRODUCTS.length) {
+        nextSl = DEPOT_STOCK_PRODUCTS[prodIdx + 1].sl;
+      } else {
+        setEditingCell(null);
+        setEditingValue('');
+        return;
+      }
+    } else if (moveDir === 'next') {
+      if (fieldIdx >= 0 && fieldIdx + 1 < EDITABLE_STOCK_FIELDS.length) {
+        nextField = EDITABLE_STOCK_FIELDS[fieldIdx + 1];
+      } else if (prodIdx >= 0 && prodIdx + 1 < DEPOT_STOCK_PRODUCTS.length) {
+        nextSl = DEPOT_STOCK_PRODUCTS[prodIdx + 1].sl;
+        nextField = EDITABLE_STOCK_FIELDS[0];
+      } else {
+        setEditingCell(null);
+        setEditingValue('');
+        return;
+      }
+    } else if (moveDir === 'prev') {
+      if (fieldIdx > 0) {
+        nextField = EDITABLE_STOCK_FIELDS[fieldIdx - 1];
+      } else if (prodIdx > 0) {
+        nextSl = DEPOT_STOCK_PRODUCTS[prodIdx - 1].sl;
+        nextField = EDITABLE_STOCK_FIELDS[EDITABLE_STOCK_FIELDS.length - 1];
+      } else {
+        setEditingCell(null);
+        setEditingValue('');
+        return;
+      }
+    }
+
+    const nextProdValues: DepotStockRowValues = {
+      ...EMPTY_STOCK_ROW_VALUES,
+      ...(nextRows[String(nextSl)] || {}),
+    };
+    const nextVal =
+      nextField === 'valueTpVat'
+        ? computeEffectiveUnitTpVat(
+            nextSl,
+            nextProdValues,
+            productPrices,
+            nextManualSl.includes(String(nextSl))
+          )
+        : nextProdValues[nextField];
+    setEditingCell({ sl: nextSl, field: nextField });
+    setEditingValue(nextVal === 0 ? '' : String(nextVal));
+  };
+
+  const renderEditableCell = (
+    sl: number,
+    field: EditableStockField,
+    displayValue: number,
+    extraClass: string,
+    titleText?: string,
+    editInitialValue?: number
+  ) => {
+    const isEditing = editingCell?.sl === sl && editingCell?.field === field;
+    const label = STOCK_FIELD_LABELS[field];
+    const formatted = fmtCell(displayValue);
+    return (
+      <td
+        title={isEditing ? undefined : titleText || `Click to edit ${label}`}
+        onClick={() => {
+          if (!isEditing) {
+            startCellEdit(sl, field, editInitialValue !== undefined ? editInitialValue : displayValue);
+          }
+        }}
+        className={`${extraClass} ${
+          isEditing
+            ? 'p-0.5 bg-sky-100 ring-1 ring-inset ring-sky-600'
+            : 'cursor-text hover:bg-sky-50/80 transition-colors print:bg-transparent'
+        }`}
+      >
+        {isEditing ? (
+          <input
+            type="number"
+            step="any"
+            value={editingValue}
+            autoFocus
+            aria-label={`Edit ${label} for SL ${sl}`}
+            onFocus={(e) => {
+              skipBlurCommitRef.current = false;
+              e.currentTarget.select();
+            }}
+            onChange={(e) => setEditingValue(e.target.value)}
+            onBlur={() => {
+              if (skipBlurCommitRef.current) {
+                skipBlurCommitRef.current = false;
+                return;
+              }
+              commitCellEdit(sl, field, editingValue);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                skipBlurCommitRef.current = true;
+                commitCellEdit(sl, field, editingValue, 'down');
+              } else if (e.key === 'Tab') {
+                e.preventDefault();
+                skipBlurCommitRef.current = true;
+                commitCellEdit(sl, field, editingValue, e.shiftKey ? 'prev' : 'next');
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                skipBlurCommitRef.current = true;
+                cancelCellEdit();
+              }
+            }}
+            className="w-full min-w-[44px] rounded-sm bg-white px-1 py-0.5 text-center font-mono-num text-[11px] font-semibold text-black outline-none"
+          />
+        ) : (
+          <span className="block min-h-[16px] leading-[16px]">
+            {formatted || <span className="no-print text-slate-300">-</span>}
+          </span>
+        )}
+      </td>
+    );
+  };
+
   const computedRows = useMemo(() => {
     return DEPOT_STOCK_PRODUCTS.map((product) => {
       const partial = report.rows[String(product.sl)];
       const values: DepotStockRowValues = { ...EMPTY_STOCK_ROW_VALUES, ...(partial || {}) };
-      const metrics = computeRowMetrics(values);
+      const unitTpVat = Number(productPrices[String(product.sl)]?.tpVat) || 0;
+      const isManualValue = manualValueSet.has(String(product.sl));
+      const effectiveUnitTpVat = computeEffectiveUnitTpVat(
+        product.sl,
+        values,
+        productPrices,
+        isManualValue
+      );
+      const effectiveValueTpVat = computeEffectiveValueTpVat(
+        product.sl,
+        values,
+        productPrices,
+        isManualValue
+      );
+      const metrics = {
+        ...computeRowMetrics(values),
+        unitTpVat,
+        effectiveUnitTpVat,
+        effectiveValueTpVat,
+        isManualValue,
+      };
       return { product, values, metrics };
     });
-  }, [report.rows]);
+  }, [report.rows, productPrices, manualValueSet]);
 
   const grandTotals = useMemo(() => {
     const sum: DepotStockRowValues & { totalNet: number; diff: number; physicalDiff: number } = {
@@ -1199,7 +1596,12 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     for (const prod of DEPOT_STOCK_PRODUCTS) {
       const values: DepotStockRowValues = { ...EMPTY_STOCK_ROW_VALUES, ...(report.rows[String(prod.sl)] || {}) };
       const m = computeRowMetrics(values);
-      sum.valueTpVat += values.valueTpVat;
+      sum.valueTpVat += computeEffectiveValueTpVat(
+        prod.sl,
+        values,
+        productPrices,
+        manualValueSet.has(String(prod.sl))
+      );
       sum.openingStock += values.openingStock;
       sum.factoryToDepot += values.factoryToDepot;
       sum.marketReturns += values.marketReturns;
@@ -1216,11 +1618,13 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
       sum.diff += m.diff;
       sum.physicalDiff += m.physicalDiff;
     }
+    sum.valueTpVat = Math.round(sum.valueTpVat * 100) / 100;
     return sum;
-  }, [report.rows]);
+  }, [report.rows, productPrices, manualValueSet]);
 
   const handleExportPdf = () => {
     exportClosingStockPdf(monthKey, depot);
+    emitActivitySms('export', 'PDF Exported', `Closing Stock Monthly (${formatMonthLabel(monthKey)}) exported.`);
   };
 
   const handlePrint = () => {
@@ -1260,6 +1664,11 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
           kind: 'ok',
           text: `${res.matchedCount} product updated${extra}`,
         });
+        emitActivitySms(
+          'upload',
+          'Stock Uploaded',
+          `${res.matchedCount} products added (${formatMonthLabel(monthKey)})${extra}.`
+        );
       }
     } catch (err) {
       setUploadStatus({
@@ -1298,6 +1707,11 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
           kind: 'ok',
           text: `${label}: ${res.matchedCount} product added (summed)${extra}`,
         });
+        emitActivitySms(
+          'upload',
+          `${label} Uploaded`,
+          `${res.matchedCount} products added (summed) in ${formatMonthLabel(monthKey)}${extra}.`
+        );
         setActiveEditField(null);
       }
     } catch (err) {
@@ -1377,6 +1791,39 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-800 text-white hover:bg-slate-900 transition-colors cursor-pointer"
             >
               <Printer className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!onRequireAdminReset) return;
+                void onRequireAdminReset(
+                  'Reset Closing Stock Monthly',
+                  `Enter Admin password to reset all Closing Stock Monthly data for ${formatMonthLabel(monthKey)} (${depot} Depot).`,
+                  async () => {
+                    const next = resetClosingReport(monthKey, depot);
+                    setReport(next);
+                    onSheetPrefsChange?.();
+                    window.dispatchEvent(
+                      new CustomEvent('rangpur-depot-stock-updated', { detail: { monthKey, depot } })
+                    );
+                    setUploadStatus({
+                      kind: 'ok',
+                      text: `Closing Stock Monthly (${formatMonthLabel(monthKey)}) has been reset.`,
+                    });
+                    emitActivitySms(
+                      'delete',
+                      'Closing Stock Reset',
+                      `Closing Stock Monthly (${formatMonthLabel(monthKey)}) was reset by Admin.`
+                    );
+                  }
+                );
+              }}
+              title="Reset Closing Stock Monthly (Admin Password Required)"
+              aria-label="Reset Closing Stock Monthly"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset</span>
             </button>
           </div>
         </div>
@@ -1513,79 +1960,81 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                   <td className="border-b border-r border-slate-700 px-1 py-0.5 text-center text-black whitespace-nowrap">
                     {product.packSize}
                   </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'valueTpVat' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.valueTpVat)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'openingStock' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.openingStock)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'factoryToDepot' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.factoryToDepot)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'marketReturns' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.marketReturns)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'depotReceived' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.depotReceived)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'sales' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.sales)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'damageExpiry' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.damageExpiry)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'depotTransfer' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.depotTransfer)}
-                  </td>
-                  <td
-                    className={`${READONLY_CELL_BASE} ${
-                      activeEditField === 'sample' ? 'bg-sky-50/70' : ''
-                    }`}
-                  >
-                    {fmtCell(values.sample)}
-                  </td>
+                  {renderEditableCell(
+                    product.sl,
+                    'valueTpVat',
+                    values.softwareStock !== 0
+                      ? metrics.effectiveValueTpVat
+                      : metrics.effectiveUnitTpVat,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'valueTpVat' ? 'bg-sky-50/70' : ''}`,
+                    values.softwareStock === 0 && metrics.effectiveUnitTpVat > 0
+                      ? `Unit TP+VAT: ${metrics.effectiveUnitTpVat} (enter Software Stock to calculate total) — click to edit rate`
+                      : metrics.isManualValue
+                        ? `Manual TP+VAT (${metrics.effectiveUnitTpVat}) × Software Stock (${values.softwareStock}) = ${metrics.effectiveValueTpVat} — click to edit rate (clear to restore auto)`
+                        : metrics.effectiveUnitTpVat > 0
+                          ? `TP+VAT (${metrics.effectiveUnitTpVat}) × Software Stock (${values.softwareStock}) = ${metrics.effectiveValueTpVat} — click to edit rate`
+                          : 'Click to enter unit TP+VAT rate (multiplies by Software Stock)',
+                    metrics.effectiveUnitTpVat
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'openingStock',
+                    values.openingStock,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'openingStock' ? 'bg-sky-50/70' : ''}`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'factoryToDepot',
+                    values.factoryToDepot,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'factoryToDepot' ? 'bg-sky-50/70' : ''}`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'marketReturns',
+                    values.marketReturns,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'marketReturns' ? 'bg-sky-50/70' : ''}`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'depotReceived',
+                    values.depotReceived,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'depotReceived' ? 'bg-sky-50/70' : ''}`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'sales',
+                    values.sales,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'sales' ? 'bg-sky-50/70' : ''}`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'damageExpiry',
+                    values.damageExpiry,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'damageExpiry' ? 'bg-sky-50/70' : ''}`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'depotTransfer',
+                    values.depotTransfer,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'depotTransfer' ? 'bg-sky-50/70' : ''}`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'sample',
+                    values.sample,
+                    `${READONLY_CELL_BASE} ${activeEditField === 'sample' ? 'bg-sky-50/70' : ''}`
+                  )}
                   <td className="border-b border-r border-slate-700 bg-slate-50 px-1 py-0.5 text-center font-mono-num font-bold text-black">
                     {fmtTotal(metrics.totalNet)}
                   </td>
-                  <td
-                    className={`border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-black ${
+                  {renderEditableCell(
+                    product.sl,
+                    'softwareStock',
+                    values.softwareStock,
+                    `border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-black ${
                       activeEditField === 'softwareStock' ? 'bg-sky-50/70' : 'bg-slate-50'
-                    }`}
-                  >
-                    {fmtCell(values.softwareStock)}
-                  </td>
+                    }`
+                  )}
                   <td
                     className={`border-b border-r border-slate-700 bg-red-50 px-1 py-0.5 text-center font-mono-num font-bold ${
                       metrics.diff !== 0 ? 'text-red-600' : 'text-red-700'
@@ -1593,33 +2042,36 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                   >
                     {fmtTotal(metrics.diff)}
                   </td>
-                  <td
-                    className={`sticky right-[190px] z-20 w-[58px] min-w-[58px] max-w-[58px] border-b border-l border-r border-l-slate-800 border-b-slate-700 border-r-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black shadow-[-2px_0_4px_rgba(15,23,42,0.08)] ${
+                  {renderEditableCell(
+                    product.sl,
+                    'physical',
+                    values.physical,
+                    `sticky right-[190px] z-20 w-[58px] min-w-[58px] max-w-[58px] border-b border-l border-r border-l-slate-800 border-b-slate-700 border-r-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black shadow-[-2px_0_4px_rgba(15,23,42,0.08)] ${
                       activeEditField === 'physical'
                         ? 'bg-sky-50'
                         : 'bg-white group-hover:bg-slate-50'
-                    }`}
-                  >
-                    {fmtCell(values.physical)}
-                  </td>
-                  <td
-                    className={`sticky right-[128px] z-20 w-[62px] min-w-[62px] max-w-[62px] border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black ${
+                    }`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'physicalDamageExpiry',
+                    values.physicalDamageExpiry,
+                    `sticky right-[128px] z-20 w-[62px] min-w-[62px] max-w-[62px] border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black ${
                       activeEditField === 'physicalDamageExpiry'
                         ? 'bg-sky-50'
                         : 'bg-white group-hover:bg-slate-50'
-                    }`}
-                  >
-                    {fmtCell(values.physicalDamageExpiry)}
-                  </td>
-                  <td
-                    className={`sticky right-[74px] z-20 w-[54px] min-w-[54px] max-w-[54px] border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black ${
+                    }`
+                  )}
+                  {renderEditableCell(
+                    product.sl,
+                    'physicalOthers',
+                    values.physicalOthers,
+                    `sticky right-[74px] z-20 w-[54px] min-w-[54px] max-w-[54px] border-b border-r border-slate-700 px-1 py-1 text-center font-mono-num text-[11px] text-black ${
                       activeEditField === 'physicalOthers'
                         ? 'bg-sky-50'
                         : 'bg-white group-hover:bg-slate-50'
-                    }`}
-                  >
-                    {fmtCell(values.physicalOthers)}
-                  </td>
+                    }`
+                  )}
                   <td
                     className={`sticky right-0 z-20 w-[74px] min-w-[74px] max-w-[74px] border-b border-slate-700 bg-red-50 px-1 py-0.5 text-center font-mono-num font-bold ${
                       metrics.physicalDiff !== 0 ? 'text-red-600' : 'text-red-700'
@@ -1778,11 +2230,11 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               </div>
 
               <p className="text-[11px] leading-relaxed text-slate-700">
-                ম্যানুয়াল ডাটা এন্ট্রি বন্ধ আছে। শুধুমাত্র Excel / CSV ফাইল আপলোড করে{' '}
+                যেকোনো row এর ঘরে ক্লিক করে সরাসরি{' '}
                 <span className="font-semibold text-black">
                   {STOCK_FIELD_LABELS[activeEditField]}
                 </span>{' '}
-                কলামটি আপডেট করা যাবে।
+                এডিট করতে পারবেন, অথবা Excel / CSV ফাইল আপলোড করে একসাথে আপডেট করুন।
               </p>
 
               <input

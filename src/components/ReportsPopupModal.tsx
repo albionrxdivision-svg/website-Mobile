@@ -9,6 +9,7 @@ import {
   Landmark,
   MapPin,
   Percent,
+  RotateCcw,
   UserCheck,
 } from 'lucide-react';
 import { ReportCategory } from '../types/depot';
@@ -100,6 +101,13 @@ export const REPORT_CATEGORIES: ReportMenuItem[] = [
     subtitle: 'Uploaded TP & TP+VAT monthly sales records',
     Icon: FileSpreadsheet,
   },
+  {
+    id: 'mpo_return_list',
+    title: 'MPO Return List',
+    shortLabel: 'MPO Return',
+    subtitle: 'Month-wise MPO product & amount returns',
+    Icon: RotateCcw,
+  },
 ];
 
 interface ReportsPopupModalProps {
@@ -134,7 +142,7 @@ export const ReportsPopupModal: React.FC<ReportsPopupModalProps> = ({
       }
       const trigger = document.querySelector('[data-sidebar-tab="reports"]') as HTMLElement | null;
       if (!trigger) {
-        setAnchorPos({ top: 120, left: 248 });
+        setAnchorPos({ top: 120, left: 216 });
         return;
       }
       const rect = trigger.getBoundingClientRect();

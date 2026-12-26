@@ -1,5 +1,13 @@
 import React, { useEffect } from 'react';
-import { Download, MessageSquareText, Pencil, Trash2, X } from 'lucide-react';
+import {
+  Download,
+  FileOutput,
+  MessageSquareText,
+  Pencil,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { ActivityNotification } from '../utils/adminPermission';
 
 interface ActivityToastBannerProps {
@@ -21,20 +29,43 @@ export const ActivityToastBanner: React.FC<ActivityToastBannerProps> = ({
 
   if (!notification) return null;
 
-  const isDownload = notification.kind === 'download';
+  const isDownload = notification.kind === 'download' || notification.tone === 'download';
   const isDelete = notification.tone === 'delete';
+  const isUpload = notification.tone === 'upload';
+  const isExport = notification.tone === 'export';
+  const isEdit = notification.tone === 'edit';
 
-  const frameClass = isDownload
+  const frameClass = isDownload || isExport
     ? 'border-sky-500 bg-sky-50'
     : isDelete
       ? 'border-rose-500 bg-rose-50'
-      : 'border-emerald-500 bg-emerald-50';
+      : isUpload
+        ? 'border-indigo-500 bg-indigo-50'
+        : isEdit
+          ? 'border-blue-500 bg-blue-50'
+          : 'border-emerald-500 bg-emerald-50';
 
-  const badgeClass = isDownload
+  const badgeClass = isDownload || isExport
     ? 'bg-sky-600 text-white'
     : isDelete
       ? 'bg-rose-600 text-white'
-      : 'bg-emerald-600 text-white';
+      : isUpload
+        ? 'bg-indigo-600 text-white'
+        : isEdit
+          ? 'bg-blue-600 text-white'
+          : 'bg-emerald-600 text-white';
+
+  const badgeLabel = isDownload
+    ? 'SMS · Download'
+    : isExport
+      ? 'SMS · Export'
+      : isUpload
+        ? 'SMS · Upload'
+        : isDelete
+          ? 'SMS · Delete'
+          : isEdit
+            ? 'SMS · Edit'
+            : 'SMS · Update';
 
   return (
     <div
@@ -48,10 +79,14 @@ export const ActivityToastBanner: React.FC<ActivityToastBannerProps> = ({
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-black">
           {isDownload ? (
             <Download className="h-4 w-4 text-sky-700" />
+          ) : isExport ? (
+            <FileOutput className="h-4 w-4 text-sky-700" />
+          ) : isUpload ? (
+            <Upload className="h-4 w-4 text-indigo-700" />
           ) : isDelete ? (
             <Trash2 className="h-4 w-4 text-rose-700" />
-          ) : notification.tone === 'edit' ? (
-            <Pencil className="h-4 w-4 text-emerald-700" />
+          ) : isEdit ? (
+            <Pencil className="h-4 w-4 text-blue-700" />
           ) : (
             <MessageSquareText className="h-4 w-4 text-emerald-700" />
           )}
@@ -62,7 +97,7 @@ export const ActivityToastBanner: React.FC<ActivityToastBannerProps> = ({
             <span
               className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${badgeClass}`}
             >
-              {isDownload ? 'Notification' : 'SMS'}
+              {badgeLabel}
             </span>
             <span className="font-mono-num text-[10px] font-medium text-black">
               {notification.timeLabel}

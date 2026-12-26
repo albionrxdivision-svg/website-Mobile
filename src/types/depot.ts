@@ -34,7 +34,8 @@ export type ReportCategory =
   | 'am_wise'
   | 'region_wise'
   | 'da_commission'
-  | 'sales_sheet';
+  | 'sales_sheet'
+  | 'mpo_return_list';
 
 export type StockSubPage =
   | 'closing_stock'
@@ -43,7 +44,10 @@ export type StockSubPage =
   | 'depot_received'
   | 'depot_transfer'
   | 'software_stock'
-  | 'sample_monthly';
+  | 'sample_monthly'
+  | 'product_price';
+
+export type AccountSubPage = 'overview' | 'salary' | 'ta_da';
 
 export type ReportScope = 'selected_month' | 'all_time';
 export type AsmNameScope = 'depot_team' | 'asm_direct';

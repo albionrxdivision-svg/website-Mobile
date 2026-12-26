@@ -8,12 +8,12 @@ import {
   Package,
   ReceiptText,
   Settings,
-  TrendingUp,
 } from 'lucide-react';
 import { PortalTab } from '../types/depot';
 
 interface MobileBottomNavProps {
   activeTab: PortalTab;
+  highlightedTab?: PortalTab | null;
   onSelectTab: (tab: PortalTab) => void;
   pendingDepositCount: number;
 }
@@ -26,8 +26,7 @@ const MOBILE_TABS: Array<{
 }> = [
   { id: 'home', label: 'Home', Icon: Home },
   { id: 'rangpur_report', label: 'Rangpur', title: 'Rangpur Depot Report', Icon: FileSpreadsheet },
-  { id: 'weekly_collection', label: 'Weekly', title: 'Weekly Collection', Icon: CalendarDays },
-  { id: 'national_forecast', label: 'Forecast', title: 'National Forecast', Icon: TrendingUp },
+  { id: 'weekly_collection', label: 'Collection', title: 'Collection', Icon: CalendarDays },
   { id: 'store', label: 'Stock', title: 'Stock', Icon: Package },
   { id: 'ledger', label: 'Ledger', title: 'Transaction', Icon: ReceiptText },
   { id: 'reports', label: 'Reports', Icon: BarChart3 },
@@ -37,6 +36,7 @@ const MOBILE_TABS: Array<{
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
+  highlightedTab = null,
   onSelectTab,
   pendingDepositCount,
 }) => {
@@ -47,15 +47,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     >
       <div className="mx-auto flex h-[58px] items-center overflow-x-auto no-scrollbar px-1">
         {MOBILE_TABS.map(({ id, label, title, Icon }) => {
-          const isActive = activeTab === id;
+          const effectiveTab = highlightedTab || activeTab;
+          const isActive =
+            effectiveTab === id ||
+            (id === 'weekly_collection' && effectiveTab === 'national_forecast');
           return (
             <button
               key={id}
               type="button"
               title={title || label}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(id)}
               className={`relative flex flex-1 shrink-0 flex-col items-center justify-center min-h-[44px] min-w-[54px] px-1 rounded-lg transition-colors cursor-pointer ${
-                isActive ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                isActive ? 'bg-blue-50 text-blue-700 font-semibold ring-1 ring-inset ring-blue-300' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               <div className="relative">

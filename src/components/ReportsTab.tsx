@@ -56,6 +56,11 @@ import {
 import { buildSalesCsv } from '../utils/salesSheetParser';
 import { getDepotVisualTheme } from '../utils/depotThemes';
 import { REPORT_CATEGORIES } from './ReportsPopupModal';
+import { MpoReturnListReport } from './MpoReturnListReport';
+import {
+  ActiveDateRange,
+  DateRangeCalendarPicker,
+} from './DateRangeCalendarPicker';
 
 interface ReportsTabProps {
   members: Member[];
@@ -66,6 +71,8 @@ interface ReportsTabProps {
   selectedMonth: string;
   scope: ReportScope;
   selectedCategory: ReportCategory;
+  onSelectMonth?: (nextMonth: string) => void;
+  onChangeScope?: (nextScope: ReportScope) => void;
   onOpenReportsPopup: () => void;
   onNavigate: (tab: PortalTab, settingsPage?: SettingsSubPage) => void;
 }
@@ -79,6 +86,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   selectedMonth,
   scope,
   selectedCategory,
+  onSelectMonth,
+  onChangeScope,
   onOpenReportsPopup,
   onNavigate,
 }) => {
@@ -90,6 +99,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   const [mpoViewMode, setMpoViewMode] = useState<'all_team' | 'mpo_only'>('all_team');
   const [salesDepotFilter, setSalesDepotFilter] = useState<string>('AUTO');
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<Record<string, boolean>>({});
+  const [activeDateRange, setActiveDateRange] = useState<ActiveDateRange | null>(null);
   const activeCategoryMeta =
     REPORT_CATEGORIES.find((c) => c.id === selectedCategory) || REPORT_CATEGORIES[0];
 
@@ -108,12 +118,59 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     setExpandedGroupKeys((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  // Date-range-aware filtered inputs shared by all report cards
+  const effectiveTransactions = useMemo(() => {
+    if (activeDateRange) {
+      return transactions.filter((t) => {
+        const d = (t.date || '').slice(0, 10);
+        return Boolean(d) && d >= activeDateRange.start && d <= activeDateRange.end;
+      });
+    }
+    return scope === 'selected_month' && selectedMonth
+      ? transactions.filter((t) => (t.date || '').startsWith(selectedMonth))
+      : transactions;
+  }, [transactions, activeDateRange, scope, selectedMonth]);
+
+  const effectiveSubmissions = useMemo(() => {
+    if (activeDateRange) {
+      return submissions.filter((s) => {
+        const d = (s.date || '').slice(0, 10);
+        return Boolean(d) && d >= activeDateRange.start && d <= activeDateRange.end;
+      });
+    }
+    return submissions;
+  }, [submissions, activeDateRange]);
+
+  const effectiveMonthlySales = useMemo(() => {
+    if (activeDateRange) {
+      const startYm = activeDateRange.start.slice(0, 7);
+      const endYm = activeDateRange.end.slice(0, 7);
+      return monthlySales.filter((s) => s.yearMonth >= startYm && s.yearMonth <= endYm);
+    }
+    return monthlySales;
+  }, [monthlySales, activeDateRange]);
+
+  const effectiveScope: ReportScope = activeDateRange ? 'all_time' : scope;
+
+  const effectiveDepositSummary = useMemo(() => {
+    if (!activeDateRange) {
+      return {
+        totalDeposits: netSummary.totalDeposits,
+        pendingDeposits: netSummary.pendingDeposits,
+      };
+    }
+    const approved = effectiveSubmissions
+      .filter((s) => (s.approvalStatus || 'APPROVED').toUpperCase() === 'APPROVED')
+      .reduce((acc, s) => acc + Math.max(0, Number(s.amount) || 0), 0);
+    const pending = effectiveSubmissions
+      .filter((s) => (s.approvalStatus || '').toUpperCase() === 'PENDING')
+      .reduce((acc, s) => acc + Math.max(0, Number(s.amount) || 0), 0);
+    return { totalDeposits: approved, pendingDeposits: pending };
+  }, [activeDateRange, effectiveSubmissions, netSummary.totalDeposits, netSummary.pendingDeposits]);
+
   // Monthly Ledger Analytics (matching mobile ReportsScreen Monthly category)
   const monthlyAnalytics = useMemo(() => {
-    const items =
-      scope === 'selected_month' && selectedMonth
-        ? transactions.filter((t) => (t.date || '').startsWith(selectedMonth))
-        : transactions;
+    const items = effectiveTransactions;
     const income = items
       .filter((t) => (t.type || 'income') === 'income')
       .reduce((acc, t) => acc + Math.max(0, Number(t.amount) || 0), 0);
@@ -136,9 +193,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
     const { rxExcludedMemberIds, isCodeRxExcluded } = buildRxExclusionSets(members);
     const rawScopedSales = (
-      scope === 'selected_month' && selectedMonth
-        ? monthlySales.filter((s) => s.yearMonth === selectedMonth)
-        : monthlySales
+      effectiveScope === 'selected_month' && selectedMonth
+        ? effectiveMonthlySales.filter((s) => s.yearMonth === selectedMonth)
+        : effectiveMonthlySales
     ).filter((s) => !hasRxToken(s.designation) && !isCodeRxExcluded(s.code));
 
     const enrichedAllSalesBase = sortTeamByHierarchy(
@@ -281,11 +338,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       effectiveSalesDepot,
       scopedSales,
     };
-  }, [transactions, monthlySales, members, selectedMonth, scope, salesDepotFilter]);
+  }, [effectiveTransactions, effectiveMonthlySales, members, selectedMonth, effectiveScope, salesDepotFilter]);
 
   const allScopedItems = useMemo(
-    () => buildScopedMemberSummaries(members, monthlySales, submissions, selectedMonth, scope),
-    [members, monthlySales, submissions, selectedMonth, scope]
+    () =>
+      buildScopedMemberSummaries(
+        members,
+        effectiveMonthlySales,
+        effectiveSubmissions,
+        selectedMonth,
+        effectiveScope
+      ),
+    [members, effectiveMonthlySales, effectiveSubmissions, selectedMonth, effectiveScope]
   );
 
   const mpoReport = useMemo(
@@ -793,6 +857,18 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {/* Calendar Picker visible across every report card */}
+              <DateRangeCalendarPicker
+                selectedMonth={selectedMonth}
+                scope={scope}
+                activeRange={activeDateRange}
+                onSelectMonth={(nextMonth) => {
+                  if (nextMonth) onSelectMonth?.(nextMonth);
+                }}
+                onChangeScope={(nextScope) => onChangeScope?.(nextScope)}
+                onChangeRange={setActiveDateRange}
+              />
+
               {selectedCategory === 'sales_sheet' && (
                 <button
                   type="button"
@@ -810,22 +886,26 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <BarChart3 className="h-3.5 w-3.5" />
                 <span>Reports Menu</span>
               </button>
-              <button
-                type="button"
-                onClick={handleDownloadActivePng}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
-              >
-                <ImageDown className="h-3.5 w-3.5 text-black" />
-                <span>PNG</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleExportSalesCsv}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5 text-black" />
-                <span>CSV</span>
-              </button>
+              {selectedCategory !== 'mpo_return_list' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleDownloadActivePng}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
+                  >
+                    <ImageDown className="h-3.5 w-3.5 text-black" />
+                    <span>PNG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportSalesCsv}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-slate-100 min-h-[34px] cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5 text-black" />
+                    <span>CSV</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -900,13 +980,13 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <div className="p-3 sm:p-4 min-w-0">
                   <p className="truncate text-[11px] sm:text-xs text-black">Approved Deposit</p>
                   <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-black">
-                    {formatTaka(netSummary.totalDeposits)}
+                    {formatTaka(effectiveDepositSummary.totalDeposits)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 min-w-0">
                   <p className="truncate text-[11px] sm:text-xs text-black">Pending Deposit</p>
                   <p className="mt-1 truncate font-mono-num text-sm sm:text-base font-bold text-black">
-                    {formatTaka(netSummary.pendingDeposits)}
+                    {formatTaka(effectiveDepositSummary.pendingDeposits)}
                   </p>
                 </div>
               </div>
@@ -1418,6 +1498,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 </>
               )}
             </div>
+          )}
+
+          {/* 9. MPO Return List (Month-Wise) */}
+          {selectedCategory === 'mpo_return_list' && (
+            <MpoReturnListReport
+              members={members}
+              monthlySales={monthlySales}
+              defaultMonth={selectedMonth}
+              activeDateRange={activeDateRange}
+            />
           )}
         </section>
       </div>

@@ -39,7 +39,7 @@ export const EMPTY_STOCK_ROW_VALUES: DepotStockRowValues = {
 
 export const INITIAL_DEC26_RANGPUR_ROWS: Record<string, Partial<DepotStockRowValues>> = {
   '1': {
-    valueTpVat: 18025,
+    valueTpVat: 176.02,
     openingStock: 20,
     factoryToDepot: 10,
     marketReturns: 5,

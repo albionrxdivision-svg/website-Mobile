@@ -330,7 +330,7 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json({ limit: '6mb' }));
+  app.use(express.json({ limit: '15mb' }));
 
   app.use('/api', (req: Request, _res: Response, next: NextFunction) => {
     if (req.body && typeof req.body === 'object') {
@@ -676,6 +676,226 @@ async function startServer() {
         'Failed to scan sales sheet image.'
       );
       res.status(status).json({ error: message });
+    }
+  });
+
+  app.post('/api/scan-salary-sheet', async (req: Request, res: Response) => {
+    try {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        res.status(403).json({
+          error:
+            'GEMINI_API_KEY is not configured. Please add your key in AI Studio Settings > Secrets.',
+        });
+        return;
+      }
+
+      const rawMime =
+        typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+      const rawBase64 =
+        typeof req.body?.base64Data === 'string'
+          ? req.body.base64Data.replace(/\s+/g, '')
+          : '';
+      const extractedText =
+        typeof req.body?.extractedText === 'string' ? req.body.extractedText.trim() : '';
+      const fileName =
+        typeof req.body?.fileName === 'string' ? req.body.fileName.trim().slice(0, 180) : '';
+
+      type ContentBlock =
+        | { type: 'document'; mime_type: string; data: string }
+        | { type: 'image'; mime_type: string; data: string }
+        | { type: 'text'; text: string };
+
+      const contentBlocks: ContentBlock[] = [];
+
+      if (extractedText) {
+        contentBlocks.push({
+          type: 'text',
+          text: `DOCUMENT CONTENT (${fileName || 'salary-sheet.docx'}):\n\n${extractedText.slice(0, 180_000)}`,
+        });
+      } else if (rawBase64) {
+        if (rawBase64.length > 14_000_000) {
+          res.status(400).json({
+            error: 'File is too large. Please upload a smaller PDF or image (under ~10 MB).',
+          });
+          return;
+        }
+        const normalizedMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+        if (normalizedMime === 'application/pdf') {
+          contentBlocks.push({
+            type: 'document',
+            mime_type: 'application/pdf',
+            data: rawBase64,
+          });
+        } else if (
+          normalizedMime === 'image/png' ||
+          normalizedMime === 'image/jpeg' ||
+          normalizedMime === 'image/webp'
+        ) {
+          contentBlocks.push({
+            type: 'image',
+            mime_type: normalizedMime,
+            data: rawBase64,
+          });
+        } else {
+          res.status(400).json({
+            error: 'Unsupported file format. Please upload a PDF, PNG/JPG/WebP image, or DOCX file.',
+          });
+          return;
+        }
+      } else {
+        res.status(400).json({
+          error: 'No file content provided. Please upload a PDF, image, or DOCX salary sheet.',
+        });
+        return;
+      }
+
+      const prompt = [
+        'Extract EVERY employee salary row from this Bangladeshi pharmaceutical depot / company monthly salary sheet.',
+        'Ignore header banners, page numbers, signatures (Prepared by / Checked by / Approved by), and summary/Grand Total footer rows.',
+        'Ignore "Joining Date", "Sales", and blank "Payment Details" columns — do NOT put Sales values into basicSalary or allowance.',
+        'For each employee row return exact values mapped to:',
+        '- code: Employee ID / Code / MPO Code (string; "" if blank, do NOT skip rows with blank code).',
+        '- name: Full employee name (string).',
+        '- designation: Desg. / Designation such as ASM, RSC, Sr.AM, AM, Sr.MPO, MPO, RSM, DIC, DA, Driver, Peon, etc. (string; "" if missing).',
+        '- area: Area / Market / Territory / Depot / HQ (string; "" if missing).',
+        '- basicSalary: Monthly Salary (Tk.) / Basic / Fixed / Gross Salary numeric amount (0 if missing; strip commas/Tk/৳).',
+        '- allowance: Allowance / TA / DA / Incentive / Bonus / Mobile / Conveyance numeric sum (0 if missing).',
+        '- deduction: Deduction Salary. / Deduction / Fine / Advance / Loan / Absence / PF / Tax numeric sum (0 if blank).',
+        '- netSalary: Total Amount Payable (Tk.) / Net Payable / Net Salary numeric amount. If not shown explicitly, compute basicSalary + allowance - deduction.',
+        '- status: "Paid" if explicitly marked Paid/Disbursed/Sent, otherwise "Pending".',
+        '- note: Remarks (including handwritten notes like "Bike Loan - 2.5k / (-) Bike Service Charges - 500" or "Due to short Sales"; "" if blank).',
+        'Do NOT skip any employee row across any page.',
+      ].join('\n');
+
+      contentBlocks.push({ type: 'text', text: prompt });
+
+      const salarySchema = {
+        type: 'object',
+        properties: {
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                code: { type: 'string' },
+                name: { type: 'string' },
+                designation: { type: 'string' },
+                area: { type: 'string' },
+                basicSalary: { type: 'number' },
+                allowance: { type: 'number' },
+                deduction: { type: 'number' },
+                netSalary: { type: 'number' },
+                status: { type: 'string', enum: ['Paid', 'Pending'] },
+                note: { type: 'string' },
+              },
+              required: [
+                'code',
+                'name',
+                'designation',
+                'area',
+                'basicSalary',
+                'allowance',
+                'deduction',
+                'netSalary',
+                'status',
+                'note',
+              ],
+            },
+          },
+        },
+        required: ['rows'],
+      };
+
+      const ai = createGeminiClient(apiKey);
+      let rawJsonText = '';
+      let lastErr: unknown = null;
+      const attemptLevels: Array<'low' | 'medium'> = ['low', 'medium'];
+
+      for (let i = 0; i < attemptLevels.length; i += 1) {
+        try {
+          const interaction = await ai.interactions.create({
+            model: 'gemini-helium',
+            input: contentBlocks as unknown as string,
+            system_instruction:
+              'You are a precision tabular document parser for monthly salary sheets. Output strictly valid JSON matching the requested schema.',
+            generation_config: { thinking_level: attemptLevels[i] },
+            store: false,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: salarySchema,
+            },
+          });
+          rawJsonText = (interaction.output_text ?? '').trim();
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!isTransientDemandError(err)) {
+            throw err;
+          }
+          await sleepMs(600);
+        }
+      }
+
+      if (lastErr) {
+        throw lastErr;
+      }
+
+      let parsed: { rows?: unknown } = {};
+      try {
+        parsed = JSON.parse(rawJsonText || '{}') as { rows?: unknown };
+      } catch {
+        res.status(502).json({
+          error: 'Could not parse extracted salary rows. Please try a clearer PDF, image, or DOCX.',
+        });
+        return;
+      }
+
+      const rawRows = Array.isArray(parsed.rows) ? parsed.rows : [];
+      const sanitizedRows = rawRows
+        .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+        .map((r) => {
+          const clean = stripDangerousKeys(r) as Record<string, unknown>;
+          const toNum = (v: unknown) => {
+            const n =
+              typeof v === 'number'
+                ? v
+                : Number.parseFloat(String(v ?? '').replace(/,/g, '').replace(/[^\d.-]/g, ''));
+            return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+          };
+          const basicSalary = toNum(clean.basicSalary);
+          const allowance = toNum(clean.allowance);
+          const deduction = toNum(clean.deduction);
+          const rawNet = toNum(clean.netSalary);
+          const netSalary =
+            rawNet > 0 || (basicSalary === 0 && allowance === 0 && deduction === 0)
+              ? rawNet
+              : Math.round((basicSalary + allowance - deduction) * 100) / 100;
+          const status = String(clean.status || '').trim().toLowerCase() === 'paid' ? 'Paid' : 'Pending';
+          return {
+            code: String(clean.code ?? '').trim(),
+            name: String(clean.name ?? '').trim(),
+            designation: String(clean.designation ?? '').trim(),
+            area: String(clean.area ?? '').trim(),
+            basicSalary,
+            allowance,
+            deduction,
+            netSalary,
+            status,
+            note: String(clean.note ?? '').trim(),
+          };
+        })
+        .filter((r) => r.name !== '' || r.code !== '');
+
+      res.json({ rows: sanitizedRows });
+    } catch (err) {
+      const mapped = extractGeminiError(
+        err,
+        'Failed to extract salary sheet data. Please try again.'
+      );
+      res.status(mapped.status).json({ error: mapped.message });
     }
   });
 

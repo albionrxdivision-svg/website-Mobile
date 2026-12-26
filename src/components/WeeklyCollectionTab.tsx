@@ -1649,8 +1649,8 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
 
   return (
     <div className="space-y-1.5">
-      {/* Header & Controls Bar */}
-      <div className="border-y border-slate-200 bg-white px-3 py-2 sm:px-4 space-y-2">
+      {/* Header & Controls Bar (Frozen) */}
+      <div className="sticky top-[48px] z-30 border-y border-slate-200 bg-white px-3 py-2 sm:px-4 space-y-2 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 text-black">
@@ -1932,7 +1932,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
               )}
             </div>
           ) : (
-            <div className="max-h-[calc(100dvh-195px)] md:max-h-[calc(100dvh-125px)] min-h-[320px] overflow-auto">
+            <div className="max-h-[calc(100dvh-215px)] md:max-h-[calc(100dvh-140px)] min-h-[280px] overflow-auto">
               <table className="w-full border-separate border-spacing-0 text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-black">
@@ -2218,7 +2218,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             </button>
           </div>
         ) : (
-          <div className="max-h-[calc(100dvh-195px)] md:max-h-[calc(100dvh-125px)] min-h-[320px] overflow-auto">
+          <div className="max-h-[calc(100dvh-215px)] md:max-h-[calc(100dvh-140px)] min-h-[280px] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
                 <tr className="bg-slate-50 text-black">

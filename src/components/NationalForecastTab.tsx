@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { Member, MemberTakaJoma, MonthlySalesRecord } from '../types/depot';
+import { emitActivitySms } from '../utils/adminPermission';
 import {
   currentYearMonth,
   formatDisplayMonth,
@@ -429,6 +430,11 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
 
   const handleSaveRowEdit = (rowKey: string) => {
     handleTargetChange(rowKey, rowDraft);
+    emitActivitySms(
+      'edit',
+      'Forecast Updated',
+      `Forecast target updated for ${formatDisplayMonth(activeMonth)}.`
+    );
     setEditingRowKey(null);
     setRowDraft('');
   };

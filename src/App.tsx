@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
+import { AccountsPopupModal } from './components/AccountsPopupModal';
 import { AccountsTab } from './components/AccountsTab';
 import { ActivityToastBanner } from './components/ActivityToastBanner';
 import { AdminDeletePasswordModal } from './components/AdminDeletePasswordModal';
@@ -31,11 +32,14 @@ import { SettingsTab } from './components/SettingsTab';
 import { PopupPayload, PopupVariant, SuccessPopup } from './components/SuccessPopup';
 import { NationalForecastTab } from './components/NationalForecastTab';
 import { StockPopupModal } from './components/StockPopupModal';
+import { WeeklyCollectionPopupModal } from './components/WeeklyCollectionPopupModal';
 import { StoreTab } from './components/StoreTab';
 import { WeeklyCollectionTab } from './components/WeeklyCollectionTab';
 import {
+  ACTIVITY_SMS_EVENT,
   ActivityNotification,
   ActivityNotificationTone,
+  ActivitySmsEventDetail,
   formatNotificationTime,
   verifyAdminPermissionPassword,
 } from './utils/adminPermission';
@@ -142,6 +146,7 @@ import {
   ReportCategory,
   ReportScope,
   SettingsSubPage,
+  AccountSubPage,
   StockSubPage,
   TakaJomaStatus,
   VoiceCallCenterPrefs,
@@ -569,6 +574,11 @@ export default function App() {
     () => initialRoute.stockSubPage || 'closing_stock'
   );
   const [isStockPopupOpen, setIsStockPopupOpen] = useState<boolean>(false);
+  const [isWeeklyPopupOpen, setIsWeeklyPopupOpen] = useState<boolean>(false);
+  const [accountSubPage, setAccountSubPage] = useState<AccountSubPage>(
+    () => initialRoute.accountSubPage || 'overview'
+  );
+  const [isAccountsPopupOpen, setIsAccountsPopupOpen] = useState<boolean>(false);
   const [headerPopover, setHeaderPopover] = useState<'none' | 'notifications' | 'account'>('none');
   const headerPopoverRef = useRef<HTMLDivElement | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentYearMonth);
@@ -668,8 +678,10 @@ export default function App() {
   } | null>(null);
   const [popup, setPopup] = useState<PopupPayload | null>(null);
   const popupSeqRef = useRef(0);
+  const lastPopupAtRef = useRef(0);
   const showPopup = useCallback(
-    (title: string, message?: string, variant: PopupVariant = 'success', durationMs = 1500) => {
+    (title: string, message?: string, variant: PopupVariant = 'success', durationMs = 2000) => {
+      lastPopupAtRef.current = Date.now();
       popupSeqRef.current += 1;
       setPopup({ id: popupSeqRef.current, title, message, variant, durationMs });
     },
@@ -701,16 +713,53 @@ export default function App() {
       };
       setActiveToast(entry);
       setActivityNotifications((prev) => [entry, ...prev].slice(0, 25));
+
+      // Also display the centered animated Pop-up SMS unless one was just triggered for this action
+      if (now - lastPopupAtRef.current > 350) {
+        const variant: PopupVariant =
+          tone === 'delete'
+            ? 'delete'
+            : tone === 'edit'
+              ? 'edit'
+              : tone === 'upload'
+                ? 'upload'
+                : tone === 'export'
+                  ? 'export'
+                  : tone === 'download' || kind === 'download'
+                    ? 'download'
+                    : 'success';
+        showPopup(title, message, variant, 2000);
+      }
     },
-    []
+    [showPopup]
   );
 
   const pushSmsNotification = useCallback(
-    (title: string, message: string, tone: 'delete' | 'edit' | 'update' = 'update') => {
+    (
+      title: string,
+      message: string,
+      tone: 'delete' | 'edit' | 'update' | 'upload' | 'export' = 'update'
+    ) => {
       pushActivityNotification('sms', tone, title, message);
     },
     [pushActivityNotification]
   );
+
+  // Listen for SMS notifications emitted from child components (Stock, Product Price, Forecast, etc.)
+  useEffect(() => {
+    const handleGlobalSms = (ev: Event) => {
+      const detail = (ev as CustomEvent<ActivitySmsEventDetail>).detail;
+      if (!detail || !detail.title) return;
+      pushActivityNotification(
+        detail.kind || (detail.tone === 'download' ? 'download' : 'sms'),
+        detail.tone,
+        detail.title,
+        detail.message || ''
+      );
+    };
+    window.addEventListener(ACTIVITY_SMS_EVENT, handleGlobalSms);
+    return () => window.removeEventListener(ACTIVITY_SMS_EVENT, handleGlobalSms);
+  }, [pushActivityNotification]);
 
   const pushDownloadNotification = useCallback(
     (rawFileName: string) => {
@@ -1538,6 +1587,7 @@ export default function App() {
       settingsSubPage,
       reportCategory,
       stockSubPage,
+      accountSubPage,
     };
     if (!urlInitializedRef.current) {
       urlInitializedRef.current = true;
@@ -1550,7 +1600,7 @@ export default function App() {
       return;
     }
     syncBrowserUrl(state, 'push');
-  }, [activeTab, settingsSubPage, reportCategory, stockSubPage]);
+  }, [activeTab, settingsSubPage, reportCategory, stockSubPage, accountSubPage]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -1559,10 +1609,13 @@ export default function App() {
       setIsSettingsPopupOpen(false);
       setIsReportsPopupOpen(false);
       setIsStockPopupOpen(false);
+      setIsWeeklyPopupOpen(false);
+      setIsAccountsPopupOpen(false);
       setActiveTab(next.tab || 'home');
       if (next.settingsSubPage) setSettingsSubPage(next.settingsSubPage);
       if (next.reportCategory) setReportCategory(next.reportCategory);
       if (next.stockSubPage) setStockSubPage(next.stockSubPage);
+      if (next.accountSubPage) setAccountSubPage(next.accountSubPage);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -1573,29 +1626,46 @@ export default function App() {
       tab: PortalTab,
       subPage?: SettingsSubPage,
       nextReportCategory?: ReportCategory,
-      nextStockSubPage?: StockSubPage
+      nextStockSubPage?: StockSubPage,
+      nextAccountSubPage?: AccountSubPage
     ) => {
       if (tab === 'settings' && (!subPage || subPage === 'main')) {
         setIsReportsPopupOpen(false);
         setIsStockPopupOpen(false);
+        setIsWeeklyPopupOpen(false);
+        setIsAccountsPopupOpen(false);
         setIsSettingsPopupOpen(true);
         return;
       }
       if (tab === 'reports' && !nextReportCategory) {
         setIsSettingsPopupOpen(false);
         setIsStockPopupOpen(false);
+        setIsWeeklyPopupOpen(false);
+        setIsAccountsPopupOpen(false);
         setIsReportsPopupOpen(true);
         return;
       }
       if (tab === 'store' && !nextStockSubPage) {
         setIsSettingsPopupOpen(false);
         setIsReportsPopupOpen(false);
+        setIsWeeklyPopupOpen(false);
+        setIsAccountsPopupOpen(false);
         setIsStockPopupOpen(true);
+        return;
+      }
+      if (tab === 'accounts' && !nextAccountSubPage) {
+        setIsSettingsPopupOpen(false);
+        setIsReportsPopupOpen(false);
+        setIsStockPopupOpen(false);
+        setIsWeeklyPopupOpen(false);
+        setIsAccountsPopupOpen(true);
         return;
       }
       setIsSettingsPopupOpen(false);
       setIsReportsPopupOpen(false);
       setIsStockPopupOpen(false);
+      setIsWeeklyPopupOpen(false);
+      setIsAccountsPopupOpen(false);
       setActiveTab(tab);
       if (tab === 'settings') {
         setSettingsSubPage(subPage || 'member_list');
@@ -1605,6 +1675,9 @@ export default function App() {
       }
       if (tab === 'store' && nextStockSubPage) {
         setStockSubPage(nextStockSubPage);
+      }
+      if (tab === 'accounts' && nextAccountSubPage) {
+        setAccountSubPage(nextAccountSubPage);
       }
     },
     []
@@ -1742,11 +1815,9 @@ export default function App() {
         }
       })();
     }
-    showPopup(
-      'Member Added!',
-      `${newMember.name || 'Member'}${newMember.code ? ` (${newMember.code})` : ''} saved successfully.`,
-      'success'
-    );
+    const addedMsg = `${newMember.name || 'Member'}${newMember.code ? ` (${newMember.code})` : ''} saved successfully.`;
+    showPopup('Member Added!', addedMsg, 'success');
+    pushSmsNotification('Member Added', addedMsg, 'update');
   };
 
   const handleBulkSaveMembers = async (importedMembers: Array<Omit<Member, 'id'>>) => {
@@ -1787,11 +1858,9 @@ export default function App() {
         syncedList.map((m) => writeCloudMember(activeUid, m))
       );
     }
-    showPopup(
-      'Import Successful!',
-      `${replacedCount} replaced, ${addedCount} added (previous records preserved).`,
-      'success'
-    );
+    const importMsg = `${replacedCount} replaced, ${addedCount} added (previous records preserved).`;
+    showPopup('Import Successful!', importMsg, 'success');
+    pushSmsNotification('Members Uploaded', importMsg, 'upload');
   };
 
   const handleToggleMemberActive = async (id: string) => {
@@ -1874,11 +1943,9 @@ export default function App() {
       createdAtMs: Date.now(),
     };
     persistState((prev) => ({ ...prev, transactions: [newTx, ...prev.transactions] }));
-    showPopup(
-      'Submitted Successfully!',
-      `${newTx.type === 'expense' ? 'Expense' : 'Income'} entry of ৳${(Number(newTx.amount) || 0).toLocaleString('en-IN')} added.`,
-      'success'
-    );
+    const txMsg = `${newTx.type === 'expense' ? 'Expense' : 'Income'} entry of ৳${(Number(newTx.amount) || 0).toLocaleString('en-IN')} added.`;
+    showPopup('Submitted Successfully!', txMsg, 'success');
+    pushSmsNotification('Transaction Added', txMsg, 'update');
     const activeUid = cloudUserRef.current?.uid;
     if (activeUid) {
       void (async () => {
@@ -1952,11 +2019,9 @@ export default function App() {
         }
       })();
     }
-    showPopup(
-      'Submitted Successfully!',
-      `${newDep.name || 'Deposit'} — ৳${(Number(newDep.amount) || 0).toLocaleString('en-IN')} submitted.`,
-      'success'
-    );
+    const depMsg = `${newDep.name || 'Deposit'} — ৳${(Number(newDep.amount) || 0).toLocaleString('en-IN')} submitted.`;
+    showPopup('Submitted Successfully!', depMsg, 'success');
+    pushSmsNotification('Deposit Submitted', depMsg, 'update');
   };
 
   const handleUpdateDepositStatus = async (id: string, nextStatus: TakaJomaStatus) => {
@@ -2224,6 +2289,8 @@ export default function App() {
       );
       if (isUpdate) {
         pushSmsNotification('Sales Updated', saveMsg, 'update');
+      } else {
+        pushSmsNotification('Sales Added', saveMsg, 'update');
       }
       const activeUid = cloudUserRef.current?.uid;
       if (activeUid) {
@@ -2291,11 +2358,9 @@ export default function App() {
         syncedList.map((rec) => writeCloudMonthlySales(activeUid, rec))
       );
     }
-    showPopup(
-      'Sales Imported!',
-      `${replacedCount} replaced, ${addedCount} added (previous records preserved).`,
-      'success'
-    );
+    const salesImpMsg = `${replacedCount} replaced, ${addedCount} added (previous records preserved).`;
+    showPopup('Sales Imported!', salesImpMsg, 'success');
+    pushSmsNotification('Sales Uploaded', salesImpMsg, 'upload');
   };
 
   const handleClearSalesMonth = async (yearMonth: string) => {
@@ -2643,6 +2708,7 @@ export default function App() {
         Array.isArray(parsed.memberTakaJoma) ? parsed.memberTakaJoma.length : 0
       } deposits · ${Array.isArray(parsed.monthlySales) ? parsed.monthlySales.length : 0} sales).`;
       showPopup('Backup Restored!', msg, 'success', 2600);
+      pushSmsNotification('Backup Restored', msg, 'update');
       return msg;
     } catch {
       showPopup('Restore Failed', 'Could not read the pre-reset backup snapshot.', 'error');
@@ -3118,6 +3184,11 @@ export default function App() {
         'Matching records replaced in-place; all previous data preserved.',
         'success'
       );
+      pushSmsNotification(
+        'Backup Uploaded',
+        'Matching records replaced in-place; all previous data preserved.',
+        'upload'
+      );
     } catch {
       setCloudError(
         'Could not parse backup JSON. Please choose a valid rangpur-depot-full-backup.json file.'
@@ -3321,12 +3392,9 @@ export default function App() {
         'info',
         'Full JSON depot backup exported with latest data by admin.'
       );
-      showPopup(
-        'Backup Downloaded!',
-        `${latestState.members.length} members · ${latestState.monthlySales.length} sales · ${latestState.memberTakaJoma.length} deposits · ${latestState.transactions.length} ledger`,
-        'success',
-        2600
-      );
+      const expMsg = `${latestState.members.length} members · ${latestState.monthlySales.length} sales · ${latestState.memberTakaJoma.length} deposits · ${latestState.transactions.length} ledger`;
+      showPopup('Backup Downloaded!', expMsg, 'success', 2600);
+      pushSmsNotification('Backup Exported', expMsg, 'export');
     } finally {
       exportingBackupRef.current = false;
     }
@@ -3443,14 +3511,11 @@ export default function App() {
         stamp,
       });
 
-      showPopup(
-        'ZIP Package Downloaded!',
-        result.includedApkBinary
-          ? `live-page/ + apk/ (RangpurDepot.apk ${(result.apkBytes / (1024 * 1024)).toFixed(1)} MB) + backup/`
-          : 'live-page/ + apk/ (download links) + backup/',
-        'success',
-        3200
-      );
+      const zipMsg = result.includedApkBinary
+        ? `live-page/ + apk/ (RangpurDepot.apk ${(result.apkBytes / (1024 * 1024)).toFixed(1)} MB) + backup/`
+        : 'live-page/ + apk/ (download links) + backup/';
+      showPopup('ZIP Package Downloaded!', zipMsg, 'success', 3200);
+      pushSmsNotification('ZIP Exported', zipMsg, 'export');
     } catch {
       showPopup('ZIP Export Failed', 'Could not create the .zip package. Please try again.', 'error');
     } finally {
@@ -3471,6 +3536,7 @@ export default function App() {
         void pushAllLocalStateToCloud(cloudUser.uid, sample).catch(() => {});
       }
       showPopup('Sample Data Loaded!', 'Demo records added for preview.', 'success');
+      pushSmsNotification('Sample Data Uploaded', 'Demo records added for preview.', 'upload');
     };
 
     if (hasLocalDepotData(appStateRef.current)) {
@@ -4118,7 +4184,30 @@ export default function App() {
       )}
       <DesktopSidebar
         activeTab={activeTab}
-        onSelectTab={(tab) => handleNavigate(tab)}
+        highlightedTab={
+          isAccountsPopupOpen
+            ? 'accounts'
+            : isWeeklyPopupOpen
+              ? 'weekly_collection'
+              : isStockPopupOpen
+                ? 'store'
+                : isSettingsPopupOpen
+                  ? 'settings'
+                  : isReportsPopupOpen
+                    ? 'reports'
+                    : null
+        }
+        onSelectTab={(tab) => {
+          if (tab === 'weekly_collection') {
+            setIsSettingsPopupOpen(false);
+            setIsReportsPopupOpen(false);
+            setIsStockPopupOpen(false);
+            setIsAccountsPopupOpen(false);
+            setIsWeeklyPopupOpen(true);
+            return;
+          }
+          handleNavigate(tab);
+        }}
         pendingDepositCount={pendingDepositCount}
         cloudSynced={Boolean(cloudUser)}
         driveConnected={Boolean(drivePrefs.driveConnected || driveAccessToken)}
@@ -4136,7 +4225,7 @@ export default function App() {
         onLogout={handleAppLogout}
       />
 
-      <div className="md:pl-60 print:pl-0 min-h-dvh flex flex-col">
+      <div className="md:pl-52 print:pl-0 min-h-dvh flex flex-col">
         <main className="w-full flex-1 px-0 pt-0 pb-20 md:pb-6">
 
           {/* Frozen Top Bar */}
@@ -4164,7 +4253,11 @@ export default function App() {
                             : activeTab === 'reports'
                               ? 'Reports'
                               : activeTab === 'accounts'
-                                ? 'Accounts'
+                                ? accountSubPage === 'salary'
+                                  ? 'Salary'
+                                  : accountSubPage === 'ta_da'
+                                    ? 'TA/DA'
+                                    : 'Accounts'
                                 : 'Settings'}
               </span>
             </div>
@@ -4509,6 +4602,7 @@ export default function App() {
               selectedSubPage={stockSubPage}
               adjResetNonce={sheetAdjResetNonce}
               onSheetPrefsChange={scheduleSheetPrefsCloudSync}
+              onRequireAdminReset={requestAdminDeleteConfirm}
             />
           )}
 
@@ -4536,6 +4630,8 @@ export default function App() {
               selectedMonth={selectedMonth}
               scope={reportScope}
               selectedCategory={reportCategory}
+              onSelectMonth={(nextMonth) => setSelectedMonth(nextMonth || currentYearMonth())}
+              onChangeScope={setReportScope}
               onOpenReportsPopup={() => setIsReportsPopupOpen(true)}
               onNavigate={handleNavigate}
             />
@@ -4546,6 +4642,9 @@ export default function App() {
               accountsBreakdown={accountsBreakdown}
               transactions={appState.transactions}
               submissions={appState.memberTakaJoma}
+              members={appState.members}
+              selectedMonth={selectedMonth}
+              activeSubPage={accountSubPage}
               onDeleteTransaction={handleDeleteTransaction}
               onDeleteDeposit={handleDeleteDeposit}
             />
@@ -4631,6 +4730,7 @@ export default function App() {
                       await deleteCloudMemberLocation(activeUid, memberId);
                     }
                     showPopup('Deleted Successfully!', `Location removed for ${label}.`, 'delete');
+                    pushSmsNotification('Location Deleted', `Location removed for ${label}.`, 'delete');
                   }
                 );
               }}
@@ -4640,16 +4740,35 @@ export default function App() {
               onRequireAdminDelete={requestAdminDeleteConfirm}
             />
           )}
-
-          <footer className="no-print mt-10 border-t border-[#172842] pt-5 text-center text-xs text-[#738BA8]">
-            RANGPUR DEPOT · Web &amp; Mobile Software
-          </footer>
         </main>
       </div>
 
       <MobileBottomNav
         activeTab={activeTab}
-        onSelectTab={(tab) => handleNavigate(tab)}
+        highlightedTab={
+          isAccountsPopupOpen
+            ? 'accounts'
+            : isWeeklyPopupOpen
+              ? 'weekly_collection'
+              : isStockPopupOpen
+                ? 'store'
+                : isSettingsPopupOpen
+                  ? 'settings'
+                  : isReportsPopupOpen
+                    ? 'reports'
+                    : null
+        }
+        onSelectTab={(tab) => {
+          if (tab === 'weekly_collection') {
+            setIsSettingsPopupOpen(false);
+            setIsReportsPopupOpen(false);
+            setIsStockPopupOpen(false);
+            setIsAccountsPopupOpen(false);
+            setIsWeeklyPopupOpen(true);
+            return;
+          }
+          handleNavigate(tab);
+        }}
         pendingDepositCount={pendingDepositCount}
       />
 
@@ -4683,6 +4802,21 @@ export default function App() {
         isStockTabActive={activeTab === 'store'}
         onSelectSubPage={(sub) => handleNavigate('store', undefined, undefined, sub)}
         onClose={() => setIsStockPopupOpen(false)}
+      />
+
+      <WeeklyCollectionPopupModal
+        isOpen={isWeeklyPopupOpen}
+        activeTab={activeTab}
+        onSelectItem={(target) => handleNavigate(target)}
+        onClose={() => setIsWeeklyPopupOpen(false)}
+      />
+
+      <AccountsPopupModal
+        isOpen={isAccountsPopupOpen}
+        activeSubPage={accountSubPage}
+        isAccountsTabActive={activeTab === 'accounts'}
+        onSelectSubPage={(sub) => handleNavigate('accounts', undefined, undefined, undefined, sub)}
+        onClose={() => setIsAccountsPopupOpen(false)}
       />
 
       <AdminDeletePasswordModal

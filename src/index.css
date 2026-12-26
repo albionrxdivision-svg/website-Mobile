@@ -97,6 +97,33 @@
     font-size: 7px !important;
     padding: 0 !important;
   }
+  .mpo-return-print-sheet,
+  .mpo-return-print-sheet * {
+    box-shadow: none !important;
+  }
+  .mpo-return-print-sheet {
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 4mm 6mm !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+  .mpo-return-print-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  .mpo-return-print-sheet tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .mpo-return-print-sheet input {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
 }
 
 @keyframes popupBackdropIn {

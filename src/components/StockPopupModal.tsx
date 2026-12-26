@@ -51,6 +51,11 @@ export const STOCK_SUB_PAGES: StockMenuItem[] = [
     field: 'sample',
     description: 'Monthly sample distribution quantity summary',
   },
+  {
+    id: 'product_price',
+    title: 'Product Price',
+    description: 'Product price list (TP, VAT, TP+VAT & MRP)',
+  },
 ];
 
 interface StockPopupModalProps {
@@ -84,7 +89,7 @@ export const StockPopupModal: React.FC<StockPopupModalProps> = ({
       }
       const trigger = document.querySelector('[data-sidebar-tab="store"]') as HTMLElement | null;
       if (!trigger) {
-        setAnchorPos({ top: 120, left: 248 });
+        setAnchorPos({ top: 120, left: 216 });
         return;
       }
       const rect = trigger.getBoundingClientRect();

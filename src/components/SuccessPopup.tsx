@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Pencil, Trash2, X } from 'lucide-react';
+import { AlertCircle, Download, FileOutput, Pencil, Trash2, Upload, X } from 'lucide-react';
 
-export type PopupVariant = 'success' | 'edit' | 'delete' | 'error';
+export type PopupVariant =
+  | 'success'
+  | 'edit'
+  | 'delete'
+  | 'upload'
+  | 'export'
+  | 'download'
+  | 'error';
 
 export interface PopupPayload {
   id: number;
@@ -27,47 +34,93 @@ const VARIANT_CONFIG: Record<
     barColor: string;
     titleColor: string;
     badgeBg: string;
+    smsLabel: string;
+    smsPillClass: string;
   }
 > = {
   success: {
     ringBg: 'bg-emerald-500/15',
     ringBorder: 'border-emerald-400/50',
-    iconColor: 'text-black',
-    glow: 'shadow-[0_0_40px_rgba(52,245,155,0.28)]',
-    cardBorder: 'border-emerald-400/40',
+    iconColor: 'text-emerald-700',
+    glow: 'shadow-[0_0_40px_rgba(16,185,129,0.28)]',
+    cardBorder: 'border-emerald-400/60',
     barColor: 'bg-gradient-to-r from-emerald-500 to-sky-500',
     titleColor: 'text-black',
-    badgeBg: 'bg-emerald-500/20',
+    badgeBg: 'bg-emerald-50',
+    smsLabel: 'SMS · Update',
+    smsPillClass: 'bg-emerald-600 text-white',
   },
   edit: {
-    ringBg: 'bg-sky-500/15',
-    ringBorder: 'border-sky-300',
-    iconColor: 'text-black',
-    glow: 'shadow-[0_0_40px_rgba(0,212,255,0.28)]',
-    cardBorder: 'border-sky-300',
-    barColor: 'bg-gradient-to-r from-sky-600 to-sky-400',
+    ringBg: 'bg-blue-500/15',
+    ringBorder: 'border-blue-400',
+    iconColor: 'text-blue-700',
+    glow: 'shadow-[0_0_40px_rgba(37,99,235,0.25)]',
+    cardBorder: 'border-blue-300',
+    barColor: 'bg-gradient-to-r from-blue-600 to-sky-400',
     titleColor: 'text-black',
-    badgeBg: 'bg-sky-100',
+    badgeBg: 'bg-blue-50',
+    smsLabel: 'SMS · Edit',
+    smsPillClass: 'bg-blue-600 text-white',
+  },
+  upload: {
+    ringBg: 'bg-indigo-500/15',
+    ringBorder: 'border-indigo-400',
+    iconColor: 'text-indigo-700',
+    glow: 'shadow-[0_0_40px_rgba(99,102,241,0.25)]',
+    cardBorder: 'border-indigo-300',
+    barColor: 'bg-gradient-to-r from-indigo-600 to-blue-500',
+    titleColor: 'text-black',
+    badgeBg: 'bg-indigo-50',
+    smsLabel: 'SMS · Upload',
+    smsPillClass: 'bg-indigo-600 text-white',
+  },
+  export: {
+    ringBg: 'bg-sky-500/15',
+    ringBorder: 'border-sky-400',
+    iconColor: 'text-sky-700',
+    glow: 'shadow-[0_0_40px_rgba(2,132,199,0.25)]',
+    cardBorder: 'border-sky-300',
+    barColor: 'bg-gradient-to-r from-sky-600 to-cyan-400',
+    titleColor: 'text-black',
+    badgeBg: 'bg-sky-50',
+    smsLabel: 'SMS · Export',
+    smsPillClass: 'bg-sky-600 text-white',
+  },
+  download: {
+    ringBg: 'bg-sky-500/15',
+    ringBorder: 'border-sky-400',
+    iconColor: 'text-sky-700',
+    glow: 'shadow-[0_0_40px_rgba(2,132,199,0.25)]',
+    cardBorder: 'border-sky-300',
+    barColor: 'bg-gradient-to-r from-sky-600 to-blue-500',
+    titleColor: 'text-black',
+    badgeBg: 'bg-sky-50',
+    smsLabel: 'SMS · Download',
+    smsPillClass: 'bg-sky-600 text-white',
   },
   delete: {
     ringBg: 'bg-rose-500/15',
-    ringBorder: 'border-rose-400/50',
-    iconColor: 'text-black',
-    glow: 'shadow-[0_0_40px_rgba(251,113,133,0.28)]',
-    cardBorder: 'border-rose-400/40',
-    barColor: 'bg-gradient-to-r from-[#FB7185] to-[#F97316]',
+    ringBorder: 'border-rose-400/60',
+    iconColor: 'text-rose-700',
+    glow: 'shadow-[0_0_40px_rgba(244,63,94,0.26)]',
+    cardBorder: 'border-rose-300',
+    barColor: 'bg-gradient-to-r from-rose-500 to-orange-500',
     titleColor: 'text-black',
-    badgeBg: 'bg-rose-500/20',
+    badgeBg: 'bg-rose-50',
+    smsLabel: 'SMS · Delete',
+    smsPillClass: 'bg-rose-600 text-white',
   },
   error: {
     ringBg: 'bg-amber-500/15',
-    ringBorder: 'border-amber-400/50',
-    iconColor: 'text-black',
-    glow: 'shadow-[0_0_40px_rgba(251,191,36,0.25)]',
-    cardBorder: 'border-amber-400/40',
-    barColor: 'bg-gradient-to-r from-amber-400 to-rose-400',
+    ringBorder: 'border-amber-400/60',
+    iconColor: 'text-amber-700',
+    glow: 'shadow-[0_0_40px_rgba(245,158,11,0.25)]',
+    cardBorder: 'border-amber-300',
+    barColor: 'bg-gradient-to-r from-amber-500 to-rose-500',
     titleColor: 'text-black',
-    badgeBg: 'bg-amber-500/20',
+    badgeBg: 'bg-amber-50',
+    smsLabel: 'SMS · Alert',
+    smsPillClass: 'bg-amber-600 text-white',
   },
 };
 
@@ -184,6 +237,15 @@ export const SuccessPopup: React.FC<SuccessPopupProps> = ({ popup, onClose }) =>
             {renderedPopup.variant === 'edit' && (
               <Pencil className={`h-6 w-6 ${cfg.iconColor}`} />
             )}
+            {renderedPopup.variant === 'upload' && (
+              <Upload className={`h-6 w-6 ${cfg.iconColor}`} />
+            )}
+            {renderedPopup.variant === 'export' && (
+              <FileOutput className={`h-6 w-6 ${cfg.iconColor}`} />
+            )}
+            {renderedPopup.variant === 'download' && (
+              <Download className={`h-6 w-6 ${cfg.iconColor}`} />
+            )}
             {renderedPopup.variant === 'delete' && (
               <Trash2 className={`h-6 w-6 ${cfg.iconColor}`} />
             )}
@@ -192,6 +254,12 @@ export const SuccessPopup: React.FC<SuccessPopupProps> = ({ popup, onClose }) =>
             )}
           </span>
         </div>
+
+        <span
+          className={`mb-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${cfg.smsPillClass}`}
+        >
+          {cfg.smsLabel}
+        </span>
 
         <h3 className={`text-lg font-bold tracking-tight ${cfg.titleColor}`}>
           {renderedPopup.title}
