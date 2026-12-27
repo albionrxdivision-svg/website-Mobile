@@ -259,6 +259,46 @@ export function parseRouteFromLocation(): Partial<RouteState> {
   return {};
 }
 
+const TRACKING_QUERY_KEYS = new Set([
+  'fbclid',
+  'gclid',
+  'dclid',
+  'msclkid',
+  'twclid',
+  'igshid',
+  'mc_cid',
+  'mc_eid',
+  'ref',
+  'ref_src',
+  '_ga',
+  '_gl',
+]);
+
+function stripTrackingParams(params: URLSearchParams): void {
+  const toDelete: string[] = [];
+  params.forEach((_val, key) => {
+    const lower = key.toLowerCase();
+    if (lower.startsWith('utm_') || TRACKING_QUERY_KEYS.has(lower)) {
+      toDelete.push(key);
+    }
+  });
+  for (const k of toDelete) params.delete(k);
+}
+
+export function getCanonicalPageUrl(state: RouteState): string {
+  const path = buildRoutePath(state);
+  const configured = String(import.meta.env.VITE_PUBLIC_SITE_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return `${configured}${path}`;
+  }
+  if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+    return `${window.location.origin}${path}`;
+  }
+  return path;
+}
+
 export function syncBrowserUrl(state: RouteState, mode: 'push' | 'replace' = 'push'): void {
   if (typeof window === 'undefined') return;
   if (!window.location.protocol.startsWith('http')) return;
@@ -269,6 +309,7 @@ export function syncBrowserUrl(state: RouteState, mode: 'push' | 'replace' = 'pu
 
   const params = new URLSearchParams(window.location.search);
   params.delete('open_settings');
+  stripTrackingParams(params);
   const query = params.toString();
   const nextUrl = `${targetPath}${query ? `?${query}` : ''}${window.location.hash || ''}`;
   const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
