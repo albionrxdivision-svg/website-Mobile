@@ -1653,7 +1653,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
   };
 
   return (
-    <div className="space-y-1.5">
+    <div className="flex-1 flex flex-col space-y-1.5">
       {/* Header & Controls Bar (Frozen) */}
       <div className="sticky top-[48px] z-30 border-y border-slate-200 bg-white px-3 py-2 sm:px-4 space-y-2 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1901,7 +1901,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
       )}
 
       {/* Main Grouped Table */}
-      <div className="border-y border-slate-200 bg-white overflow-hidden">
+      <div className="flex-1 flex flex-col border-y border-slate-200 bg-white overflow-hidden">
         {effectiveWeek === 'ALL' ? (
           weeks.length === 0 || groupedRows.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
@@ -1938,7 +1938,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             </div>
           ) : (
             <>
-            <div className="max-h-[calc(100dvh-215px)] md:max-h-[calc(100dvh-140px)] min-h-[280px] overflow-auto">
+            <div className="flex-1 min-h-[calc(100dvh-215px)] md:min-h-[calc(100dvh-175px)] overflow-auto">
               <table className="w-full border-separate border-spacing-0 text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-black">
@@ -2214,6 +2214,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
               pageSize={groupedPagination.pageSize}
               onPageChange={groupedPagination.setPage}
               onPageSizeChange={groupedPagination.setPageSize}
+              className="mt-auto"
             />
             </>
           )
@@ -2233,7 +2234,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
           </div>
         ) : (
           <>
-          <div className="max-h-[calc(100dvh-215px)] md:max-h-[calc(100dvh-140px)] min-h-[280px] overflow-auto">
+          <div className="flex-1 min-h-[calc(100dvh-215px)] md:min-h-[calc(100dvh-175px)] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
                 <tr className="bg-slate-50 text-black">
@@ -2337,6 +2338,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             pageSize={weekDetailPagination.pageSize}
             onPageChange={weekDetailPagination.setPage}
             onPageSizeChange={weekDetailPagination.setPageSize}
+            className="mt-auto"
           />
           </>
         )}

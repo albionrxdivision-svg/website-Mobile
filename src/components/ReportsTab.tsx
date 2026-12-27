@@ -552,8 +552,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     }
     const groupedPage = paginateRows(rows, `grouped_${selectedCategory}`);
     return (
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="max-h-[72dvh] overflow-auto">
+      <div className="flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="flex-1 min-h-[calc(100dvh-245px)] overflow-auto">
           <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
           <thead>
             <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -876,14 +876,15 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           pageSize={groupedPage.pageSize}
           onPageChange={groupedPage.onPageChange}
           onPageSizeChange={groupedPage.onPageSizeChange}
+          className="mt-auto"
         />
       </div>
     );
   };
 
   return (
-    <div className="w-full">
-      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
+    <div className="w-full flex-1 flex flex-col">
+      <div className="w-full flex-1 flex flex-col border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         {/* Compact Reports Header with Pop-up Switcher & Action Exports (MPO Return List renders its own unified single-row header) */}
         {selectedCategory !== 'mpo_return_list' && (
         <section className="no-print px-3 py-2 sm:px-4">
@@ -956,7 +957,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
         </section>
         )}
 
-        <section className="print-surface">
+        <section className="print-surface flex-1 flex flex-col">
           {/* 1. Monthly Report */}
           {selectedCategory === 'monthly' && (
             <div className="divide-y divide-slate-200">
@@ -1048,7 +1049,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* 2. MPO Wise Report */}
           {selectedCategory === 'mpo_wise' && (
-            <div className="p-4 sm:p-5">
+            <div className="flex-1 flex flex-col p-4 sm:p-5">
               <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
                   {(
@@ -1076,8 +1077,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               ) : (() => {
                 const mpoPage = paginateRows(mpoReport.items, 'mpo_wise');
                 return (
-                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                  <div className="max-h-[72dvh] overflow-auto">
+                <div className="flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <div className="flex-1 min-h-[calc(100dvh-245px)] overflow-auto">
                   <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -1201,6 +1202,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     pageSize={mpoPage.pageSize}
                     onPageChange={mpoPage.onPageChange}
                     onPageSizeChange={mpoPage.onPageSizeChange}
+                    className="mt-auto"
                   />
                 </div>
                 );
@@ -1210,7 +1212,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* 2b. Depot Wise Report */}
           {selectedCategory === 'depot_wise' && (
-            <div className="p-4 sm:p-5 space-y-3">
+            <div className="flex-1 flex flex-col p-4 sm:p-5 space-y-3">
               <div className="no-print flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
@@ -1249,7 +1251,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* 3. ASM Depot Wise Report */}
           {selectedCategory === 'asm_depot_wise' && (
-            <div className="p-4 sm:p-5 space-y-3">
+            <div className="flex-1 flex flex-col p-4 sm:p-5 space-y-3">
               <div className="no-print flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
@@ -1288,7 +1290,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* 4. ASM Name Wise Report */}
           {selectedCategory === 'asm_name_wise' && (
-            <div className="p-4 sm:p-5 space-y-4">
+            <div className="flex-1 flex flex-col p-4 sm:p-5 space-y-4">
               <div className="no-print flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
                   {(
@@ -1327,7 +1329,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {(selectedCategory === 'rsm_wise' ||
             selectedCategory === 'rsc_wise' ||
             selectedCategory === 'am_wise') && (
-            <div className="p-4 sm:p-5 space-y-4">
+            <div className="flex-1 flex flex-col p-4 sm:p-5 space-y-4">
               <div className="no-print flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200 w-fit">
                   {(
@@ -1362,14 +1364,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* 6. Region Wise Report */}
           {selectedCategory === 'region_wise' && (
-            <div className="p-4 sm:p-5">
+            <div className="flex-1 flex flex-col p-4 sm:p-5">
               {renderGroupedRows(regionRows, 'No region / depot records found.', true, true)}
             </div>
           )}
 
           {/* 7. DA (2%) Commission */}
           {selectedCategory === 'da_commission' && (
-            <div className="p-4 sm:p-5">
+            <div className="flex-1 flex flex-col p-4 sm:p-5">
               {daSummaries.length === 0 ? (
                 <p className="py-8 text-center text-sm text-black">
                   No DA / Distribution members found. Add a DA member under Settings → Distribution Member.
@@ -1377,8 +1379,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               ) : (() => {
                 const daPage = paginateRows(daSummaries, 'da_commission');
                 return (
-                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                  <div className="overflow-x-auto">
+                <div className="flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <div className="flex-1 min-h-[calc(100dvh-245px)] overflow-auto">
                   <table className="w-full border-collapse text-left text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -1423,6 +1425,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                     pageSize={daPage.pageSize}
                     onPageChange={daPage.onPageChange}
                     onPageSizeChange={daPage.onPageSizeChange}
+                    className="mt-auto"
                   />
                 </div>
                 );
@@ -1432,7 +1435,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
 
           {/* 8. Monthly Sales Sheet */}
           {selectedCategory === 'sales_sheet' && (
-            <div className="p-4 sm:p-5">
+            <div className="flex-1 flex flex-col p-4 sm:p-5">
               {monthlyAnalytics.scopedSales.length === 0 ? (
                 <p className="py-8 text-center text-sm text-black">
                   No monthly sales records found for {scope === 'selected_month' ? formatDisplayMonth(selectedMonth) : 'All Time'}.
@@ -1462,8 +1465,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                   {(() => {
                     const salesPage = paginateRows(monthlyAnalytics.scopedSales, 'sales_sheet');
                     return (
-                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                    <div className="max-h-[72dvh] overflow-auto bg-slate-50">
+                    <div className="flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    <div className="flex-1 min-h-[calc(100dvh-245px)] overflow-auto bg-slate-50">
                     <table className="w-full border-separate border-spacing-0 text-left text-xs">
                       <thead>
                         <tr className="bg-sky-50 text-black font-bold">
@@ -1567,6 +1570,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       pageSize={salesPage.pageSize}
                       onPageChange={salesPage.onPageChange}
                       onPageSizeChange={salesPage.onPageSizeChange}
+                      className="mt-auto"
                     />
                     </div>
                     );

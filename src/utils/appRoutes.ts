@@ -150,6 +150,9 @@ export function buildRoutePath(state: RouteState): string {
               ? '/accounts/incentive'
               : '/accounts';
       break;
+    case 'doctors_honorarium':
+      subPath = '/doctors-honorarium';
+      break;
     case 'settings': {
       const key: Exclude<SettingsSubPage, 'main'> =
         state.settingsSubPage === 'main' ? 'member_list' : state.settingsSubPage;
@@ -195,6 +198,9 @@ export function buildPageTitle(state: RouteState): string {
               ? 'Incentive'
               : 'Accounts';
       break;
+    case 'doctors_honorarium':
+      label = 'Doctors Honorarium';
+      break;
     case 'settings': {
       const key: Exclude<SettingsSubPage, 'main'> =
         state.settingsSubPage === 'main' ? 'member_list' : state.settingsSubPage;
@@ -234,6 +240,9 @@ export function parseRouteFromLocation(): Partial<RouteState> {
   if (first === 'weekly-collection') return { tab: 'weekly_collection' };
   if (first === 'national-forecast') return { tab: 'national_forecast' };
   if (first === 'transactions' || first === 'ledger') return { tab: 'ledger' };
+  if (first === 'doctors-honorarium' || first === 'doctor-honorarium' || first === 'honorarium') {
+    return { tab: 'doctors_honorarium' };
+  }
   if (first === 'accounts') {
     if (second === 'salary') return { tab: 'accounts', accountSubPage: 'salary' };
     if (second === 'ta-da' || second === 'tada') return { tab: 'accounts', accountSubPage: 'ta_da' };

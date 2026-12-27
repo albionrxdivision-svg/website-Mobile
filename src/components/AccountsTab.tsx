@@ -136,8 +136,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   }
 
   return (
-    <div className="w-full">
-      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
+    <div className="w-full flex-1 flex flex-col">
+      <div className="w-full flex-1 flex flex-col border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         {/* Payment Method Wise Total Header + Channel Summaries */}
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 border-b border-slate-200 bg-white">
@@ -227,7 +227,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         )}
 
         {/* Every Payment Method Row */}
-        <section className="p-4 sm:p-5 bg-white">
+        <section className="flex-1 flex flex-col p-4 sm:p-5 bg-white">
           <h3 className="text-base font-semibold text-black mb-3">All Active Payment Methods</h3>
 
         {accountsBreakdown.paymentMethodTotals.length === 0 ? (

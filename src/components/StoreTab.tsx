@@ -33,7 +33,7 @@ export const StoreTab: React.FC<StoreTabProps> = ({
   };
 
   return (
-    <div className="pb-8">
+    <div className="flex-1 flex flex-col">
       {selectedSubPage === 'closing_stock' ? (
         <ClosingDepotStockReport
           adjResetNonce={adjResetNonce}

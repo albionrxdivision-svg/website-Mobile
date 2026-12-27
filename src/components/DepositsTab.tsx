@@ -436,7 +436,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
   };
 
   return (
-    <div className="divide-y divide-slate-200">
+    <div className="flex-1 flex flex-col divide-y divide-slate-200">
       {/* Online Payment Channels (Nagad / Bkash / IBBL / Transfer) */}
       {enabledOnlineAccounts.length > 0 && (
         <section>
@@ -694,7 +694,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
       </section>
 
       {/* Submissions & Day-Wise View */}
-      <section className="p-4 sm:p-5">
+      <section className="flex-1 flex flex-col p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-base font-semibold text-black">Transaction Records</h2>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -755,7 +755,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
           </p>
         ) : (
           <>
-            <div className="mt-4 hidden md:block overflow-x-auto rounded-lg border border-slate-200">
+            <div className="mt-4 hidden md:block flex-1 min-h-[calc(100dvh-280px)] overflow-auto rounded-t-lg border border-slate-200">
               <table className="w-full border-collapse text-left text-xs sm:text-sm">
                 <thead>
                   <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -872,7 +872,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
               pageSize={depositsPagination.pageSize}
               onPageChange={depositsPagination.setPage}
               onPageSizeChange={depositsPagination.setPageSize}
-              className="mt-2 rounded-b-lg"
+              className="mt-auto rounded-b-lg"
             />
 
             <div className="md:hidden mt-4 divide-y divide-slate-200">

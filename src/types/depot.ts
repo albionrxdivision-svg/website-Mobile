@@ -7,6 +7,7 @@ export type PortalTab =
   | 'ledger'
   | 'reports'
   | 'accounts'
+  | 'doctors_honorarium'
   | 'settings';
 
 export type SettingsSubPage =

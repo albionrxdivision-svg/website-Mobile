@@ -9,6 +9,7 @@ import {
   Package,
   ReceiptText,
   Settings,
+  Stethoscope,
 } from 'lucide-react';
 import { PortalTab } from '../types/depot';
 
@@ -34,6 +35,7 @@ const SIDEBAR_ITEMS: Array<{
 }> = [
   { id: 'home', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'rangpur_report', label: 'Rangpur Depot Report', Icon: FileSpreadsheet },
+  { id: 'doctors_honorarium', label: 'Doctors Honorarium', Icon: Stethoscope },
   { id: 'weekly_collection', label: 'Collection', Icon: CalendarDays },
   { id: 'store', label: 'Stock', Icon: Package },
   { id: 'ledger', label: 'Transaction', Icon: ReceiptText },

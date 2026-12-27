@@ -624,7 +624,7 @@ export const IncentivePanel: React.FC<IncentivePanelProps> = ({ members, default
   };
 
   return (
-    <div className="w-full space-y-3 p-3 sm:p-4">
+    <div className="w-full flex-1 flex flex-col space-y-3 p-3 sm:p-4">
       {/* Frozen Header & Toolbar */}
       <div className="no-print sticky top-[48px] z-30 -mx-3 sm:-mx-4 border-b border-slate-200 bg-white px-3 sm:px-4 py-2.5 shadow-xs space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -914,17 +914,19 @@ export const IncentivePanel: React.FC<IncentivePanelProps> = ({ members, default
       </div>
 
       {/* Data Table */}
-      <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+      <section className="flex-1 flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden">
         {filteredRecords.length === 0 ? (
-          <div className="py-12 px-4 text-center text-sm text-slate-600">
-            No incentive entries for {formatDisplayMonth(activeMonth)}. Upload an incentive{' '}
-            <span className="font-semibold text-rose-700">PDF</span>,{' '}
-            <span className="font-semibold text-emerald-700">Picture</span>, or{' '}
-            <span className="font-semibold text-blue-700">DOCX</span> or click{' '}
-            <span className="font-semibold text-blue-700">+ Add Incentive</span> to add rows.
+          <div className="flex-1 flex items-center justify-center min-h-[calc(100dvh-310px)] py-12 px-4 text-center text-sm text-slate-600">
+            <div>
+              No incentive entries for {formatDisplayMonth(activeMonth)}. Upload an incentive{' '}
+              <span className="font-semibold text-rose-700">PDF</span>,{' '}
+              <span className="font-semibold text-emerald-700">Picture</span>, or{' '}
+              <span className="font-semibold text-blue-700">DOCX</span> or click{' '}
+              <span className="font-semibold text-blue-700">+ Add Incentive</span> to add rows.
+            </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="flex-1 min-h-[calc(100dvh-310px)] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-left text-xs">
               <thead>
                 <tr className="bg-sky-50 text-black font-bold">
@@ -1124,6 +1126,7 @@ export const IncentivePanel: React.FC<IncentivePanelProps> = ({ members, default
           pageSize={pagination.pageSize}
           onPageChange={pagination.setPage}
           onPageSizeChange={pagination.setPageSize}
+          className="mt-auto"
         />
       </section>
 

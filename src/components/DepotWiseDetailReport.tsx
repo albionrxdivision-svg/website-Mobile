@@ -730,7 +730,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
   }, [mailConfig.enabled, mailConfig.sendTime, mailConfig.recipients.length, hasAnyRows, reportData, storageMonthKey, onSheetPrefsChange]);
 
   return (
-    <div className="space-y-3">
+    <div className="flex-1 flex flex-col space-y-2">
       {/* Single-Line Serial Control Header */}
       <div className="no-print flex flex-nowrap items-center gap-1.5 overflow-x-auto px-2 sm:px-3 pt-2 pb-1">
         <h3 className="text-xs sm:text-sm font-bold text-black whitespace-nowrap shrink-0">
@@ -910,7 +910,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
         <>
           {/* SHEET 1: Employee-wise Dues & Collection Report */}
           {activeSheet === 'employee_dues' && (
-            <div className="rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
+            <div className="flex-1 flex flex-col rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
               {/* Top Navy Banner */}
               <div className="bg-slate-50 px-4 py-2 text-center border-b border-slate-400">
                 <span className="text-sm sm:text-lg font-bold tracking-tight text-[#00B0F0]">
@@ -921,7 +921,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                 </span>
               </div>
 
-              <div className="max-h-[72dvh] overflow-auto">
+              <div className="flex-1 min-h-[calc(100dvh-215px)] overflow-auto">
                 <table className="w-full min-w-[980px] border-separate border-spacing-0 text-[11px] sm:text-xs">
                   <thead>
                     <tr className="bg-slate-100 text-black font-bold">
@@ -1230,13 +1230,14 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                 pageSize={sheetRowsPagination.pageSize}
                 onPageChange={sheetRowsPagination.setPage}
                 onPageSizeChange={sheetRowsPagination.setPageSize}
+                className="mt-auto"
               />
             </div>
           )}
 
           {/* SHEET 2: Day Wise Bank Collection Matrix */}
           {activeSheet === 'day_wise_collection' && (
-            <div className="rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
+            <div className="flex-1 flex flex-col rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
               <div className="bg-slate-50 px-4 py-2 text-center border-b border-slate-400">
                 <h4 className="text-sm sm:text-xl font-bold text-black tracking-tight">
                   {reportData.depotDisplayName} Day Wise Bank Collection{' '}
@@ -1244,7 +1245,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                 </h4>
               </div>
 
-              <div className="max-h-[72dvh] overflow-auto">
+              <div className="flex-1 min-h-[calc(100dvh-215px)] overflow-auto">
                 <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[11px] sm:text-xs">
                   <thead>
                     {/* Top "All Region Collection" Summary Strip */}
@@ -1551,20 +1552,21 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                 pageSize={sheetRowsPagination.pageSize}
                 onPageChange={sheetRowsPagination.setPage}
                 onPageSizeChange={sheetRowsPagination.setPageSize}
+                className="mt-auto"
               />
             </div>
           )}
 
           {/* SHEET 3: Date-wise Bank Collection Log */}
           {activeSheet === 'date_wise_log' && (
-            <div className="rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
+            <div className="flex-1 flex flex-col rounded-lg border border-slate-400 bg-white text-black shadow-sm overflow-hidden">
               <div className="bg-slate-50 px-4 py-2 text-center border-b border-slate-400">
                 <h4 className="text-base sm:text-xl font-bold text-black tracking-tight">
                   Date-wise Bank Collection — {reportData.periodTitle} {reportData.depotDisplayName}
                 </h4>
               </div>
 
-              <div className="max-h-[72dvh] overflow-auto">
+              <div className="flex-1 min-h-[calc(100dvh-215px)] overflow-auto">
                 <table className="w-full min-w-[760px] border-separate border-spacing-0 text-xs">
                   <thead>
                     <tr className="bg-slate-100 text-black font-bold">
@@ -1929,6 +1931,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                 pageSize={logRowsPagination.pageSize}
                 onPageChange={logRowsPagination.setPage}
                 onPageSizeChange={logRowsPagination.setPageSize}
+                className="mt-auto"
               />
             </div>
           )}

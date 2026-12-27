@@ -457,10 +457,10 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
   };
 
   return (
-    <div className="w-full">
-      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
+    <div className="w-full flex-1 flex flex-col">
+      <div className="w-full flex-1 flex flex-col border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         {/* Transaction Card */}
-        <section className="p-4 sm:p-5">
+        <section className="flex-1 flex flex-col p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-black">Transaction Card</h2>
@@ -543,7 +543,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             </div>
           ) : txViewMode === 'code_wise' ? (
             <>
-              <div className="mt-4 hidden md:block max-h-[calc(100dvh-215px)] min-h-[260px] overflow-auto rounded-lg border border-slate-200">
+              <div className="mt-4 hidden md:block flex-1 min-h-[calc(100dvh-225px)] overflow-auto rounded-t-lg border border-slate-200">
                 <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
                   <thead className="sticky top-0 z-20">
                     <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -637,8 +637,8 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 className="hidden md:flex rounded-b-lg"
               />
 
-              <div className="md:hidden mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
-                <div className="max-h-[calc(100dvh-300px)] min-h-[220px] overflow-y-auto divide-y divide-slate-200">
+              <div className="md:hidden mt-4 flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
+                <div className="flex-1 min-h-[calc(100dvh-300px)] overflow-y-auto divide-y divide-slate-200">
                   {codeWisePagination.paginatedItems.map((row) => (
                     <div key={row.key} className="flex items-start justify-between gap-3 p-3">
                       <div className="min-w-0 flex-1 space-y-0.5">
@@ -687,7 +687,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             </>
           ) : (
             <>
-              <div className="mt-4 hidden md:block max-h-[calc(100dvh-215px)] min-h-[260px] overflow-auto rounded-lg border border-slate-200">
+              <div className="mt-4 hidden md:block flex-1 min-h-[calc(100dvh-225px)] overflow-auto rounded-t-lg border border-slate-200">
                 <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
                   <thead className="sticky top-0 z-20">
                     <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -808,8 +808,8 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 className="hidden md:flex rounded-b-lg"
               />
 
-              <div className="md:hidden mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
-                <div className="max-h-[calc(100dvh-300px)] min-h-[220px] overflow-y-auto divide-y divide-slate-200">
+              <div className="md:hidden mt-4 flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
+                <div className="flex-1 min-h-[calc(100dvh-300px)] overflow-y-auto divide-y divide-slate-200">
                   {entryPagination.paginatedItems.map((row) => {
                     const isIncome = row.type === 'income';
                     return (

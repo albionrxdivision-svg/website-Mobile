@@ -402,7 +402,7 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
   };
 
   return (
-    <div className="w-full bg-white">
+    <div className="w-full flex-1 flex flex-col bg-white">
       <div className="sticky top-[48px] z-30 border-b border-slate-200 bg-white px-3 py-3 sm:px-4 space-y-2.5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
@@ -473,8 +473,8 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
         )}
       </div>
 
-      <div className="w-full border-b border-slate-200 bg-white">
-        <div className="w-full overflow-x-auto">
+      <div className="w-full flex-1 flex flex-col border-b border-slate-200 bg-white">
+        <div className="w-full flex-1 min-h-[calc(100dvh-210px)] overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-xs">
             <thead>
               <tr className="bg-sky-50 text-black font-bold">
@@ -675,7 +675,7 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="sticky bottom-[60px] md:bottom-0 z-20 border-t border-slate-200 bg-white shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
+        <div className="sticky bottom-[60px] md:bottom-0 mt-auto z-20 border-t border-slate-200 bg-white shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
           <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
             <span>
               Total Priced Products: {filledCount} / {rows.length}

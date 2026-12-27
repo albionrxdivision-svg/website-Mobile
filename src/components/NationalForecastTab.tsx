@@ -1354,7 +1354,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
   };
 
   return (
-    <div className="space-y-1.5 pb-4">
+    <div className="flex-1 flex flex-col space-y-1.5">
       {/* Header Controls */}
       <div className="flex flex-col gap-2 border-y border-slate-200 bg-white px-3 py-2 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1491,9 +1491,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
       </div>
 
       {/* Scrollable Table with Sticky Header & Sticky Grand Total Footer */}
-      <div className="overflow-hidden border-y border-slate-200 bg-white">
+      <div className="flex-1 flex flex-col overflow-hidden border-t border-slate-200 bg-white">
         {groupedRows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+          <div className="flex-1 flex flex-col items-center justify-center min-h-[calc(100dvh-210px)] px-4 py-12 text-center">
             <TrendingUp className="h-9 w-9 text-black mb-2" />
             <p className="text-sm font-semibold text-black">
               No forecast rows found for {formatDisplayMonth(activeMonth)}
@@ -1503,7 +1503,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
             </p>
           </div>
         ) : (
-          <div className="max-h-[calc(100dvh-195px)] md:max-h-[calc(100dvh-125px)] min-h-[320px] overflow-auto">
+          <div className="flex-1 min-h-[calc(100dvh-205px)] md:min-h-[calc(100dvh-165px)] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
                 {showDayWise ? (
@@ -2004,6 +2004,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
           pageSize={forecastPagination.pageSize}
           onPageChange={forecastPagination.setPage}
           onPageSizeChange={forecastPagination.setPageSize}
+          className="mt-auto"
         />
       </div>
     </div>

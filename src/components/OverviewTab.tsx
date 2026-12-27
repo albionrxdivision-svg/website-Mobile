@@ -335,7 +335,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const pendingPagination = useTablePagination(todayStats.pendingList, 20);
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full flex-1 flex flex-col bg-white">
       {/* Top Overview KPI Cards: Monthly Sales, Deposit, Dues */}
       <section aria-label="Depot summary metrics" className="w-full">
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 sm:px-4 py-2.5 bg-white">
@@ -533,7 +533,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </section>
 
       {/* Depot / Zone Wise: 3 Cards Each (Monthly Sales, Deposit, Dues) */}
-      <section aria-label="Depot and Zone wise summary" className="w-full border-t border-slate-200 bg-white">
+      <section aria-label="Depot and Zone wise summary" className="w-full flex-1 flex flex-col border-t border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b border-slate-200">
           <h2 className="text-base sm:text-lg font-bold text-black">
             Depot / Zone Wise
@@ -541,7 +541,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
 
         {depotWiseRows.length === 0 ? (
-          <div className="border-b border-slate-200 bg-white px-3 sm:px-4 py-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1 border-b border-slate-200 bg-white px-3 sm:px-4 py-5 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-black">
               No depot sales or member records found for this period yet.
             </p>
@@ -555,7 +555,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         ) : (
           <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 p-2 sm:p-3 bg-slate-50/70">
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 content-start items-stretch gap-2 sm:gap-2.5 p-2 sm:p-3 bg-slate-50/70">
             {depotCardsPagination.paginatedItems.map((row, idx) => {
               const theme = getDepotVisualTheme(row.key, idx);
               const isSelected = activeDepotRow?.key === row.key;
@@ -633,6 +633,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             pageSize={depotCardsPagination.pageSize}
             onPageChange={depotCardsPagination.setPage}
             onPageSizeChange={depotCardsPagination.setPageSize}
+            className="mt-auto"
           />
           </>
         )}

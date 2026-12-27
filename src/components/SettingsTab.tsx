@@ -1035,7 +1035,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     switch (page) {
       case 'member_list':
         return (
-          <div className="divide-y divide-slate-200">
+          <div className="flex-1 flex flex-col divide-y divide-slate-200">
             <section className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
@@ -1399,12 +1399,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               )}
             </section>
 
-            <section className="p-4 sm:p-5">
+            <section className="flex-1 flex flex-col p-4 sm:p-5">
               {filteredSalesMembers.length === 0 ? (
                 <p className="py-6 text-center text-sm text-black">No members found.</p>
               ) : (
                 <>
-                <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
+                <div className="flex-1 min-h-[calc(100dvh-235px)] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
                   <table className="w-full border-separate border-spacing-0 text-left text-xs">
                     <thead>
                       <tr className="bg-sky-50 text-black font-bold">
@@ -1854,7 +1854,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       case 'sales_upload':
         return (
-          <div className="divide-y divide-slate-200">
+          <div className="flex-1 flex flex-col divide-y divide-slate-200">
             <section className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
@@ -2857,8 +2857,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   };
 
   return (
-    <div className="w-full">
-      <div className="w-full border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
+    <div className="w-full flex-1 flex flex-col">
+      <div className="w-full flex-1 flex flex-col border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {activeMenuItem && (

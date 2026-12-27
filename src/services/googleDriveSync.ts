@@ -123,6 +123,8 @@ export const BACKUPABLE_LOCAL_EXACT_KEYS = [
   'rangpur_depot_salary_custom_depots_v1',
   'rangpur_depot_tada_records_v1',
   'rangpur_depot_incentive_records_v1',
+  'rangpur_depot_doctors_honorarium_v1',
+  'rangpur_depot_doctors_honorarium_meta_v1',
   'rangpur_depot_mpo_returns_v1',
   'rangpur_depot_mpo_return_meta_v1',
   'rangpur_depot_product_prices_v1',

@@ -1203,7 +1203,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
   }, [form.col1, form.col2, form.col3, mode]);
 
   return (
-    <div className="w-full space-y-3 p-3 sm:p-4">
+    <div className="w-full flex-1 flex flex-col space-y-3 p-3 sm:p-4">
       {/* Frozen Header & Toolbar */}
       <div className="no-print sticky top-[48px] z-30 -mx-3 sm:-mx-4 border-b border-slate-200 bg-white px-3 sm:px-4 py-2.5 shadow-xs space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1599,16 +1599,18 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
 
       {/* Data Table */}
       {mode === 'salary' ? (
-        <div className="space-y-4">
+        <div className="flex-1 flex flex-col space-y-4">
           {salaryDepotGroups.length === 0 ? (
-            <div className="rounded-lg border border-slate-200 bg-white py-12 px-4 text-center text-sm text-slate-600">
-              No salary entries for{' '}
-              {activeDepotLabel ? `${activeDepotLabel} Depot — ` : ''}
-              {formatDisplayMonth(activeMonth)}. Upload a{' '}
-              <span className="font-semibold text-rose-700">PDF</span>,{' '}
-              <span className="font-semibold text-emerald-700">Picture</span>, or{' '}
-              <span className="font-semibold text-blue-700">DOCX</span> or click{' '}
-              <span className="font-semibold text-blue-700">+ Add Salary</span> to add rows.
+            <div className="flex-1 flex items-center justify-center min-h-[calc(100dvh-290px)] rounded-lg border border-slate-200 bg-white py-12 px-4 text-center text-sm text-slate-600">
+              <div>
+                No salary entries for{' '}
+                {activeDepotLabel ? `${activeDepotLabel} Depot — ` : ''}
+                {formatDisplayMonth(activeMonth)}. Upload a{' '}
+                <span className="font-semibold text-rose-700">PDF</span>,{' '}
+                <span className="font-semibold text-emerald-700">Picture</span>, or{' '}
+                <span className="font-semibold text-blue-700">DOCX</span> or click{' '}
+                <span className="font-semibold text-blue-700">+ Add Salary</span> to add rows.
+              </div>
             </div>
           ) : (
             salaryDepotGroups.map((group) => {
@@ -1627,7 +1629,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               return (
               <section
                 key={group.key}
-                className="rounded-lg border border-slate-200 bg-white overflow-hidden"
+                className={`flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden ${
+                  salaryDepotGroups.length === 1 ? 'flex-1' : ''
+                }`}
               >
                 {/* Depot Section Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-3 py-2 text-white">
@@ -1652,7 +1656,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className={`overflow-auto ${salaryDepotGroups.length === 1 ? 'flex-1 min-h-[calc(100dvh-330px)]' : ''}`}>
                   <table className="w-full border-separate border-spacing-0 text-left text-xs">
                     <thead>
                       <tr className="bg-sky-50 text-black font-bold">
@@ -1866,6 +1870,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                     setDepotPageSizeMap((prev) => ({ ...prev, [group.key]: nextSize }));
                     setDepotPageMap((prev) => ({ ...prev, [group.key]: 1 }));
                   }}
+                  className="mt-auto"
                 />
               </section>
             );})
@@ -1888,8 +1893,8 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
           )}
         </div>
       ) : (
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="max-h-[calc(100dvh-265px)] min-h-[260px] overflow-auto">
+      <div className="flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="flex-1 min-h-[calc(100dvh-265px)] overflow-auto">
           <table className="w-full border-separate border-spacing-0 text-left text-xs">
             <thead>
               <tr className="bg-sky-50 text-black font-bold">
@@ -2118,6 +2123,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
           pageSize={tadaPagination.pageSize}
           onPageChange={tadaPagination.setPage}
           onPageSizeChange={tadaPagination.setPageSize}
+          className="mt-auto"
         />
       </div>
       )}

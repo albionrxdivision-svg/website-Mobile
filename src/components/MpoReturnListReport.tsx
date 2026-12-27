@@ -1867,7 +1867,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
   const mposWithReturnsCount = mpoOptions.filter((o) => o.recordCount > 0).length;
 
   return (
-    <div className="space-y-3 p-3 sm:p-4">
+    <div className="flex-1 flex flex-col space-y-3 p-3 sm:p-4">
       {/* Unified Single-Row Header & Toolbar (Hidden on Print) */}
       <div className="no-print flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-2.5 [scrollbar-width:thin]">
         {headerTitle && (
@@ -3033,7 +3033,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
 
       {/* VIEW 2: All MPO Summary Table for the selected month */}
       {viewMode === 'summary' && (
-        <div className="space-y-3">
+        <div className="flex-1 flex flex-col space-y-3">
           {/* Summary Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
@@ -3078,7 +3078,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
             </div>
           </div>
 
-          <div className="max-h-[65dvh] min-h-[260px] overflow-auto rounded-lg border border-slate-200 bg-white">
+          <div className="flex-1 min-h-[calc(100dvh-240px)] overflow-auto rounded-t-lg border border-slate-200 bg-white">
             <table className="w-full border-separate border-spacing-0 text-left text-xs">
               <thead>
                 <tr className="bg-sky-50 text-black font-bold">
@@ -3244,6 +3244,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
             pageSize={summaryPagination.pageSize}
             onPageChange={summaryPagination.setPage}
             onPageSizeChange={summaryPagination.setPageSize}
+            className="mt-auto rounded-b-lg"
           />
         </div>
       )}

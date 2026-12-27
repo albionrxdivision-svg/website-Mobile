@@ -1811,7 +1811,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   }, [activeEditField, report.rows]);
 
   return (
-    <div className="stock-print-sheet w-full border-b border-slate-200 bg-white overflow-visible print:border-0 print:shadow-none print:rounded-none print:bg-white">
+    <div className="stock-print-sheet w-full flex-1 flex flex-col border-b border-slate-200 bg-white overflow-visible print:border-0 print:shadow-none print:rounded-none print:bg-white">
       {/* Frozen Top Card: Toolbar + Excel Report Header */}
       <div className="sticky top-[48px] z-30 print:static bg-white shadow-sm print:shadow-none print:rounded-none">
         {/* Toolbar */}
@@ -2076,12 +2076,12 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
       </div>
 
       {/* Exact Spreadsheet Card Paper Body */}
-      <div className="bg-white text-black px-2.5 sm:px-4 pt-0 pb-4">
+      <div className="flex-1 flex flex-col bg-white text-black px-2.5 sm:px-4 pt-0 pb-4">
         {/* Horizontally Scrollable Spreadsheet Table */}
         <div
           ref={bodyScrollRef}
           onScroll={handleBodyScroll}
-          className="relative z-0 overflow-x-auto border-b border-l border-r border-slate-800 print:border-t print:overflow-visible"
+          className="relative z-0 flex-1 min-h-[calc(100dvh-280px)] overflow-x-auto border-b border-l border-r border-slate-800 print:border-t print:overflow-visible print:min-h-0"
         >
           <table
             style={{ minWidth: `${STOCK_TABLE_MIN_WIDTH}px` }}

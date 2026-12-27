@@ -20,6 +20,7 @@ import { AppLoginScreen } from './components/AppLoginScreen';
 import { AuthorizedDomainAlert } from './components/AuthorizedDomainAlert';
 import { DepotWiseDetailReport } from './components/DepotWiseDetailReport';
 import { DesktopSidebar } from './components/DesktopSidebar';
+import { DoctorsHonorariumPanel } from './components/DoctorsHonorariumPanel';
 import { LedgerTab } from './components/LedgerTab';
 import { MemberPortalApp } from './components/MemberPortalApp';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -4363,7 +4364,7 @@ export default function App() {
       />
 
       <div className="md:pl-52 print:pl-0 min-h-dvh flex flex-col">
-        <main className="w-full flex-1 px-0 pt-0 pb-20 md:pb-6">
+        <main className="w-full flex-1 flex flex-col px-0 pt-0 pb-16 md:pb-0 print:pb-0">
 
           {/* Frozen Top Bar */}
           <section
@@ -4397,7 +4398,9 @@ export default function App() {
                                     : accountSubPage === 'incentive'
                                       ? 'Incentive'
                                       : 'Accounts'
-                                : 'Settings'}
+                                : activeTab === 'doctors_honorarium'
+                                  ? 'Doctors Honorarium'
+                                  : 'Settings'}
               </span>
             </div>
 
@@ -4786,6 +4789,14 @@ export default function App() {
               activeSubPage={accountSubPage}
               onDeleteTransaction={handleDeleteTransaction}
               onDeleteDeposit={handleDeleteDeposit}
+            />
+          )}
+
+          {activeTab === 'doctors_honorarium' && (
+            <DoctorsHonorariumPanel
+              members={appState.members}
+              monthlySales={appState.monthlySales}
+              defaultMonth={selectedMonth}
             />
           )}
 

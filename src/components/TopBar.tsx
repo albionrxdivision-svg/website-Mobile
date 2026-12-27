@@ -19,6 +19,7 @@ const TAB_TITLES: Record<PortalTab, string> = {
   ledger: 'Transaction',
   reports: 'Reports',
   accounts: 'Accounts',
+  doctors_honorarium: 'Doctors Honorarium',
   settings: 'Settings',
 };
 

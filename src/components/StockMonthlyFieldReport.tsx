@@ -231,7 +231,7 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
   };
 
   return (
-    <div className="space-y-2 pb-4">
+    <div className="flex-1 flex flex-col">
       <div className="border-y border-slate-200 bg-white px-3 py-3 sm:px-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
@@ -383,8 +383,8 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
         )}
       </div>
 
-      <div className="overflow-hidden border-y border-slate-200 bg-white">
-        <div className="max-h-[calc(100dvh-235px)] min-h-[280px] overflow-auto">
+      <div className="flex-1 flex flex-col overflow-hidden border-t border-slate-200 bg-white">
+        <div className="flex-1 min-h-[calc(100dvh-235px)] overflow-auto">
           <table className="w-full border-separate border-spacing-0 text-xs">
             <thead>
               <tr className="bg-sky-50 text-black font-bold">
@@ -462,6 +462,7 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
           pageSize={pagination.pageSize}
           onPageChange={pagination.setPage}
           onPageSizeChange={pagination.setPageSize}
+          className="mt-auto"
         />
       </div>
 
