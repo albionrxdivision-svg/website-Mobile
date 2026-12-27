@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Member } from '../types/depot';
 import { emitActivitySms } from '../utils/adminPermission';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 import {
   ACCOUNT_CODES_UPDATED_EVENT,
   buildKnownCodeMapFromSheets,
@@ -290,6 +291,9 @@ export const IncentivePanel: React.FC<IncentivePanelProps> = ({ members, default
       (r) => ((r.region || '').trim() || 'Unspecified').toLowerCase() === regionFilter
     );
   }, [monthRecordsBase, regionFilter]);
+
+  const pagination = useTablePagination(filteredRecords, 20);
+
 
   const quarterlyColumnLabel = useMemo(() => {
     const found = filteredRecords.find((r) => r.quarterlyLabel && r.quarterlyLabel.trim());
@@ -957,7 +961,7 @@ export const IncentivePanel: React.FC<IncentivePanelProps> = ({ members, default
                 </tr>
               </thead>
               <tbody>
-                {filteredRecords.map((rec, idx) => (
+                {pagination.paginatedItems.map((rec, idx) => (
                   <tr
                     key={rec.id}
                     className={
@@ -967,7 +971,7 @@ export const IncentivePanel: React.FC<IncentivePanelProps> = ({ members, default
                     }
                   >
                     <td className="border-b border-r border-slate-200 px-2 py-2 text-center font-mono-num">
-                      {idx + 1}
+                      {pagination.startIndex + idx + 1}
                     </td>
                     <td
                       className={`border-b border-r border-slate-200 px-2 py-1.5 text-center font-mono-num whitespace-nowrap ${
@@ -1114,6 +1118,13 @@ export const IncentivePanel: React.FC<IncentivePanelProps> = ({ members, default
             </table>
           </div>
         )}
+        <TablePaginationBar
+          totalItems={pagination.totalItems}
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          onPageChange={pagination.setPage}
+          onPageSizeChange={pagination.setPageSize}
+        />
       </section>
 
       {/* Add / Edit Modal */}

@@ -24,6 +24,7 @@ import {
   formatTaka,
   todayIso,
 } from '../utils/depotCalculators';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 import { SlipPhotoCell, SlipPhotoModal } from './SlipPhotoViewer';
 
 interface LedgerTabProps {
@@ -408,6 +409,10 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
       });
   }, [filteredRows]);
 
+  const codeWisePagination = useTablePagination(codeWiseRows, 20);
+  const entryPagination = useTablePagination(filteredRows, 20);
+
+
   const handleDeleteCardRow = async (row: TransactionCardRow) => {
     if (row.linkedDepositId) {
       await onDeleteDeposit(row.linkedDepositId);
@@ -570,7 +575,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {codeWiseRows.map((row) => (
+                    {codeWisePagination.paginatedItems.map((row) => (
                       <tr key={row.key} className="hover:bg-slate-100/80">
                         <td className="border-b border-r border-slate-200 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                           {formatDisplayDate(row.latestDate)}
@@ -623,10 +628,18 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                   </tfoot>
                 </table>
               </div>
+              <TablePaginationBar
+                totalItems={codeWisePagination.totalItems}
+                page={codeWisePagination.page}
+                pageSize={codeWisePagination.pageSize}
+                onPageChange={codeWisePagination.setPage}
+                onPageSizeChange={codeWisePagination.setPageSize}
+                className="hidden md:flex rounded-b-lg"
+              />
 
               <div className="md:hidden mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
                 <div className="max-h-[calc(100dvh-300px)] min-h-[220px] overflow-y-auto divide-y divide-slate-200">
-                  {codeWiseRows.map((row) => (
+                  {codeWisePagination.paginatedItems.map((row) => (
                     <div key={row.key} className="flex items-start justify-between gap-3 p-3">
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-2">
@@ -662,6 +675,14 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     {formatTaka(cardTotals.netAmount)}
                   </span>
                 </div>
+                <TablePaginationBar
+                  totalItems={codeWisePagination.totalItems}
+                  page={codeWisePagination.page}
+                  pageSize={codeWisePagination.pageSize}
+                  onPageChange={codeWisePagination.setPage}
+                  onPageSizeChange={codeWisePagination.setPageSize}
+                  className="rounded-b-lg"
+                />
               </div>
             </>
           ) : (
@@ -699,7 +720,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredRows.map((row) => {
+                    {entryPagination.paginatedItems.map((row) => {
                       const isIncome = row.type === 'income';
                       return (
                         <tr key={row.id} className="hover:bg-slate-100/80">
@@ -778,10 +799,18 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                   </tfoot>
                 </table>
               </div>
+              <TablePaginationBar
+                totalItems={entryPagination.totalItems}
+                page={entryPagination.page}
+                pageSize={entryPagination.pageSize}
+                onPageChange={entryPagination.setPage}
+                onPageSizeChange={entryPagination.setPageSize}
+                className="hidden md:flex rounded-b-lg"
+              />
 
               <div className="md:hidden mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
                 <div className="max-h-[calc(100dvh-300px)] min-h-[220px] overflow-y-auto divide-y divide-slate-200">
-                  {filteredRows.map((row) => {
+                  {entryPagination.paginatedItems.map((row) => {
                     const isIncome = row.type === 'income';
                     return (
                       <div key={row.id} className="flex items-start justify-between gap-3 p-3">
@@ -841,6 +870,14 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     {formatTaka(cardTotals.netAmount)}
                   </span>
                 </div>
+                <TablePaginationBar
+                  totalItems={entryPagination.totalItems}
+                  page={entryPagination.page}
+                  pageSize={entryPagination.pageSize}
+                  onPageChange={entryPagination.setPage}
+                  onPageSizeChange={entryPagination.setPageSize}
+                  className="rounded-b-lg"
+                />
               </div>
             </>
           )}

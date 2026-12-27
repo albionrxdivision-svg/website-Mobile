@@ -31,6 +31,7 @@ import {
   BizMotionStockModal,
   SoftwareStockApplyMode,
 } from './BizMotionStockModal';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 interface StockMonthlyFieldReportProps {
   subPage: Exclude<StockSubPage, 'closing_stock'>;
@@ -158,6 +159,9 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
     }
     return { totalQty, filledCount };
   }, [rows]);
+
+  const pagination = useTablePagination(rows, 20);
+
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -409,7 +413,7 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
                   </td>
                 </tr>
               ) : (
-                rows.map(({ product, qty }, idx) => (
+                pagination.paginatedItems.map(({ product, qty }, idx) => (
                   <tr
                     key={product.sl}
                     className={idx % 2 === 0 ? 'bg-white hover:bg-sky-50/60' : 'bg-slate-50/70 hover:bg-sky-50/60'}
@@ -452,6 +456,13 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
             </tfoot>
           </table>
         </div>
+        <TablePaginationBar
+          totalItems={pagination.totalItems}
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          onPageChange={pagination.setPage}
+          onPageSizeChange={pagination.setPageSize}
+        />
       </div>
 
       {showBizMotionModal && (

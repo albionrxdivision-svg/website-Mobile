@@ -25,6 +25,7 @@ import {
 } from '../utils/slipPhotoStore';
 import { buildSlipSubmissionNote, scanDepositSlipImage } from '../utils/slipScanner';
 import { SlipPhotoCell, SlipPhotoModal } from './SlipPhotoViewer';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 interface DepositsTabProps {
   members: Member[];
@@ -209,6 +210,9 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
         : prev
     );
   };
+
+  const reversedSubmissions = useMemo(() => [...submissions].reverse(), [submissions]);
+  const depositsPagination = useTablePagination(reversedSubmissions, 20);
 
   const cancelEditDeposit = () => {
     if (savingDepositEdit) return;
@@ -766,7 +770,7 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {[...submissions].reverse().map((dep) => {
+                  {depositsPagination.paginatedItems.map((dep) => {
                     const status = (dep.approvalStatus || 'APPROVED').toUpperCase() as TakaJomaStatus;
                     const bankLabel = classifyPaymentMethodLabel(dep.bankName || 'Cash').channelLabel;
                     return (
@@ -862,9 +866,17 @@ export const DepositsTab: React.FC<DepositsTabProps> = ({
                 </tbody>
               </table>
             </div>
+            <TablePaginationBar
+              totalItems={depositsPagination.totalItems}
+              page={depositsPagination.page}
+              pageSize={depositsPagination.pageSize}
+              onPageChange={depositsPagination.setPage}
+              onPageSizeChange={depositsPagination.setPageSize}
+              className="mt-2 rounded-b-lg"
+            />
 
             <div className="md:hidden mt-4 divide-y divide-slate-200">
-              {[...submissions].reverse().map((dep) => {
+              {depositsPagination.paginatedItems.map((dep) => {
                 const status = (dep.approvalStatus || 'APPROVED').toUpperCase() as TakaJomaStatus;
                 const bankLabel = classifyPaymentMethodLabel(dep.bankName || 'Cash').channelLabel;
                 return (

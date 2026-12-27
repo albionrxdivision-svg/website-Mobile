@@ -14,6 +14,7 @@ import {
 } from '../utils/depotCalculators';
 import { SalaryAndTaDaPanel } from './SalaryAndTaDaPanel';
 import { IncentivePanel } from './IncentivePanel';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 interface AccountsTabProps {
   accountsBreakdown: AccountsBreakdownSummary;
@@ -102,6 +103,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
     return list.sort((a, b) => b.date.localeCompare(a.date));
   }, [selectedMethod, transactions, submissions]);
+
+  const methodEntriesPagination = useTablePagination(methodEntries, 20);
 
   const handleDeleteEntry = async (entry: (typeof methodEntries)[number]) => {
     if (entry.depositId && onDeleteDeposit) {
@@ -312,7 +315,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             </div>
 
             <div className="mt-3 divide-y divide-slate-200">
-              {methodEntries.map((entry) => (
+              {methodEntriesPagination.paginatedItems.map((entry) => (
                 <div key={entry.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-black">{entry.title}</p>
@@ -344,6 +347,14 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 </div>
               ))}
             </div>
+            <TablePaginationBar
+              totalItems={methodEntriesPagination.totalItems}
+              page={methodEntriesPagination.page}
+              pageSize={methodEntriesPagination.pageSize}
+              onPageChange={methodEntriesPagination.setPage}
+              onPageSizeChange={methodEntriesPagination.setPageSize}
+              className="mt-3 -mx-6 -mb-6 rounded-b-2xl"
+            />
           </div>
         </div>
       )}

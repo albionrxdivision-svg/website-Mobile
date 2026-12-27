@@ -40,6 +40,7 @@ import {
   MPO_RETURNS_UPDATED_EVENT,
 } from '../utils/mpoReturnMarketSync';
 import { syncMpoReturnsIntoClosingStock } from './ClosingDepotStockReport';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 export type MpoReturnReason =
   | 'Market Return'
@@ -903,6 +904,10 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mpoOptions, activeMonth, monthRecords, allMeta, monthlySales, members, searchQuery]);
+
+  const sheetPagination = useTablePagination(activeSheet.records, 20);
+  const summaryPagination = useTablePagination(summaryRows, 20);
+
 
   const summaryTotals = useMemo(() => {
     return summaryRows.reduce(
@@ -2670,10 +2675,10 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                         <td className="no-print border border-black bg-slate-50" />
                       </tr>
                     ) : (
-                      activeSheet.records.map((rec, idx) => (
+                      sheetPagination.paginatedItems.map((rec, idx) => (
                         <tr key={rec.id} className="bg-white hover:bg-sky-50/40">
                           <td className="border border-black px-2 py-1.5 text-center font-extrabold tabular-nums">
-                            {idx + 1}
+                            {sheetPagination.startIndex + idx + 1}
                           </td>
                           <td className="border border-black px-3 py-1.5 text-left font-normal">
                             {rec.productName}
@@ -2859,6 +2864,14 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                     </tr>
                   </tbody>
                 </table>
+                <TablePaginationBar
+                  totalItems={sheetPagination.totalItems}
+                  page={sheetPagination.page}
+                  pageSize={sheetPagination.pageSize}
+                  onPageChange={sheetPagination.setPage}
+                  onPageSizeChange={sheetPagination.setPageSize}
+                  className="border-x border-b border-slate-300"
+                />
               </div>
 
               {/* Footer Section: Received By (Left) & Sales/Salary/Deduction/Net Return (Right) */}
@@ -3120,7 +3133,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  summaryRows.map(({ opt, sheet }, idx) => (
+                  summaryPagination.paginatedItems.map(({ opt, sheet }, idx) => (
                     <tr
                       key={opt.key}
                       onClick={() => {
@@ -3134,7 +3147,7 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
                       }`}
                     >
                       <td className="border-b border-r border-slate-200 px-2 py-2 text-center font-mono-num">
-                        {idx + 1}
+                        {summaryPagination.startIndex + idx + 1}
                       </td>
                       <td className="border-b border-r border-slate-200 px-2.5 py-2 whitespace-nowrap">
                         <span className="inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono-num font-bold text-black">
@@ -3225,6 +3238,13 @@ export const MpoReturnListReport: React.FC<MpoReturnListReportProps> = ({
               )}
             </table>
           </div>
+          <TablePaginationBar
+            totalItems={summaryPagination.totalItems}
+            page={summaryPagination.page}
+            pageSize={summaryPagination.pageSize}
+            onPageChange={summaryPagination.setPage}
+            onPageSizeChange={summaryPagination.setPageSize}
+          />
         </div>
       )}
     </div>

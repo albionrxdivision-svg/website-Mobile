@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Member, MemberTakaJoma, MonthlySalesRecord } from '../types/depot';
 import { emitActivitySms } from '../utils/adminPermission';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 import {
   currentYearMonth,
   formatDisplayMonth,
@@ -1061,6 +1062,9 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
     };
   }, [allMemberRows, depotFilter, roleFilter, searchNorm, memberByCode, memberByName]);
 
+  const forecastPagination = useTablePagination(groupedRows, 20);
+
+
   const handleExportCsv = () => {
     const activeDays = showDayWise ? monthDays : [];
     const lines: string[] = [];
@@ -1701,7 +1705,7 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
                 )}
               </thead>
               <tbody>
-                {groupedRows.map((row) => {
+                {forecastPagination.paginatedItems.map((row) => {
                   const rem = row.forecast - row.collection;
                   const pct = fmtPct(row.collection, row.forecast);
                   const style = ROLE_STYLES[row.roleKey];
@@ -1994,6 +1998,13 @@ export const NationalForecastTab: React.FC<NationalForecastTabProps> = ({
             </table>
           </div>
         )}
+        <TablePaginationBar
+          totalItems={forecastPagination.totalItems}
+          page={forecastPagination.page}
+          pageSize={forecastPagination.pageSize}
+          onPageChange={forecastPagination.setPage}
+          onPageSizeChange={forecastPagination.setPageSize}
+        />
       </div>
     </div>
   );

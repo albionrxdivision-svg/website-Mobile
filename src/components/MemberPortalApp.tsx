@@ -77,6 +77,7 @@ import { buildSlipSubmissionNote, scanDepositSlipImage } from '../utils/slipScan
 import { AuthorizedDomainAlert } from './AuthorizedDomainAlert';
 import { SlipPhotoCell, SlipPhotoModal } from './SlipPhotoViewer';
 import { MemberLocationShareCard } from './MemberLocationShareCard';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 type MemberTab = 'home' | 'hisab' | 'pay' | 'profile';
 
@@ -452,6 +453,9 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
     appState.memberTakaJoma,
     cleanMemberCode,
   ]);
+
+  const monthlySummaryPagination = useTablePagination(monthlyBreakdown, 20);
+  const salesRecordsPagination = useTablePagination(scopedMemberSales, 20);
 
   // Read-only personal ledger transactions (if any exist from prior records)
   const personalOwnerKey = `member_${member.id}`;
@@ -985,55 +989,65 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   No monthly sales or deposit records found for Code {member.code || '-'} yet.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-sky-50 text-black font-semibold">
-                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Month</th>
-                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sales TP</th>
-                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">TP+VAT</th>
-                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Approved Joma</th>
-                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Dues / Adv</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {monthlyBreakdown.map(({ yearMonth, summary }) => {
-                        const isSelected = yearMonth === selectedMonth;
-                        return (
-                          <tr
-                            key={yearMonth}
-                            onClick={() => setSelectedMonth(yearMonth)}
-                            className={`cursor-pointer transition-colors ${
-                              isSelected ? 'bg-sky-50' : 'hover:bg-slate-100'
-                            }`}
-                          >
-                            <td className="px-3 py-2 font-medium text-black whitespace-nowrap">
-                              {formatDisplayMonth(yearMonth)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
-                              {formatTaka(summary.uploadedTpSales)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
-                              {formatTaka(summary.totalSales)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
-                              {formatTaka(summary.approvedJoma)}
-                            </td>
-                            <td
-                              className={`px-3 py-2 text-right font-mono-num font-semibold whitespace-nowrap ${
-                                summary.advance > 0 ? 'text-black' : 'text-black'
+                <>
+                  <div className="overflow-x-auto rounded-t-lg border border-b-0 border-slate-200 bg-slate-50">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-sky-50 text-black font-semibold">
+                          <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Month</th>
+                          <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sales TP</th>
+                          <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">TP+VAT</th>
+                          <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Approved Joma</th>
+                          <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Dues / Adv</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {monthlySummaryPagination.paginatedItems.map(({ yearMonth, summary }) => {
+                          const isSelected = yearMonth === selectedMonth;
+                          return (
+                            <tr
+                              key={yearMonth}
+                              onClick={() => setSelectedMonth(yearMonth)}
+                              className={`cursor-pointer transition-colors ${
+                                isSelected ? 'bg-sky-50' : 'hover:bg-slate-100'
                               }`}
                             >
-                              {summary.advance > 0
-                                ? `+${formatTaka(summary.advance)}`
-                                : formatTaka(summary.dues)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              <td className="px-3 py-2 font-medium text-black whitespace-nowrap">
+                                {formatDisplayMonth(yearMonth)}
+                              </td>
+                              <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
+                                {formatTaka(summary.uploadedTpSales)}
+                              </td>
+                              <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
+                                {formatTaka(summary.totalSales)}
+                              </td>
+                              <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
+                                {formatTaka(summary.approvedJoma)}
+                              </td>
+                              <td
+                                className={`px-3 py-2 text-right font-mono-num font-semibold whitespace-nowrap ${
+                                  summary.advance > 0 ? 'text-black' : 'text-black'
+                                }`}
+                              >
+                                {summary.advance > 0
+                                  ? `+${formatTaka(summary.advance)}`
+                                  : formatTaka(summary.dues)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePaginationBar
+                    totalItems={monthlySummaryPagination.totalItems}
+                    page={monthlySummaryPagination.page}
+                    pageSize={monthlySummaryPagination.pageSize}
+                    onPageChange={monthlySummaryPagination.setPage}
+                    onPageSizeChange={monthlySummaryPagination.setPageSize}
+                    className="rounded-b-lg border border-t-slate-200 border-slate-200"
+                  />
+                </>
               )}
             </section>
 
@@ -1243,42 +1257,52 @@ export const MemberPortalApp: React.FC<MemberPortalAppProps> = ({
                   No sales records found for this period.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-sky-50 text-black font-semibold">
-                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Month</th>
-                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Code</th>
-                        <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Area / Zone</th>
-                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sales TP</th>
-                        <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sale Value (TP+VAT)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {scopedMemberSales.map((s) => (
-                        <tr key={s.id} className="hover:bg-slate-100">
-                          <td className="px-3 py-2 font-medium text-black whitespace-nowrap">
-                            {formatDisplayMonth(s.yearMonth)}
-                          </td>
-                          <td className="px-3 py-2 font-mono-num text-black whitespace-nowrap">
-                            {s.code || member.code || '-'}
-                          </td>
-                          <td className="px-3 py-2 text-black whitespace-nowrap">
-                            {[s.area || member.area, s.zone || member.zone || member.depot]
-                              .filter(Boolean)
-                              .join(' · ') || '-'}
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
-                            {formatTaka(s.tpSales)}
-                          </td>
-                          <td className="px-3 py-2 text-right font-mono-num font-semibold text-black whitespace-nowrap">
-                            {formatTaka(s.tpPlusVat)}
-                          </td>
+                <>
+                  <div className="overflow-x-auto rounded-t-lg border border-b-0 border-slate-200 bg-slate-50">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-sky-50 text-black font-semibold">
+                          <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Month</th>
+                          <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Code</th>
+                          <th className="px-3 py-2 border-b border-slate-200 whitespace-nowrap">Area / Zone</th>
+                          <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sales TP</th>
+                          <th className="px-3 py-2 border-b border-slate-200 text-right whitespace-nowrap">Sale Value (TP+VAT)</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {salesRecordsPagination.paginatedItems.map((s) => (
+                          <tr key={s.id} className="hover:bg-slate-100">
+                            <td className="px-3 py-2 font-medium text-black whitespace-nowrap">
+                              {formatDisplayMonth(s.yearMonth)}
+                            </td>
+                            <td className="px-3 py-2 font-mono-num text-black whitespace-nowrap">
+                              {s.code || member.code || '-'}
+                            </td>
+                            <td className="px-3 py-2 text-black whitespace-nowrap">
+                              {[s.area || member.area, s.zone || member.zone || member.depot]
+                                .filter(Boolean)
+                                .join(' · ') || '-'}
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono-num text-black whitespace-nowrap">
+                              {formatTaka(s.tpSales)}
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono-num font-semibold text-black whitespace-nowrap">
+                              {formatTaka(s.tpPlusVat)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePaginationBar
+                    totalItems={salesRecordsPagination.totalItems}
+                    page={salesRecordsPagination.page}
+                    pageSize={salesRecordsPagination.pageSize}
+                    onPageChange={salesRecordsPagination.setPage}
+                    onPageSizeChange={salesRecordsPagination.setPageSize}
+                    className="rounded-b-lg border border-t-slate-200 border-slate-200"
+                  />
+                </>
               )}
             </section>
 

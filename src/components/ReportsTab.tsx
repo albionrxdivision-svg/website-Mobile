@@ -61,6 +61,7 @@ import {
   ActiveDateRange,
   DateRangeCalendarPicker,
 } from './DateRangeCalendarPicker';
+import { TablePaginationBar } from './TablePaginationBar';
 
 interface ReportsTabProps {
   members: Member[];
@@ -167,6 +168,35 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
       .reduce((acc, s) => acc + Math.max(0, Number(s.amount) || 0), 0);
     return { totalDeposits: approved, pendingDeposits: pending };
   }, [activeDateRange, effectiveSubmissions, netSummary.totalDeposits, netSummary.pendingDeposits]);
+
+  const [tablePageMap, setTablePageMap] = useState<Record<string, number>>({});
+  const [tablePageSizeMap, setTablePageSizeMap] = useState<Record<string, number>>({});
+  const paginateRows = <T,>(items: T[], key: string) => {
+    const pageSize = tablePageSizeMap[key] ?? 20;
+    const effectiveSize = pageSize > 0 ? pageSize : Math.max(items.length, 1);
+    const totalPages = Math.max(1, Math.ceil(items.length / effectiveSize));
+    const page = Math.min(Math.max(1, tablePageMap[key] ?? 1), totalPages);
+    const startIndex = items.length === 0 ? 0 : (page - 1) * effectiveSize;
+    const endIndex =
+      items.length === 0
+        ? 0
+        : pageSize === 0
+          ? items.length
+          : Math.min(items.length, startIndex + pageSize);
+    return {
+      page,
+      pageSize,
+      totalItems: items.length,
+      startIndex,
+      paginatedItems: pageSize === 0 ? items : items.slice(startIndex, endIndex),
+      onPageChange: (nextPage: number) =>
+        setTablePageMap((prev) => ({ ...prev, [key]: nextPage })),
+      onPageSizeChange: (nextSize: number) => {
+        setTablePageSizeMap((prev) => ({ ...prev, [key]: nextSize }));
+        setTablePageMap((prev) => ({ ...prev, [key]: 1 }));
+      },
+    };
+  };
 
   // Monthly Ledger Analytics (matching mobile ReportsScreen Monthly category)
   const monthlyAnalytics = useMemo(() => {
@@ -520,9 +550,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     if (rows.length === 0) {
       return <p className="py-8 text-center text-sm text-black">{emptyLabel}</p>;
     }
+    const groupedPage = paginateRows(rows, `grouped_${selectedCategory}`);
     return (
-      <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200">
-        <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="max-h-[72dvh] overflow-auto">
+          <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
           <thead>
             <tr className="bg-slate-50 text-xs font-semibold text-black">
               <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap shadow-[3px_0_6px_rgba(7,14,26,0.45)]">
@@ -554,7 +586,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </tr>
           </thead>
           <tbody>
-            {rows.map((grp, idx) => {
+            {groupedPage.paginatedItems.map((grp, idx) => {
               const isOpen = Boolean(expandedGroupKeys[grp.key]);
               const depotIdx =
                 depotIndexMap.get(grp.key.trim().toLowerCase()) ??
@@ -837,6 +869,14 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
             </tfoot>
           )}
         </table>
+        </div>
+        <TablePaginationBar
+          totalItems={groupedPage.totalItems}
+          page={groupedPage.page}
+          pageSize={groupedPage.pageSize}
+          onPageChange={groupedPage.onPageChange}
+          onPageSizeChange={groupedPage.onPageSizeChange}
+        />
       </div>
     );
   };
@@ -1033,8 +1073,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
               </div>
               {mpoReport.items.length === 0 ? (
                 <p className="py-8 text-center text-sm text-black">No MPO records found.</p>
-              ) : (
-                <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200">
+              ) : (() => {
+                const mpoPage = paginateRows(mpoReport.items, 'mpo_wise');
+                return (
+                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <div className="max-h-[72dvh] overflow-auto">
                   <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -1049,7 +1092,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {mpoReport.items.map((row) => {
+                      {mpoPage.paginatedItems.map((row) => {
                         const roleStyle = getRoleRowStyle(row.designation);
                         const isLeaderTier =
                           roleStyle.tier === 'AM' ||
@@ -1151,8 +1194,17 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       </tr>
                     </tfoot>
                   </table>
+                  </div>
+                  <TablePaginationBar
+                    totalItems={mpoPage.totalItems}
+                    page={mpoPage.page}
+                    pageSize={mpoPage.pageSize}
+                    onPageChange={mpoPage.onPageChange}
+                    onPageSizeChange={mpoPage.onPageSizeChange}
+                  />
                 </div>
-              )}
+                );
+              })()}
             </div>
           )}
 
@@ -1322,8 +1374,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                 <p className="py-8 text-center text-sm text-black">
                   No DA / Distribution members found. Add a DA member under Settings → Distribution Member.
                 </p>
-              ) : (
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
+              ) : (() => {
+                const daPage = paginateRows(daSummaries, 'da_commission');
+                return (
+                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-slate-50 text-xs font-semibold text-black">
@@ -1335,7 +1390,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {daSummaries.map((da) => {
+                      {daPage.paginatedItems.map((da) => {
                         const isDa =
                           isDaDesignation(da.daMember.designation) ||
                           isDaDesignation(da.daMember.role);
@@ -1361,8 +1416,17 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       })}
                     </tbody>
                   </table>
+                  </div>
+                  <TablePaginationBar
+                    totalItems={daPage.totalItems}
+                    page={daPage.page}
+                    pageSize={daPage.pageSize}
+                    onPageChange={daPage.onPageChange}
+                    onPageSizeChange={daPage.onPageSizeChange}
+                  />
                 </div>
-              )}
+                );
+              })()}
             </div>
           )}
 
@@ -1395,7 +1459,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                       </select>
                     )}
                   </div>
-                  <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
+                  {(() => {
+                    const salesPage = paginateRows(monthlyAnalytics.scopedSales, 'sales_sheet');
+                    return (
+                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    <div className="max-h-[72dvh] overflow-auto bg-slate-50">
                     <table className="w-full border-separate border-spacing-0 text-left text-xs">
                       <thead>
                         <tr className="bg-sky-50 text-black font-bold">
@@ -1413,7 +1481,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {monthlyAnalytics.scopedSales.map((s, idx) => {
+                        {salesPage.paginatedItems.map((s, idx) => {
                           const roleStyle = getRoleRowStyle(s.designation);
                           const isLeaderTier =
                             roleStyle.tier === 'AM' ||
@@ -1425,7 +1493,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                               <td
                                 className={`border-b border-r border-slate-200 px-2.5 py-2 text-center font-mono-num text-black whitespace-nowrap ${roleStyle.firstCellBorderClass}`}
                               >
-                                {idx + 1}
+                                {salesPage.startIndex + idx + 1}
                               </td>
                               {scope === 'all_time' && (
                                 <td className="border-b border-r border-slate-200 px-3 py-2 font-mono-num text-black whitespace-nowrap">
@@ -1492,7 +1560,17 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
                         </tr>
                       </tfoot>
                     </table>
-                  </div>
+                    </div>
+                    <TablePaginationBar
+                      totalItems={salesPage.totalItems}
+                      page={salesPage.page}
+                      pageSize={salesPage.pageSize}
+                      onPageChange={salesPage.onPageChange}
+                      onPageSizeChange={salesPage.onPageSizeChange}
+                    />
+                    </div>
+                    );
+                  })()}
                 </>
               )}
             </div>

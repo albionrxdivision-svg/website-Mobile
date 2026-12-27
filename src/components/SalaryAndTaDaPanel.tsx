@@ -34,6 +34,7 @@ import {
 } from '../utils/depotCalculators';
 import { scanSalarySheetFileWithMeta } from '../utils/salarySheetParser';
 import { scanTaDaSheetFile } from '../utils/tadaSheetParser';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 type PaymentStatus = 'Paid' | 'Pending';
 
@@ -566,6 +567,11 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
       })
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
   }, [taDas, activeMonth, statusFilter, searchQuery]);
+
+  const tadaPagination = useTablePagination(filteredTaDas, 20);
+  const [depotPageMap, setDepotPageMap] = useState<Record<string, number>>({});
+  const [depotPageSizeMap, setDepotPageSizeMap] = useState<Record<string, number>>({});
+
 
   const salaryTotals = useMemo(
     () =>
@@ -1605,7 +1611,20 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               <span className="font-semibold text-blue-700">+ Add Salary</span> to add rows.
             </div>
           ) : (
-            salaryDepotGroups.map((group) => (
+            salaryDepotGroups.map((group) => {
+              const gPageSize = depotPageSizeMap[group.key] ?? 20;
+              const gEffSize = gPageSize > 0 ? gPageSize : Math.max(group.rows.length, 1);
+              const gTotalPages = Math.max(1, Math.ceil(group.rows.length / gEffSize));
+              const gPage = Math.min(Math.max(1, depotPageMap[group.key] ?? 1), gTotalPages);
+              const gStart = group.rows.length === 0 ? 0 : (gPage - 1) * gEffSize;
+              const gEnd =
+                group.rows.length === 0
+                  ? 0
+                  : gPageSize === 0
+                    ? group.rows.length
+                    : Math.min(group.rows.length, gStart + gPageSize);
+              const gVisibleRows = gPageSize === 0 ? group.rows : group.rows.slice(gStart, gEnd);
+              return (
               <section
                 key={group.key}
                 className="rounded-lg border border-slate-200 bg-white overflow-hidden"
@@ -1676,7 +1695,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {group.rows.map((rec, idx) => (
+                      {gVisibleRows.map((rec, idx) => (
                         <tr
                           key={rec.id}
                           className={
@@ -1686,7 +1705,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                           }
                         >
                           <td className="border-b border-r border-slate-200 px-2 py-2 text-center font-mono-num">
-                            {idx + 1}
+                            {gStart + idx + 1}
                           </td>
                           <td
                             className={`border-b border-r border-slate-200 px-2 py-1.5 font-mono-num whitespace-nowrap ${
@@ -1836,8 +1855,20 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                     </tfoot>
                   </table>
                 </div>
+                <TablePaginationBar
+                  totalItems={group.rows.length}
+                  page={gPage}
+                  pageSize={gPageSize}
+                  onPageChange={(nextPage) =>
+                    setDepotPageMap((prev) => ({ ...prev, [group.key]: nextPage }))
+                  }
+                  onPageSizeChange={(nextSize) => {
+                    setDepotPageSizeMap((prev) => ({ ...prev, [group.key]: nextSize }));
+                    setDepotPageMap((prev) => ({ ...prev, [group.key]: 1 }));
+                  }}
+                />
               </section>
-            ))
+            );})
           )}
 
           {/* Combined Grand Total across visible depots when multiple depots are shown */}
@@ -1857,7 +1888,8 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
           )}
         </div>
       ) : (
-      <div className="max-h-[calc(100dvh-265px)] min-h-[260px] overflow-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="max-h-[calc(100dvh-265px)] min-h-[260px] overflow-auto">
           <table className="w-full border-separate border-spacing-0 text-left text-xs">
             <thead>
               <tr className="bg-sky-50 text-black font-bold">
@@ -1914,7 +1946,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredTaDas.map((rec, idx) => (
+                tadaPagination.paginatedItems.map((rec, idx) => (
                   <tr
                     key={rec.id}
                     className={
@@ -1924,7 +1956,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                     }
                   >
                     <td className="border-b border-r border-slate-200 px-2 py-2 text-center font-mono-num">
-                      {idx + 1}
+                      {tadaPagination.startIndex + idx + 1}
                     </td>
                     <td className="border-b border-r border-slate-200 px-2.5 py-2 font-mono-num whitespace-nowrap">
                       {rec.date}
@@ -2079,6 +2111,14 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               </tfoot>
             )}
           </table>
+        </div>
+        <TablePaginationBar
+          totalItems={tadaPagination.totalItems}
+          page={tadaPagination.page}
+          pageSize={tadaPagination.pageSize}
+          onPageChange={tadaPagination.setPage}
+          onPageSizeChange={tadaPagination.setPageSize}
+        />
       </div>
       )}
 

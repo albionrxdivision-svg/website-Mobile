@@ -21,6 +21,7 @@ import {
   todayIso,
 } from '../utils/depotCalculators';
 import { getDepotVisualTheme } from '../utils/depotThemes';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 interface OverviewTabProps {
   members: Member[];
@@ -330,6 +331,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     };
   }, [transactions, submissions, today]);
 
+  const depotCardsPagination = useTablePagination(depotWiseRows, 20);
+  const pendingPagination = useTablePagination(todayStats.pendingList, 20);
+
   return (
     <div className="w-full space-y-4">
       {/* Top Overview KPI Cards: Monthly Sales, Deposit, Dues */}
@@ -550,8 +554,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </button>
           </div>
         ) : (
+          <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 p-2 sm:p-3 bg-slate-50/70">
-            {depotWiseRows.map((row, idx) => {
+            {depotCardsPagination.paginatedItems.map((row, idx) => {
               const theme = getDepotVisualTheme(row.key, idx);
               const isSelected = activeDepotRow?.key === row.key;
               return (
@@ -622,6 +627,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               );
             })}
           </div>
+          <TablePaginationBar
+            totalItems={depotCardsPagination.totalItems}
+            page={depotCardsPagination.page}
+            pageSize={depotCardsPagination.pageSize}
+            onPageChange={depotCardsPagination.setPage}
+            onPageSizeChange={depotCardsPagination.setPageSize}
+          />
+          </>
         )}
       </section>
 
@@ -665,7 +678,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </p>
             </div>
             <div className="mt-2 divide-y divide-amber-200">
-              {todayStats.pendingList.map((dep) => (
+              {pendingPagination.paginatedItems.map((dep) => (
                 <div
                   key={dep.id}
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-2 text-xs"
@@ -706,6 +719,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 </div>
               ))}
             </div>
+            <TablePaginationBar
+              totalItems={pendingPagination.totalItems}
+              page={pendingPagination.page}
+              pageSize={pendingPagination.pageSize}
+              onPageChange={pendingPagination.setPage}
+              onPageSizeChange={pendingPagination.setPageSize}
+              className="mt-2 -mx-3 -mb-3 sm:-mx-4 rounded-b-xl"
+            />
           </div>
         )}
       </section>

@@ -10,6 +10,7 @@ import {
 import { DEPOT_STOCK_PRODUCTS } from '../data/depotStockCatalog';
 import { readSpreadsheetRows } from '../utils/memberSheetParser';
 import { emitActivitySms } from '../utils/adminPermission';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 export interface ProductPriceEntry {
   tp: number;
@@ -173,6 +174,9 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
       ).length,
     [rows]
   );
+
+  const pagination = useTablePagination(rows, 20);
+
 
   const startEdit = (sl: number) => {
     const current = prices[String(sl)] || { tp: 0, vat: 0, tpVat: 0, mrp: 0 };
@@ -511,7 +515,7 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
                   </td>
                 </tr>
               ) : (
-                rows.map(({ product, entry }, idx) => {
+                pagination.paginatedItems.map(({ product, entry }, idx) => {
                   const isEditing = editingSl === product.sl;
                   return (
                     <tr
@@ -671,10 +675,19 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="sticky bottom-[60px] md:bottom-0 z-20 flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
-          <span>
-            Total Priced Products: {filledCount} / {rows.length}
-          </span>
+        <div className="sticky bottom-[60px] md:bottom-0 z-20 border-t border-slate-200 bg-white shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
+          <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
+            <span>
+              Total Priced Products: {filledCount} / {rows.length}
+            </span>
+          </div>
+          <TablePaginationBar
+            totalItems={pagination.totalItems}
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         </div>
       </div>
     </div>

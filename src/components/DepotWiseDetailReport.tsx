@@ -23,6 +23,7 @@ import {
   ReportScope,
   TakaJomaStatus,
 } from '../types/depot';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 import {
   buildDepotDetailReport,
   isAmDesignation,
@@ -548,6 +549,10 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
     [filteredLogRows]
   );
 
+  const sheetRowsPagination = useTablePagination(filteredRows, 20);
+  const logRowsPagination = useTablePagination(filteredLogRows, 20);
+
+
   const hasActiveLogFilter = logProfileFilter !== 'ALL';
 
   const startEditLogRow = (entry: (typeof filteredLogRows)[number]) => {
@@ -1004,7 +1009,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredRows.map((row) => {
+                    {sheetRowsPagination.paginatedItems.map((row) => {
                       const isAreaSub = row.rowKind === 'area_subtotal';
                       const isRegionSub = row.rowKind === 'region_subtotal';
                       const isDepotLeader =
@@ -1219,6 +1224,13 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                   </tfoot>
                 </table>
               </div>
+              <TablePaginationBar
+                totalItems={sheetRowsPagination.totalItems}
+                page={sheetRowsPagination.page}
+                pageSize={sheetRowsPagination.pageSize}
+                onPageChange={sheetRowsPagination.setPage}
+                onPageSizeChange={sheetRowsPagination.setPageSize}
+              />
             </div>
           )}
 
@@ -1336,7 +1348,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                   </thead>
 
                   <tbody>
-                    {filteredRows.map((row) => {
+                    {sheetRowsPagination.paginatedItems.map((row) => {
                       const isAreaSub = row.rowKind === 'area_subtotal';
                       const isRegionSub = row.rowKind === 'region_subtotal';
                       const isDepotLeader =
@@ -1533,6 +1545,13 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                   </tfoot>
                 </table>
               </div>
+              <TablePaginationBar
+                totalItems={sheetRowsPagination.totalItems}
+                page={sheetRowsPagination.page}
+                pageSize={sheetRowsPagination.pageSize}
+                onPageChange={sheetRowsPagination.setPage}
+                onPageSizeChange={sheetRowsPagination.setPageSize}
+              />
             </div>
           )}
 
@@ -1663,7 +1682,7 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredLogRows.map((entry, idx) => {
+                      logRowsPagination.paginatedItems.map((entry, idx) => {
                         const bandClass = logBandColors[entry.bandIndex % logBandColors.length];
                         const isEditingRow = editingLogId === entry.id && logDraft !== null;
                         const isNewDateGroup = entry.showDateLabel && idx > 0;
@@ -1904,6 +1923,13 @@ export const DepotWiseDetailReport: React.FC<DepotWiseDetailReportProps> = ({
                   </tfoot>
                 </table>
               </div>
+              <TablePaginationBar
+                totalItems={logRowsPagination.totalItems}
+                page={logRowsPagination.page}
+                pageSize={logRowsPagination.pageSize}
+                onPageChange={logRowsPagination.setPage}
+                onPageSizeChange={logRowsPagination.setPageSize}
+              />
             </div>
           )}
         </>

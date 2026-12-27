@@ -32,6 +32,7 @@ import {
   MPO_RETURNS_UPDATED_EVENT,
   writeMpoReturnSyncSnapshot,
 } from '../utils/mpoReturnMarketSync';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 import {
   BizMotionStockModal,
   BizMotionTargetField,
@@ -1625,6 +1626,9 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
     });
   }, [report.rows, productPrices, manualValueSet]);
 
+  const pagination = useTablePagination(computedRows, 20);
+
+
   const grandTotals = useMemo(() => {
     const sum: DepotStockRowValues & { totalNet: number; diff: number; physicalDiff: number } = {
       ...EMPTY_STOCK_ROW_VALUES,
@@ -2088,7 +2092,7 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               <StockTableHeadRows />
             </thead>
             <tbody>
-              {computedRows.map(({ product, values, metrics }) => (
+              {pagination.paginatedItems.map(({ product, values, metrics }) => (
                 <tr key={product.sl} className="group hover:bg-slate-50">
                   <td className="sticky left-0 z-10 bg-white border-b border-r border-slate-700 px-1 py-0.5 text-center font-mono-num text-black">
                     {product.sl}
@@ -2254,6 +2258,14 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
               </tfoot>
             </table>
           </div>
+          <TablePaginationBar
+            totalItems={pagination.totalItems}
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+            className="border-x border-b border-slate-300"
+          />
         </div>
 
         {/* Attachment Notes & Signatures Centered Beside It */}

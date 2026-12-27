@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AuthorizedDomainAlert } from './AuthorizedDomainAlert';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 import {
   DepotAppState,
   DepotNetSummary,
@@ -390,6 +391,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     });
   }, [daSummaries, distSearch]);
 
+  const daPagination = useTablePagination(filteredDaSummaries, 20);
+
+
   const allScopedItems = useMemo(
     () =>
       buildScopedMemberSummaries(
@@ -539,6 +543,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       matchesSalesDepotAndSearch(s, effectiveSalesDepotFilter, q)
     );
   }, [visibleAllScopedSales, effectiveSalesDepotFilter, salesSearch]);
+
+  const membersPagination = useTablePagination(filteredSalesMembers, 20);
+  const salesUploadPagination = useTablePagination(enrichedScopedSales, 20);
+
 
   const salesTotals = useMemo(() => {
     const q = salesSearch.trim().toLowerCase();
@@ -1395,6 +1403,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               {filteredSalesMembers.length === 0 ? (
                 <p className="py-6 text-center text-sm text-black">No members found.</p>
               ) : (
+                <>
                 <div className="max-h-[72dvh] overflow-auto rounded-lg border border-slate-200 bg-slate-50">
                   <table className="w-full border-separate border-spacing-0 text-left text-xs">
                     <thead>
@@ -1425,7 +1434,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredSalesMembers.map((m, idx) => {
+                      {membersPagination.paginatedItems.map((m, idx) => {
                         const isActive = m.active ?? m.isActive ?? true;
                         const hasCustomPass =
                           Boolean(m.passwordHash) && m.isDefaultPassword === false;
@@ -1452,7 +1461,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                             <td
                               className={`sticky left-0 z-10 w-[40px] min-w-[40px] max-w-[40px] sm:w-[48px] sm:min-w-[48px] sm:max-w-[48px] border-b border-r border-slate-200 px-1.5 sm:px-2.5 py-2 text-center font-mono-num text-black whitespace-nowrap transition-colors ${stickyCellBgClass} ${roleStyle.firstCellBorderClass}`}
                             >
-                              {idx + 1}
+                              {membersPagination.startIndex + idx + 1}
                             </td>
                             <td
                               title={m.code || '-'}
@@ -1571,6 +1580,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     </tbody>
                   </table>
                 </div>
+                <TablePaginationBar
+                  totalItems={membersPagination.totalItems}
+                  page={membersPagination.page}
+                  pageSize={membersPagination.pageSize}
+                  onPageChange={membersPagination.setPage}
+                  onPageSizeChange={membersPagination.setPageSize}
+                />
+                </>
               )}
             </section>
           </div>
@@ -1725,7 +1742,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 </p>
               ) : (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 divide-y divide-slate-200 overflow-hidden">
-                  {filteredDaSummaries.map((da, idx) => {
+                  {daPagination.paginatedItems.map((da, idx) => {
                     const isActive = da.daMember.active ?? da.daMember.isActive ?? true;
                     const isDa =
                       isDaDesignation(da.daMember.designation) ||
@@ -1738,7 +1755,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                         <div className="min-w-0 space-y-0.5">
                           <p className="text-sm font-semibold text-black">
                             <span className="font-mono-num text-xs text-black mr-1.5">
-                              #{idx + 1}
+                              #{daPagination.startIndex + idx + 1}
                             </span>
                             {da.daMember.name}{' '}
                             <span className="font-mono-num text-xs text-black">
@@ -1808,6 +1825,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       </div>
                     );
                   })}
+                  <TablePaginationBar
+                    totalItems={daPagination.totalItems}
+                    page={daPagination.page}
+                    pageSize={daPagination.pageSize}
+                    onPageChange={daPagination.setPage}
+                    onPageSizeChange={daPagination.setPageSize}
+                  />
                 </div>
               )}
             </section>
@@ -2116,6 +2140,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   No monthly sales uploaded for {scope === 'selected_month' ? formatDisplayMonth(activeSalesMonth) : 'this period'} yet.
                 </p>
               ) : (
+                <>
                 <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
@@ -2150,7 +2175,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {enrichedScopedSales.map((s, idx) => {
+                      {salesUploadPagination.paginatedItems.map((s, idx) => {
                         const roleStyle = getRoleRowStyle(s.designation);
                         const isLeaderTier =
                           roleStyle.tier === 'AM' ||
@@ -2394,6 +2419,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     </tfoot>
                   </table>
                 </div>
+                <TablePaginationBar
+                  totalItems={salesUploadPagination.totalItems}
+                  page={salesUploadPagination.page}
+                  pageSize={salesUploadPagination.pageSize}
+                  onPageChange={salesUploadPagination.setPage}
+                  onPageSizeChange={salesUploadPagination.setPageSize}
+                />
+                </>
               )}
             </section>
           </div>

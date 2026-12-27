@@ -20,6 +20,7 @@ import {
   matchBizMotionTableRows,
   StockUploadPatch,
 } from '../utils/stockSheetParser';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 
 export type SoftwareStockApplyMode = 'replace' | 'add';
 export type BizMotionTargetField =
@@ -187,6 +188,17 @@ export const BizMotionStockModal: React.FC<BizMotionStockModalProps> = ({
     includeIn,
     includeOut,
   ]);
+
+  const depotStockMatches = useMemo(
+    () => depotStockResult?.matches ?? [],
+    [depotStockResult]
+  );
+  const movementMatches = useMemo(
+    () => movementResult?.matches ?? [],
+    [movementResult]
+  );
+  const depotStockPagination = useTablePagination(depotStockMatches, 20);
+  const movementPagination = useTablePagination(movementMatches, 20);
 
   const activeMovementFields = useMemo(() => {
     const list: string[] = [];
@@ -709,50 +721,60 @@ export const BizMotionStockModal: React.FC<BizMotionStockModalProps> = ({
               )}
 
               {depotStockResult.matches.length > 0 ? (
-                <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200">
-                  <table className="w-full border-collapse text-[11px]">
-                    <thead className="sticky top-0 bg-slate-100 text-left text-[10px] font-bold uppercase text-slate-700">
-                      <tr>
-                        <th className="border-b border-slate-200 px-2.5 py-1.5">Code</th>
-                        <th className="border-b border-slate-200 px-2.5 py-1.5">Product</th>
-                        <th className="border-b border-slate-200 px-2 py-1.5 text-right">Current</th>
-                        <th className="border-b border-slate-200 px-2 py-1.5 text-right">
-                          BizMotion
-                        </th>
-                        <th className="border-b border-slate-200 px-2.5 py-1.5 text-right">
-                          New Qty
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {depotStockResult.matches.map((m) => {
-                        const prev = Number(currentRows[String(m.sl)]?.[targetField] ?? 0);
-                        const nextQty =
-                          applyMode === 'replace'
-                            ? m.qty
-                            : Math.round((prev + m.qty) * 100) / 100;
-                        return (
-                          <tr key={m.sl} className="border-b border-slate-100 hover:bg-slate-50">
-                            <td className="px-2.5 py-1 font-mono font-semibold text-black whitespace-nowrap">
-                              {m.code}
-                            </td>
-                            <td className="px-2.5 py-1 text-slate-800 truncate max-w-[200px]">
-                              {m.name}
-                            </td>
-                            <td className="px-2 py-1 text-right font-mono-num text-slate-600 tabular-nums">
-                              {fmtNum(prev)}
-                            </td>
-                            <td className="px-2 py-1 text-right font-mono-num font-semibold text-sky-700 tabular-nums">
-                              {fmtNum(m.qty)}
-                            </td>
-                            <td className="px-2.5 py-1 text-right font-mono-num font-bold text-emerald-700 tabular-nums">
-                              {fmtNum(nextQty)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="overflow-hidden rounded-lg border border-slate-200">
+                  <div className="max-h-56 overflow-y-auto">
+                    <table className="w-full border-collapse text-[11px]">
+                      <thead className="sticky top-0 bg-slate-100 text-left text-[10px] font-bold uppercase text-slate-700">
+                        <tr>
+                          <th className="border-b border-slate-200 px-2.5 py-1.5">Code</th>
+                          <th className="border-b border-slate-200 px-2.5 py-1.5">Product</th>
+                          <th className="border-b border-slate-200 px-2 py-1.5 text-right">Current</th>
+                          <th className="border-b border-slate-200 px-2 py-1.5 text-right">
+                            BizMotion
+                          </th>
+                          <th className="border-b border-slate-200 px-2.5 py-1.5 text-right">
+                            New Qty
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {depotStockPagination.paginatedItems.map((m) => {
+                          const prev = Number(currentRows[String(m.sl)]?.[targetField] ?? 0);
+                          const nextQty =
+                            applyMode === 'replace'
+                              ? m.qty
+                              : Math.round((prev + m.qty) * 100) / 100;
+                          return (
+                            <tr key={m.sl} className="border-b border-slate-100 hover:bg-slate-50">
+                              <td className="px-2.5 py-1 font-mono font-semibold text-black whitespace-nowrap">
+                                {m.code}
+                              </td>
+                              <td className="px-2.5 py-1 text-slate-800 truncate max-w-[200px]">
+                                {m.name}
+                              </td>
+                              <td className="px-2 py-1 text-right font-mono-num text-slate-600 tabular-nums">
+                                {fmtNum(prev)}
+                              </td>
+                              <td className="px-2 py-1 text-right font-mono-num font-semibold text-sky-700 tabular-nums">
+                                {fmtNum(m.qty)}
+                              </td>
+                              <td className="px-2.5 py-1 text-right font-mono-num font-bold text-emerald-700 tabular-nums">
+                                {fmtNum(nextQty)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePaginationBar
+                    totalItems={depotStockPagination.totalItems}
+                    page={depotStockPagination.page}
+                    pageSize={depotStockPagination.pageSize}
+                    onPageChange={depotStockPagination.setPage}
+                    onPageSizeChange={depotStockPagination.setPageSize}
+                    className="rounded-b-lg"
+                  />
                 </div>
               ) : (
                 qtyCol >= 0 && (
@@ -826,57 +848,67 @@ export const BizMotionStockModal: React.FC<BizMotionStockModalProps> = ({
               )}
 
               {movementResult.matches.length > 0 ? (
-                <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200">
-                  <table className="w-full border-collapse text-[11px]">
-                    <thead className="sticky top-0 bg-slate-100 text-left text-[10px] font-bold uppercase text-slate-700">
-                      <tr>
-                        <th className="border-b border-slate-200 px-2.5 py-1.5">Code</th>
-                        <th className="border-b border-slate-200 px-2.5 py-1.5">Product</th>
-                        {includeOpening && openingCol >= 0 && (
-                          <th className="border-b border-slate-200 px-2 py-1.5 text-right">
-                            Opening
-                          </th>
-                        )}
-                        {includeIn && inCol >= 0 && (
-                          <th className="border-b border-slate-200 px-2 py-1.5 text-right">
-                            In (Factory)
-                          </th>
-                        )}
-                        {includeOut && outCol >= 0 && (
-                          <th className="border-b border-slate-200 px-2.5 py-1.5 text-right">
-                            Out (Sales)
-                          </th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {movementResult.matches.map((m) => (
-                        <tr key={m.sl} className="border-b border-slate-100 hover:bg-slate-50">
-                          <td className="px-2.5 py-1 font-mono font-semibold text-black whitespace-nowrap">
-                            {m.code}
-                          </td>
-                          <td className="px-2.5 py-1 text-slate-800 truncate max-w-[180px]">
-                            {m.name}
-                          </td>
+                <div className="overflow-hidden rounded-lg border border-slate-200">
+                  <div className="max-h-56 overflow-y-auto">
+                    <table className="w-full border-collapse text-[11px]">
+                      <thead className="sticky top-0 bg-slate-100 text-left text-[10px] font-bold uppercase text-slate-700">
+                        <tr>
+                          <th className="border-b border-slate-200 px-2.5 py-1.5">Code</th>
+                          <th className="border-b border-slate-200 px-2.5 py-1.5">Product</th>
                           {includeOpening && openingCol >= 0 && (
-                            <td className="px-2 py-1 text-right font-mono-num text-black tabular-nums">
-                              {fmtNum(m.openingQty)}
-                            </td>
+                            <th className="border-b border-slate-200 px-2 py-1.5 text-right">
+                              Opening
+                            </th>
                           )}
                           {includeIn && inCol >= 0 && (
-                            <td className="px-2 py-1 text-right font-mono-num font-semibold text-sky-700 tabular-nums">
-                              {fmtNum(m.inQty)}
-                            </td>
+                            <th className="border-b border-slate-200 px-2 py-1.5 text-right">
+                              In (Factory)
+                            </th>
                           )}
                           {includeOut && outCol >= 0 && (
-                            <td className="px-2.5 py-1 text-right font-mono-num font-bold text-emerald-700 tabular-nums">
-                              {fmtNum(m.outQty)}
-                            </td>
+                            <th className="border-b border-slate-200 px-2.5 py-1.5 text-right">
+                              Out (Sales)
+                            </th>
                           )}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {movementPagination.paginatedItems.map((m) => (
+                          <tr key={m.sl} className="border-b border-slate-100 hover:bg-slate-50">
+                            <td className="px-2.5 py-1 font-mono font-semibold text-black whitespace-nowrap">
+                              {m.code}
+                            </td>
+                            <td className="px-2.5 py-1 text-slate-800 truncate max-w-[180px]">
+                              {m.name}
+                            </td>
+                            {includeOpening && openingCol >= 0 && (
+                              <td className="px-2 py-1 text-right font-mono-num text-black tabular-nums">
+                                {fmtNum(m.openingQty)}
+                              </td>
+                            )}
+                            {includeIn && inCol >= 0 && (
+                              <td className="px-2 py-1 text-right font-mono-num font-semibold text-sky-700 tabular-nums">
+                                {fmtNum(m.inQty)}
+                              </td>
+                            )}
+                            {includeOut && outCol >= 0 && (
+                              <td className="px-2.5 py-1 text-right font-mono-num font-bold text-emerald-700 tabular-nums">
+                                {fmtNum(m.outQty)}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePaginationBar
+                    totalItems={movementPagination.totalItems}
+                    page={movementPagination.page}
+                    pageSize={movementPagination.pageSize}
+                    onPageChange={movementPagination.setPage}
+                    onPageSizeChange={movementPagination.setPageSize}
+                    className="rounded-b-lg"
+                  />
                 </div>
               ) : (
                 activeMovementFields.length > 0 && (

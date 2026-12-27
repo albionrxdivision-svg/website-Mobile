@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { Member, MemberTakaJoma, MonthlySalesRecord } from '../types/depot';
+import { TablePaginationBar, useTablePagination } from './TablePaginationBar';
 import {
   currentYearMonth,
   formatDisplayDate,
@@ -1293,6 +1294,10 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
       });
   }, [monthSubmissions, weeks, effectiveWeek, memberByCode, memberByName, depotFilter, roleFilter, searchNorm]);
 
+  const groupedPagination = useTablePagination(groupedRows, 20);
+  const weekDetailPagination = useTablePagination(weekFilteredSubs, 20);
+
+
   const activeKpi = useMemo(() => {
     if (effectiveWeek === 'ALL') {
       const pendingTotal = pendingInMonth.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
@@ -1932,6 +1937,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
               )}
             </div>
           ) : (
+            <>
             <div className="max-h-[calc(100dvh-215px)] md:max-h-[calc(100dvh-140px)] min-h-[280px] overflow-auto">
               <table className="w-full border-separate border-spacing-0 text-xs">
                 <thead>
@@ -1983,7 +1989,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {groupedRows.map((row) => {
+                  {groupedPagination.paginatedItems.map((row) => {
                     if (row.rowKind === 'depot_subtotal') {
                       const isNamedLeader = row.roleKey !== 'OTHER';
                       const style = ROLE_STYLES[row.roleKey];
@@ -2202,6 +2208,14 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                 </tfoot>
               </table>
             </div>
+            <TablePaginationBar
+              totalItems={groupedPagination.totalItems}
+              page={groupedPagination.page}
+              pageSize={groupedPagination.pageSize}
+              onPageChange={groupedPagination.setPage}
+              onPageSizeChange={groupedPagination.setPageSize}
+            />
+            </>
           )
         ) : weekFilteredSubs.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
@@ -2218,6 +2232,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             </button>
           </div>
         ) : (
+          <>
           <div className="max-h-[calc(100dvh-215px)] md:max-h-[calc(100dvh-140px)] min-h-[280px] overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-xs">
               <thead>
@@ -2252,7 +2267,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {weekFilteredSubs.map((s) => {
+                {weekDetailPagination.paginatedItems.map((s) => {
                   const style = ROLE_STYLES[s.roleKey];
                   return (
                     <tr key={s.id} className={style.trClass}>
@@ -2316,6 +2331,14 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
               </tfoot>
             </table>
           </div>
+          <TablePaginationBar
+            totalItems={weekDetailPagination.totalItems}
+            page={weekDetailPagination.page}
+            pageSize={weekDetailPagination.pageSize}
+            onPageChange={weekDetailPagination.setPage}
+            onPageSizeChange={weekDetailPagination.setPageSize}
+          />
+          </>
         )}
       </div>
     </div>
