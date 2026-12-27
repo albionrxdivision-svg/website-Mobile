@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://albionrxdivision-svg.github.io/website-Mobile/sitemap.xml

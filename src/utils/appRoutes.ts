@@ -307,6 +307,25 @@ export function syncBrowserUrl(state: RouteState, mode: 'push' | 'replace' = 'pu
   const targetPath = buildRoutePath(state);
   document.title = buildPageTitle(state);
 
+  const canonicalUrl = getCanonicalPageUrl(state);
+  if (canonicalUrl && /^https?:\/\//i.test(canonicalUrl)) {
+    let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.setAttribute('href', canonicalUrl);
+
+    let ogUrlMeta = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (!ogUrlMeta) {
+      ogUrlMeta = document.createElement('meta');
+      ogUrlMeta.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrlMeta);
+    }
+    ogUrlMeta.setAttribute('content', canonicalUrl);
+  }
+
   const params = new URLSearchParams(window.location.search);
   params.delete('open_settings');
   stripTrackingParams(params);

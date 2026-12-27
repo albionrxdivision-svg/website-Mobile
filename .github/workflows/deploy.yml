@@ -84,6 +84,7 @@ jobs:
           CFG_OUTCOME: ${{ steps.pages_setup.outcome }}
           CFG_BASE_URL: ${{ steps.pages_setup.outputs.base_url }}
           CFG_BASE_PATH: ${{ steps.pages_setup.outputs.base_path }}
+          RAW_CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN }}
         run: |
           OWNER="${{ github.repository_owner }}"
           REPO="${{ github.event.repository.name }}"
@@ -91,7 +92,20 @@ jobs:
           REF_NAME="${{ github.ref_name }}"
           API_PAGES="${{ github.api_url }}/repos/${{ github.repository }}/pages"
 
-          if [ -n "$CFG_BASE_URL" ]; then
+          CUSTOM_DOMAIN_CLEAN="$(printf '%s' "${RAW_CUSTOM_DOMAIN:-}" | tr -d '[:space:]' | sed -E 's#^https?://##; s#/.*$##' | tr '[:upper:]' '[:lower:]')"
+          USE_CUSTOM_DOMAIN=""
+          if [ -n "$CUSTOM_DOMAIN_CLEAN" ]; then
+            if printf '%s' "$CUSTOM_DOMAIN_CLEAN" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'; then
+              USE_CUSTOM_DOMAIN="$CUSTOM_DOMAIN_CLEAN"
+            else
+              echo "::warning::CUSTOM_DOMAIN '$CUSTOM_DOMAIN_CLEAN' is invalid (underscores '_' are not allowed in DNS domains). Use a hyphenated domain such as 'rangpur-depot.com'."
+            fi
+          fi
+
+          if [ -n "$USE_CUSTOM_DOMAIN" ]; then
+            BASE_PATH="/"
+            SITE_URL="https://${USE_CUSTOM_DOMAIN}/"
+          elif [ -n "$CFG_BASE_URL" ]; then
             SITE_URL="${CFG_BASE_URL%/}/"
             if [ -n "$CFG_BASE_PATH" ]; then
               BASE_PATH="/${CFG_BASE_PATH#/}"
@@ -156,6 +170,7 @@ jobs:
           echo "branch=$REF_NAME default_branch=$DEFAULT_BRANCH is_release=$IS_RELEASE pages_enabled=$PAGES_ENABLED reason=$PAGES_REASON"
           echo "base_path=$BASE_PATH" >> "$GITHUB_OUTPUT"
           echo "site_url=$SITE_URL" >> "$GITHUB_OUTPUT"
+          echo "custom_domain=$USE_CUSTOM_DOMAIN" >> "$GITHUB_OUTPUT"
           echo "is_release_branch=$IS_RELEASE" >> "$GITHUB_OUTPUT"
           echo "pages_enabled=$PAGES_ENABLED" >> "$GITHUB_OUTPUT"
           echo "pages_reason=$PAGES_REASON" >> "$GITHUB_OUTPUT"
@@ -175,11 +190,39 @@ jobs:
           GITHUB_ACTIONS: 'true'
           VITE_BASE_PATH: ${{ steps.site_meta.outputs.base_path }}
           VITE_PUBLIC_SITE_URL: ${{ steps.site_meta.outputs.site_url }}
+          CUSTOM_DOMAIN: ${{ steps.site_meta.outputs.custom_domain }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           npm run build
           rm -rf dist-pages
           cp -r dist dist-pages
+          if [ -n "$CUSTOM_DOMAIN" ]; then
+            printf '%s\n' "$CUSTOM_DOMAIN" > dist-pages/CNAME
+          fi
+          SITE_CLEAN="${VITE_PUBLIC_SITE_URL%/}/"
+          SITE_CLEAN="$SITE_CLEAN" node -e '
+            const fs = require("fs");
+            const siteUrl = (process.env.SITE_CLEAN || "").replace(/\/+$/, "") + "/";
+            for (const f of ["dist-pages/index.html"]) {
+              if (fs.existsSync(f)) {
+                const html = fs.readFileSync(f, "utf8")
+                  .replaceAll("https://albionrxdivision-svg.github.io/website-Mobile/", siteUrl);
+                fs.writeFileSync(f, html, "utf8");
+              }
+            }
+            fs.writeFileSync(
+              "dist-pages/robots.txt",
+              `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteUrl}sitemap.xml\n`,
+              "utf8"
+            );
+            const routes = ["", "dashboard", "reports/monthly", "reports/mpo-wise", "reports/depot-wise", "stock/closing-stock-monthly", "accounts"];
+            const urls = routes.map((r) => `  <url>\n    <loc>${siteUrl}${r}</loc>\n    <changefreq>daily</changefreq>\n    <priority>${r === "" ? "1.0" : "0.7"}</priority>\n  </url>`).join("\n");
+            fs.writeFileSync(
+              "dist-pages/sitemap.xml",
+              `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+              "utf8"
+            );
+          '
           cp dist-pages/index.html dist-pages/404.html
           touch dist-pages/.nojekyll
 
@@ -208,7 +251,19 @@ jobs:
           cp -r dist-pages/. zip-stage/live-page/
           cp apk-out/RangpurDepot.apk zip-stage/apk/RangpurDepot.apk
           cp apk/index.html apk/APK-LINK.txt apk/README.txt zip-stage/apk/
-          cp live-page/LIVE-PAGE-URL.txt live-page/README.txt zip-stage/live-page/
+          printf '%s\n' "${{ steps.site_meta.outputs.site_url }}" > zip-stage/live-page/LIVE-PAGE-URL.txt
+          {
+            echo "RANGPUR DEPOT — Live Page Folder"
+            echo "================================="
+            echo ""
+            echo "Live Website Link:"
+            echo "${{ steps.site_meta.outputs.site_url }}"
+            echo ""
+            echo "Custom Domain Setup (optional, e.g. rangpur-depot.com):"
+            echo "1. Underscores '_' are not allowed in public DNS domains; buy a hyphenated domain like rangpur-depot.com."
+            echo "2. Add GitHub Pages A records (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153) at your DNS provider."
+            echo "3. Set repository Variable CUSTOM_DOMAIN=rangpur-depot.com and enable Custom Domain in Settings -> Pages."
+          } > zip-stage/live-page/README.txt
           (cd zip-stage && zip -r ../apk-out/RangpurDepot-LivePage-And-APK.zip live-page apk)
 
       - name: Upload APK Artifact
