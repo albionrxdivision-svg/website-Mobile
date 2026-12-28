@@ -231,16 +231,34 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
   };
 
   return (
-    <div className="flex-1 flex flex-col">
-      <div className="border-y border-slate-200 bg-white px-3 py-3 sm:px-4 space-y-2.5">
+    <div className="w-full flex flex-col h-[calc(100dvh-112px)] md:h-[calc(100dvh-48px)] print:h-auto print:overflow-visible overflow-hidden bg-white">
+      <div className="shrink-0 z-30 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-4 space-y-2 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-black truncate">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+            <h2 className="text-base sm:text-lg font-bold text-black whitespace-nowrap shrink-0">
               {meta.title}
             </h2>
-            <p className="text-xs text-slate-600">
-              {depot} Depot · {formatMonthLabel(monthKey)} · {meta.description}
-            </p>
+
+            <div className="relative flex-1 min-w-[160px] max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search product name, code, pack..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[34px] focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none whitespace-nowrap shrink-0">
+              <input
+                type="checkbox"
+                checked={onlyNonZero}
+                onChange={(e) => setOnlyNonZero(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+              />
+              <span>Only with quantity</span>
+            </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -347,29 +365,6 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search product name, code, pack..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[36px] focus:border-sky-500 focus:outline-none"
-            />
-          </div>
-
-          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={onlyNonZero}
-              onChange={(e) => setOnlyNonZero(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
-            />
-            <span>Only with quantity</span>
-          </label>
-        </div>
-
         {statusMessage && (
           <p
             className={`rounded-md border px-3 py-1.5 text-xs font-medium ${
@@ -383,10 +378,10 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
         )}
       </div>
 
-      <div className="flex-1 flex flex-col overflow-hidden border-t border-slate-200 bg-white">
-        <div className="flex-1 min-h-[calc(100dvh-235px)] overflow-auto">
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden print:overflow-visible bg-white">
+        <div className="flex-1 min-h-0 overflow-auto print:overflow-visible">
           <table className="w-full border-separate border-spacing-0 text-xs">
-            <thead>
+            <thead className="sticky top-0 z-20 bg-sky-50">
               <tr className="bg-sky-50 text-black font-bold">
                 <th className="sticky top-0 z-20 w-[52px] bg-sky-50 border-b border-r border-slate-300 px-2 py-2.5 text-center whitespace-nowrap">
                   SL
@@ -462,7 +457,7 @@ export const StockMonthlyFieldReport: React.FC<StockMonthlyFieldReportProps> = (
           pageSize={pagination.pageSize}
           onPageChange={pagination.setPage}
           onPageSizeChange={pagination.setPageSize}
-          className="mt-auto"
+          className="shrink-0 mt-auto"
         />
       </div>
 

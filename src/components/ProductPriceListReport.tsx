@@ -402,27 +402,25 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
   };
 
   return (
-    <div className="w-full flex-1 flex flex-col bg-white">
-      <div className="sticky top-[48px] z-30 border-b border-slate-200 bg-white px-3 py-3 sm:px-4 space-y-2.5 shadow-sm">
+    <div className="w-full flex flex-col h-[calc(100dvh-112px)] md:h-[calc(100dvh-48px)] print:h-auto print:overflow-visible overflow-hidden bg-white">
+      <div className="shrink-0 z-30 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-4 space-y-2 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
             <h2 className="text-base sm:text-lg font-bold text-black whitespace-nowrap shrink-0">
               Product Price
             </h2>
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <div className="relative flex-1 min-w-[160px] max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search product name, code, pack..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[36px] focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-black min-h-[34px] focus:border-blue-500 focus:outline-none"
               />
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none mr-1">
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none whitespace-nowrap shrink-0">
               <input
                 type="checkbox"
                 checked={onlyWithPrice}
@@ -431,6 +429,9 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
               />
               <span>Only with price</span>
             </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
 
             <input
               ref={fileInputRef}
@@ -473,10 +474,10 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
         )}
       </div>
 
-      <div className="w-full flex-1 flex flex-col border-b border-slate-200 bg-white">
-        <div className="w-full flex-1 min-h-[calc(100dvh-210px)] overflow-x-auto">
+      <div className="w-full flex-1 min-h-0 flex flex-col overflow-hidden print:overflow-visible bg-white">
+        <div className="w-full flex-1 min-h-0 overflow-auto print:overflow-visible">
           <table className="w-full border-separate border-spacing-0 text-xs">
-            <thead>
+            <thead className="sticky top-0 z-20 bg-sky-50">
               <tr className="bg-sky-50 text-black font-bold">
                 <th className="sticky top-0 z-20 w-[48px] bg-sky-50 border-b border-r border-slate-300 px-2 py-2.5 text-center whitespace-nowrap">
                   SL
@@ -675,7 +676,7 @@ export const ProductPriceListReport: React.FC<ProductPriceListReportProps> = ({
             </tbody>
           </table>
         </div>
-        <div className="sticky bottom-[60px] md:bottom-0 mt-auto z-20 border-t border-slate-200 bg-white shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
+        <div className="shrink-0 mt-auto z-20 border-t border-slate-200 bg-white shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
           <div className="flex items-center justify-between bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
             <span>
               Total Priced Products: {filledCount} / {rows.length}

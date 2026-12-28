@@ -1653,9 +1653,9 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col space-y-1.5">
+    <div className="flex flex-col h-[calc(100dvh-112px)] md:h-[calc(100dvh-48px)] print:h-auto print:overflow-visible overflow-hidden space-y-1.5">
       {/* Header & Controls Bar (Frozen) */}
-      <div className="sticky top-[48px] z-30 border-y border-slate-200 bg-white px-3 py-2 sm:px-4 space-y-2 shadow-xs">
+      <div className="shrink-0 z-30 border-y border-slate-200 bg-white px-3 py-2 sm:px-4 space-y-2 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 text-black">
@@ -1867,7 +1867,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
 
       {/* Selected Week Day-by-Day Bar Breakdown */}
       {activeWeekDef && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-3.5">
           <p className="mb-2.5 text-xs font-semibold text-black">
             Daily Breakdown — {activeWeekDef.label}
           </p>
@@ -1901,7 +1901,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
       )}
 
       {/* Main Grouped Table */}
-      <div className="flex-1 flex flex-col border-y border-slate-200 bg-white overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col border-y border-slate-200 bg-white overflow-hidden print:overflow-visible">
         {effectiveWeek === 'ALL' ? (
           weeks.length === 0 || groupedRows.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
@@ -1938,9 +1938,9 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
             </div>
           ) : (
             <>
-            <div className="flex-1 min-h-[calc(100dvh-215px)] md:min-h-[calc(100dvh-175px)] overflow-auto">
+            <div className="flex-1 min-h-0 overflow-auto print:overflow-visible">
               <table className="w-full border-separate border-spacing-0 text-xs">
-                <thead>
+                <thead className="sticky top-0 z-20 bg-slate-50">
                   <tr className="bg-slate-50 text-black">
                     <th className="sticky top-0 left-0 z-30 w-[72px] min-w-[72px] max-w-[72px] bg-slate-50 border-b border-r border-slate-300 px-2 py-2 text-left whitespace-nowrap shadow-[0_1px_3px_rgba(15,23,42,0.10)]">
                       Code
@@ -2214,7 +2214,7 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
               pageSize={groupedPagination.pageSize}
               onPageChange={groupedPagination.setPage}
               onPageSizeChange={groupedPagination.setPageSize}
-              className="mt-auto"
+              className="shrink-0 mt-auto"
             />
             </>
           )
@@ -2234,9 +2234,9 @@ export const WeeklyCollectionTab: React.FC<WeeklyCollectionTabProps> = ({
           </div>
         ) : (
           <>
-          <div className="flex-1 min-h-[calc(100dvh-215px)] md:min-h-[calc(100dvh-175px)] overflow-auto">
+          <div className="flex-1 min-h-0 overflow-auto print:overflow-visible">
             <table className="w-full border-separate border-spacing-0 text-xs">
-              <thead>
+              <thead className="sticky top-0 z-20 bg-slate-50">
                 <tr className="bg-slate-50 text-black">
                   <th className="sticky top-0 left-0 z-30 bg-slate-50 border-b border-r border-slate-300 px-2.5 py-2 text-left whitespace-nowrap shadow-[2px_1px_4px_rgba(15,23,42,0.12)]">
                     Depot

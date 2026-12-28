@@ -4406,11 +4406,11 @@ export default function App() {
 
             {/* Sliding Animated Company Name in Blank Header Space */}
             <div
-              aria-label="ALBION LABORATORIES LIMITED"
+              aria-label="ALBION LABORATORIES LIMITED ( Rx Division ), RANGPUR DEPOT"
               className="albion-marquee-wrap flex-1 min-w-0 mx-1 sm:mx-2"
             >
-              <span className="albion-marquee-track text-[13px] sm:text-base md:text-lg font-black tracking-[0.08em] uppercase leading-none">
-                {'ALBION LABORATORIES LIMITED'.split('').map((ch, idx) => (
+              <span className="albion-marquee-track text-[13px] sm:text-base md:text-lg font-black tracking-[0.08em] leading-none">
+                {'ALBION LABORATORIES LIMITED ( Rx Division ), RANGPUR DEPOT'.split('').map((ch, idx) => (
                   <span key={idx} className="albion-char">
                     {ch === ' ' ? '\u00A0' : ch}
                   </span>

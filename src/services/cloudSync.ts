@@ -69,7 +69,7 @@ export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 export const WORKSPACE_SCOPES = [GOOGLE_DRIVE_SCOPE, GMAIL_SEND_SCOPE] as const;
 
 export const DEFAULT_WEB_AUTH_BRIDGE_ORIGIN =
-  'https://ais-pre-btgdmdznddcfkdqv5ri5nb-694116387771.asia-northeast1.run.app';
+  'https://ais-pre-wkpyy5vvt7sy2rgv6ae6lz-223515846545.asia-east1.run.app';
 export const WEB_AUTH_MSG_TYPE = 'rangpur_depot_web_auth';
 const ALLOWED_WEB_AUTH_RETURN_HOSTS = new Set<string>([
   'albionrxdivision-svg.github.io',

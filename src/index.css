@@ -286,7 +286,7 @@
   padding-left: 100%;
   padding-bottom: 2px;
   will-change: transform;
-  animation: albionSlide 16s linear infinite;
+  animation: albionSlide 22s linear infinite;
 }
 
 .albion-marquee-wrap:hover .albion-marquee-track {
@@ -297,13 +297,13 @@
   display: inline-block;
   font-weight: 900;
   letter-spacing: 0.06em;
-  -webkit-text-stroke: 0.3px rgba(30, 58, 138, 0.25);
-  color: #1d4ed8;
+  -webkit-text-stroke: 0.3px rgba(20, 83, 45, 0.25);
+  color: #15803d;
   text-shadow:
-    0 1px 0 #1e40af,
-    0 2px 0 #1e3a8a,
+    0 1px 0 #166534,
+    0 2px 0 #14532d,
     0 3px 1px rgba(15, 23, 42, 0.2),
-    0 4px 6px rgba(29, 78, 216, 0.25);
+    0 4px 6px rgba(21, 128, 61, 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {

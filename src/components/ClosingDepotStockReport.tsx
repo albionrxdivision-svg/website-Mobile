@@ -1403,15 +1403,10 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
   );
 
   const startCellEdit = (sl: number, field: EditableStockField, currentVal: number) => {
-    requireAdminEdit(
-      'Unlock Closing Stock Monthly',
-      `Enter Admin password to edit Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
-      () => {
-        skipBlurCommitRef.current = false;
-        setEditingCell({ sl, field });
-        setEditingValue(currentVal === 0 ? '' : String(currentVal));
-      }
-    );
+    if (!isEditUnlocked) return;
+    skipBlurCommitRef.current = false;
+    setEditingCell({ sl, field });
+    setEditingValue(currentVal === 0 ? '' : String(currentVal));
   };
 
   const cancelCellEdit = () => {
@@ -1549,7 +1544,9 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
         className={`${extraClass} ${
           isEditing
             ? 'p-0.5 bg-sky-100 ring-1 ring-inset ring-sky-600'
-            : 'cursor-text hover:bg-sky-50/80 transition-colors print:bg-transparent'
+            : isEditUnlocked
+              ? 'cursor-text hover:bg-sky-50/80 transition-colors print:bg-transparent'
+              : 'cursor-default print:bg-transparent'
         }`}
       >
         {isEditing ? (
@@ -1880,14 +1877,15 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
             />
             <button
               type="button"
-              onClick={() =>
-                requireAdminEdit(
-                  'Unlock Closing Stock Monthly',
-                  `Enter Admin password to import BizMotion stock into Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
-                  () => setBizMotionTarget('softwareStock')
-                )
+              onClick={() => {
+                if (!isEditUnlocked) return;
+                setBizMotionTarget('softwareStock');
+              }}
+              title={
+                isEditUnlocked
+                  ? 'Import Rangpur Depot Available from BizMotion into Software Stock or Opening Stock'
+                  : 'Click Edit Lock to unlock editing first'
               }
-              title="Import Rangpur Depot Available from BizMotion into Software Stock or Opening Stock"
               aria-label="Import BizMotion Stock"
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-600 bg-sky-50 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
             >
@@ -1897,14 +1895,17 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
             <button
               type="button"
               disabled={isUploading}
-              onClick={() =>
-                requireAdminEdit(
-                  'Unlock Closing Stock Monthly',
-                  `Enter Admin password to upload Excel / CSV into Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
-                  () => fileInputRef.current?.click()
-                )
+              onClick={() => {
+                if (!isEditUnlocked) return;
+                fileInputRef.current?.click();
+              }}
+              title={
+                isUploading
+                  ? 'Uploading...'
+                  : isEditUnlocked
+                    ? 'Upload Excel / CSV'
+                    : 'Click Edit Lock to unlock editing first'
               }
-              title={isUploading ? 'Uploading...' : 'Upload Excel / CSV'}
               aria-label="Upload Excel or CSV"
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-600 bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-60 transition-colors cursor-pointer"
             >
@@ -2028,14 +2029,11 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    requireAdminEdit(
-                      'Unlock Closing Stock Monthly',
-                      `Enter Admin password to edit the report date for ${formatMonthLabel(monthKey)} (${depot} Depot).`,
-                      () => setIsEditingDate(true)
-                    )
-                  }
-                  title="Edit report date"
+                  onClick={() => {
+                    if (!isEditUnlocked) return;
+                    setIsEditingDate(true);
+                  }}
+                  title={isEditUnlocked ? 'Edit report date' : 'Click Edit Lock to unlock editing first'}
                   aria-label="Edit report date"
                   className="no-print inline-flex h-[18px] w-[18px] items-center justify-center rounded border border-slate-300 bg-slate-100 text-slate-700 hover:border-sky-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
                 >
@@ -2062,11 +2060,8 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 <StockTableHeadRows
                   activeEditField={activeEditField}
                   onEditColumn={(field) => {
-                    requireAdminEdit(
-                      'Unlock Closing Stock Monthly',
-                      `Enter Admin password to edit ${STOCK_FIELD_LABELS[field]} in Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
-                      () => setActiveEditField(field)
-                    );
+                    if (!isEditUnlocked) return;
+                    setActiveEditField(field);
                   }}
                 />
               </thead>
@@ -2289,14 +2284,15 @@ export const ClosingDepotStockReport: React.FC<ClosingDepotStockReportProps> = (
                 <button
                   key={role}
                   type="button"
-                  onClick={() =>
-                    requireAdminEdit(
-                      'Unlock Closing Stock Monthly',
-                      `Enter Admin password to edit ${SIGNATURE_ROLE_LABELS[role]} signature in Closing Stock Monthly (${formatMonthLabel(monthKey)} · ${depot} Depot).`,
-                      () => setActiveSigRole(role)
-                    )
+                  onClick={() => {
+                    if (!isEditUnlocked) return;
+                    setActiveSigRole(role);
+                  }}
+                  title={
+                    isEditUnlocked
+                      ? `Click to ${sig ? 'change' : 'add'} signature & date for ${SIGNATURE_ROLE_LABELS[role]}`
+                      : 'Click Edit Lock to unlock editing first'
                   }
-                  title={`Click to ${sig ? 'change' : 'add'} signature & date for ${SIGNATURE_ROLE_LABELS[role]}`}
                   className="group flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600"
                 >
                   <div

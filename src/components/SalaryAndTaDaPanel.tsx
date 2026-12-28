@@ -1203,9 +1203,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
   }, [form.col1, form.col2, form.col3, mode]);
 
   return (
-    <div className="w-full flex-1 flex flex-col space-y-3 p-3 sm:p-4">
-      {/* Frozen Header & Toolbar */}
-      <div className="no-print sticky top-[48px] z-30 -mx-3 sm:-mx-4 border-b border-slate-200 bg-white px-3 sm:px-4 py-2.5 shadow-xs space-y-2.5">
+    <div className="w-full flex flex-col h-[calc(100dvh-112px)] md:h-[calc(100dvh-48px)] print:h-auto print:overflow-visible overflow-hidden">
+      {/* Frozen Header, Toolbar & Depot Switcher */}
+      <div className="no-print shrink-0 z-30 border-b border-slate-200 bg-white px-3 sm:px-4 py-2.5 shadow-xs space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
             <h2 className="text-base sm:text-lg font-bold text-black whitespace-nowrap">
@@ -1481,6 +1481,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
         )}
       </div>
 
+      {/* Scrollable Body */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-auto print:overflow-visible p-3 sm:p-4 space-y-3">
+
       {/* Compact Auto-Fill Import Status */}
       {(isImportingSheet || importStatus) && (
         <div
@@ -1513,44 +1516,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
         </div>
       )}
 
-      {/* Summary Strip */}
-      {mode === 'salary' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-              Employees
-            </p>
-            <p className="mt-0.5 font-mono-num text-base font-bold text-black">
-              {salaryTotals.count}
-            </p>
-          </div>
-          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-700">
-              Total Gross
-            </p>
-            <p className="mt-0.5 font-mono-num text-base font-bold text-blue-800">
-              {formatTaka(salaryTotals.basic + salaryTotals.allowance)}
-            </p>
-          </div>
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">
-              Deduction
-            </p>
-            <p className="mt-0.5 font-mono-num text-base font-bold text-rose-700">
-              {formatTaka(salaryTotals.deduction)}
-            </p>
-          </div>
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-              Net Salary
-            </p>
-            <p className="mt-0.5 font-mono-num text-base font-bold text-emerald-800">
-              {formatTaka(salaryTotals.net)}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* Summary Strip (TA/DA only — hidden for Monthly Salary) */}
+      {mode !== 'salary' && (
+        <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
               Entries
@@ -1599,9 +1567,9 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
 
       {/* Data Table */}
       {mode === 'salary' ? (
-        <div className="flex-1 flex flex-col space-y-4">
+        <div className={`flex flex-col space-y-4 ${salaryDepotGroups.length === 1 ? 'flex-1 min-h-0' : ''}`}>
           {salaryDepotGroups.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center min-h-[calc(100dvh-290px)] rounded-lg border border-slate-200 bg-white py-12 px-4 text-center text-sm text-slate-600">
+            <div className="flex-1 flex items-center justify-center min-h-[240px] rounded-lg border border-slate-200 bg-white py-12 px-4 text-center text-sm text-slate-600">
               <div>
                 No salary entries for{' '}
                 {activeDepotLabel ? `${activeDepotLabel} Depot — ` : ''}
@@ -1629,12 +1597,12 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
               return (
               <section
                 key={group.key}
-                className={`flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden ${
-                  salaryDepotGroups.length === 1 ? 'flex-1' : ''
+                className={`flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden print:overflow-visible ${
+                  salaryDepotGroups.length === 1 ? 'flex-1 min-h-0' : ''
                 }`}
               >
                 {/* Depot Section Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-3 py-2 text-white">
+                <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-3 py-2 text-white">
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs sm:text-sm font-bold tracking-wide">
                       {group.label} Depot
@@ -1656,44 +1624,44 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                   </div>
                 </div>
 
-                <div className={`overflow-auto ${salaryDepotGroups.length === 1 ? 'flex-1 min-h-[calc(100dvh-330px)]' : ''}`}>
+                <div className={`overflow-auto print:overflow-visible ${salaryDepotGroups.length === 1 ? 'flex-1 min-h-0' : ''}`}>
                   <table className="w-full border-separate border-spacing-0 text-left text-xs">
-                    <thead>
+                    <thead className="sticky top-0 z-20 bg-sky-50">
                       <tr className="bg-sky-50 text-black font-bold">
-                        <th className="w-[44px] bg-sky-50 border-b border-r border-slate-200 px-2 py-2.5 text-center whitespace-nowrap">
+                        <th className="sticky top-0 z-20 w-[44px] bg-sky-50 border-b border-r border-slate-200 px-2 py-2.5 text-center whitespace-nowrap">
                           SL
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
                           Code
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 whitespace-nowrap">
                           Name
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
                           Designation
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
                           Area
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap">
                           Basic / Fixed
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap">
                           Allowance
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-right whitespace-nowrap">
                           Deduction
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-3 py-2.5 text-right whitespace-nowrap">
                           Net Salary
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-center whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 text-center whitespace-nowrap">
                           Status
                         </th>
-                        <th className="bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
+                        <th className="sticky top-0 z-20 bg-sky-50 border-b border-r border-slate-200 px-2.5 py-2.5 whitespace-nowrap">
                           Remarks
                         </th>
-                        <th className="no-print w-[84px] bg-sky-50 border-b border-slate-200 px-2 py-2.5 text-center whitespace-nowrap">
+                        <th className="no-print sticky top-0 z-20 w-[84px] bg-sky-50 border-b border-slate-200 px-2 py-2.5 text-center whitespace-nowrap">
                           Action
                         </th>
                       </tr>
@@ -1828,33 +1796,33 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot>
-                      <tr className="bg-slate-50/70 font-bold text-slate-900">
+                    <tfoot className="sticky bottom-0 z-20 bg-slate-50">
+                      <tr className="bg-slate-50 font-bold text-slate-900">
                         <td
                           colSpan={5}
-                          className="border-t border-t-slate-200 border-r border-slate-200 px-3 py-2 text-right"
+                          className="sticky bottom-0 z-20 bg-slate-50 border-t border-t-slate-200 border-r border-slate-200 px-3 py-2 text-right"
                         >
                           {group.label} Depot Total ({group.totals.count})
                         </td>
-                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
                           {formatTaka(group.totals.basic)}
                         </td>
-                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num">
                           {formatTaka(group.totals.allowance)}
                         </td>
-                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-rose-800">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-right font-mono-num text-rose-800">
                           {formatTaka(group.totals.deduction)}
                         </td>
-                        <td className="border-t border-t-slate-200 border-r border-slate-200 px-3 py-2 text-right font-mono-num">
+                        <td className="sticky bottom-0 z-20 bg-slate-50 border-t border-t-slate-200 border-r border-slate-200 px-3 py-2 text-right font-mono-num">
                           {formatTaka(group.totals.net)}
                         </td>
                         <td
                           colSpan={2}
-                          className="border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-center text-[11px]"
+                          className="sticky bottom-0 z-20 bg-slate-50 border-t border-t-slate-200 border-r border-slate-200 px-2.5 py-2 text-center text-[11px]"
                         >
                           Paid: {formatTaka(group.totals.paid)}
                         </td>
-                        <td className="no-print border-t border-t-slate-200" />
+                        <td className="no-print sticky bottom-0 z-20 bg-slate-50 border-t border-t-slate-200" />
                       </tr>
                     </tfoot>
                   </table>
@@ -1870,7 +1838,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
                     setDepotPageSizeMap((prev) => ({ ...prev, [group.key]: nextSize }));
                     setDepotPageMap((prev) => ({ ...prev, [group.key]: 1 }));
                   }}
-                  className="mt-auto"
+                  className="shrink-0 mt-auto"
                 />
               </section>
             );})
@@ -1878,7 +1846,7 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
 
           {/* Combined Grand Total across visible depots when multiple depots are shown */}
           {salaryDepotGroups.length > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-black bg-slate-200 px-3.5 py-2.5 text-xs font-bold text-black">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-black bg-slate-200 px-3.5 py-2.5 text-xs font-bold text-black">
               <span>
                 GRAND TOTAL — ALL DEPOTS ({salaryTotals.count} Employees across {salaryDepotGroups.length} Depots)
               </span>
@@ -1893,8 +1861,8 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
           )}
         </div>
       ) : (
-      <div className="flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="flex-1 min-h-[calc(100dvh-265px)] overflow-auto">
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden print:overflow-visible rounded-lg border border-slate-200 bg-white">
+        <div className="flex-1 min-h-0 overflow-auto print:overflow-visible">
           <table className="w-full border-separate border-spacing-0 text-left text-xs">
             <thead>
               <tr className="bg-sky-50 text-black font-bold">
@@ -2123,10 +2091,11 @@ export const SalaryAndTaDaPanel: React.FC<SalaryAndTaDaPanelProps> = ({
           pageSize={tadaPagination.pageSize}
           onPageChange={tadaPagination.setPage}
           onPageSizeChange={tadaPagination.setPageSize}
-          className="mt-auto"
+          className="shrink-0 mt-auto"
         />
       </div>
       )}
+      </div>
 
       {/* Add / Edit Modal */}
       {isFormOpen && (

@@ -555,7 +555,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         ) : (
           <>
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 content-start items-stretch gap-2 sm:gap-2.5 p-2 sm:p-3 bg-slate-50/70">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 content-start items-stretch gap-2 sm:gap-2.5 p-2 sm:p-3 bg-slate-50/70">
             {depotCardsPagination.paginatedItems.map((row, idx) => {
               const theme = getDepotVisualTheme(row.key, idx);
               const isSelected = activeDepotRow?.key === row.key;
@@ -627,25 +627,16 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               );
             })}
           </div>
-          <TablePaginationBar
-            totalItems={depotCardsPagination.totalItems}
-            page={depotCardsPagination.page}
-            pageSize={depotCardsPagination.pageSize}
-            onPageChange={depotCardsPagination.setPage}
-            onPageSizeChange={depotCardsPagination.setPageSize}
-            className="mt-auto"
-          />
           </>
         )}
-      </section>
 
-      {/* Today's Summary */}
-      <section aria-label="Today's summary" className="w-full border-t border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
-          <h2 className="text-sm sm:text-base font-semibold text-black">
-            Today&apos;s Summary
-          </h2>
-        </div>
+        {/* Today's Summary */}
+        <div aria-label="Today's summary" className="w-full border-t border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5">
+            <h2 className="text-sm sm:text-base font-semibold text-black">
+              Today&apos;s Summary
+            </h2>
+          </div>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-2.5 px-2 sm:px-3 pb-3 bg-white">
           <article className="rounded-xl border-2 border-sky-400 bg-sky-50 p-3 sm:p-4 min-w-0 shadow-2xs">
@@ -729,6 +720,18 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               className="mt-2 -mx-3 -mb-3 sm:-mx-4 rounded-b-xl"
             />
           </div>
+        )}
+        </div>
+
+        {depotWiseRows.length > 0 && (
+          <TablePaginationBar
+            totalItems={depotCardsPagination.totalItems}
+            page={depotCardsPagination.page}
+            pageSize={depotCardsPagination.pageSize}
+            onPageChange={depotCardsPagination.setPage}
+            onPageSizeChange={depotCardsPagination.setPageSize}
+            className="mt-auto"
+          />
         )}
       </section>
     </div>

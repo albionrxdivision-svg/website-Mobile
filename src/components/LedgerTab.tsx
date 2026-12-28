@@ -457,11 +457,11 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
   };
 
   return (
-    <div className="w-full flex-1 flex flex-col">
-      <div className="w-full flex-1 flex flex-col border-b border-slate-200 bg-white overflow-hidden divide-y divide-slate-200">
+    <div className="w-full flex flex-col h-[calc(100dvh-112px)] md:h-[calc(100dvh-48px)] print:h-auto print:overflow-visible overflow-hidden">
+      <div className="w-full flex-1 min-h-0 flex flex-col border-b border-slate-200 bg-white overflow-hidden print:overflow-visible divide-y divide-slate-200">
         {/* Transaction Card */}
-        <section className="flex-1 flex flex-col p-4 sm:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <section className="flex-1 min-h-0 flex flex-col overflow-hidden print:overflow-visible p-4 sm:p-5">
+          <div className="shrink-0 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-black">Transaction Card</h2>
 
@@ -543,13 +543,13 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
             </div>
           ) : txViewMode === 'code_wise' ? (
             <>
-              <div className="mt-4 hidden md:block flex-1 min-h-[calc(100dvh-225px)] overflow-auto rounded-t-lg border border-slate-200">
+              <div className="mt-4 hidden md:block flex-1 min-h-0 overflow-auto print:overflow-visible rounded-t-lg border border-slate-200">
                 <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
-                  <thead className="sticky top-0 z-20">
+                  <thead className="sticky top-0 z-20 bg-slate-50">
                     <tr className="bg-slate-50 text-xs font-semibold text-black">
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Date</th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Code</th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Date</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Code</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">
                         <div className="inline-flex items-center gap-1.5">
                           <span>Name</span>
                           <button
@@ -569,9 +569,9 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                           </button>
                         </div>
                       </th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
-                      <th className="bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-right">Total Amount</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-right">Total Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -602,23 +602,23 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="sticky bottom-0 z-20">
+                  <tfoot className="sticky bottom-0 z-20 bg-slate-50">
                     <tr className="bg-slate-50 font-semibold text-black shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs">Total</td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs">Total</td>
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                         {cardTotals.uniqueCodeCount} Codes
                       </td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         {cardTotals.rowCount} Entries
                       </td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         -
                       </td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         All Codes Total
                       </td>
                       <td
-                        className={`bg-slate-50 border-t-2 border-slate-300 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
+                        className={`sticky bottom-0 z-20 bg-slate-50 border-t-2 border-slate-300 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
                           cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                         }`}
                       >
@@ -634,11 +634,11 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 pageSize={codeWisePagination.pageSize}
                 onPageChange={codeWisePagination.setPage}
                 onPageSizeChange={codeWisePagination.setPageSize}
-                className="hidden md:flex rounded-b-lg"
+                className="hidden md:flex shrink-0 rounded-b-lg"
               />
 
-              <div className="md:hidden mt-4 flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
-                <div className="flex-1 min-h-[calc(100dvh-300px)] overflow-y-auto divide-y divide-slate-200">
+              <div className="md:hidden mt-4 flex-1 min-h-0 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
+                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-200">
                   {codeWisePagination.paginatedItems.map((row) => (
                     <div key={row.key} className="flex items-start justify-between gap-3 p-3">
                       <div className="min-w-0 flex-1 space-y-0.5">
@@ -663,7 +663,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between gap-3 border-t-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold">
+                <div className="shrink-0 flex items-center justify-between gap-3 border-t-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold">
                   <span className="text-black">
                     Total ({cardTotals.uniqueCodeCount} Codes · {cardTotals.rowCount} Entries)
                   </span>
@@ -681,19 +681,19 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                   pageSize={codeWisePagination.pageSize}
                   onPageChange={codeWisePagination.setPage}
                   onPageSizeChange={codeWisePagination.setPageSize}
-                  className="rounded-b-lg"
+                  className="shrink-0 rounded-b-lg"
                 />
               </div>
             </>
           ) : (
             <>
-              <div className="mt-4 hidden md:block flex-1 min-h-[calc(100dvh-225px)] overflow-auto rounded-t-lg border border-slate-200">
+              <div className="mt-4 hidden md:block flex-1 min-h-0 overflow-auto print:overflow-visible rounded-t-lg border border-slate-200">
                 <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
-                  <thead className="sticky top-0 z-20">
+                  <thead className="sticky top-0 z-20 bg-slate-50">
                     <tr className="bg-slate-50 text-xs font-semibold text-black">
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Date</th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Code</th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Date</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Code</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">
                         <div className="inline-flex items-center gap-1.5">
                           <span>Name</span>
                           <button
@@ -713,10 +713,10 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                           </button>
                         </div>
                       </th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
-                      <th className="bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right">Amount</th>
-                      <th className="bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-right">Action</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Bank</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5">Slip</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-r border-slate-200 px-3 py-2.5 text-right">Amount</th>
+                      <th className="sticky top-0 z-20 bg-slate-50 border-b border-slate-200 px-3 py-2.5 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -772,29 +772,29 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                       );
                     })}
                   </tbody>
-                  <tfoot className="sticky bottom-0 z-20">
+                  <tfoot className="sticky bottom-0 z-20 bg-slate-50">
                     <tr className="bg-slate-50 font-semibold text-black shadow-[0_-2px_6px_rgba(15,23,42,0.06)]">
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs">Total</td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs">Total</td>
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 font-mono-num text-xs text-black whitespace-nowrap">
                         {cardTotals.uniqueCodeCount} Codes
                       </td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         {cardTotals.rowCount} Entries
                       </td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         -
                       </td>
-                      <td className="bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-xs text-black">
                         Total Amount
                       </td>
                       <td
-                        className={`bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
+                        className={`sticky bottom-0 z-20 bg-slate-50 border-t-2 border-r border-slate-300 px-3 py-2.5 text-right font-mono-num text-sm font-bold whitespace-nowrap ${
                           cardTotals.netAmount >= 0 ? 'text-black' : 'text-black'
                         }`}
                       >
                         {formatTaka(cardTotals.netAmount)}
                       </td>
-                      <td className="bg-slate-50 border-t-2 border-slate-300 px-3 py-2.5" />
+                      <td className="sticky bottom-0 z-20 bg-slate-50 border-t-2 border-slate-300 px-3 py-2.5" />
                     </tr>
                   </tfoot>
                 </table>
@@ -805,11 +805,11 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                 pageSize={entryPagination.pageSize}
                 onPageChange={entryPagination.setPage}
                 onPageSizeChange={entryPagination.setPageSize}
-                className="hidden md:flex rounded-b-lg"
+                className="hidden md:flex shrink-0 rounded-b-lg"
               />
 
-              <div className="md:hidden mt-4 flex-1 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
-                <div className="flex-1 min-h-[calc(100dvh-300px)] overflow-y-auto divide-y divide-slate-200">
+              <div className="md:hidden mt-4 flex-1 min-h-0 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80">
+                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-200">
                   {entryPagination.paginatedItems.map((row) => {
                     const isIncome = row.type === 'income';
                     return (
@@ -858,7 +858,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                     );
                   })}
                 </div>
-                <div className="flex items-center justify-between gap-3 border-t-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold">
+                <div className="shrink-0 flex items-center justify-between gap-3 border-t-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold">
                   <span className="text-black">
                     Total ({cardTotals.uniqueCodeCount} Codes · {cardTotals.rowCount} Entries)
                   </span>
@@ -876,7 +876,7 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({
                   pageSize={entryPagination.pageSize}
                   onPageChange={entryPagination.setPage}
                   onPageSizeChange={entryPagination.setPageSize}
-                  className="rounded-b-lg"
+                  className="shrink-0 rounded-b-lg"
                 />
               </div>
             </>

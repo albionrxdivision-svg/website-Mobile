@@ -97,7 +97,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
     category: ReportCategory;
     role: AreaManagerRoleFilter;
   } | null>(null);
-  const [mpoViewMode, setMpoViewMode] = useState<'all_team' | 'mpo_only'>('all_team');
   const [salesDepotFilter, setSalesDepotFilter] = useState<string>('AUTO');
   const [expandedGroupKeys, setExpandedGroupKeys] = useState<Record<string, boolean>>({});
   const [activeDateRange, setActiveDateRange] = useState<ActiveDateRange | null>(null);
@@ -383,8 +382,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
   );
 
   const mpoReport = useMemo(
-    () => buildMpoWiseReport(allScopedItems, mpoViewMode === 'mpo_only'),
-    [allScopedItems, mpoViewMode]
+    () => buildMpoWiseReport(allScopedItems, false),
+    [allScopedItems]
   );
   const mpoTotals = useMemo(() => calculateMemberTotals(allScopedItems, true), [allScopedItems]);
   const mpoWiseTotals = useMemo(
@@ -1050,28 +1049,6 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({
           {/* 2. MPO Wise Report */}
           {selectedCategory === 'mpo_wise' && (
             <div className="flex-1 flex flex-col p-4 sm:p-5">
-              <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 rounded-lg bg-slate-50 p-1 border border-slate-200">
-                  {(
-                    [
-                      { id: 'all_team', label: 'Area & Depot Hierarchy' },
-                      { id: 'mpo_only', label: 'MPO Only' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setMpoViewMode(opt.id)}
-                      className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                        mpoViewMode === opt.id ? 'bg-sky-50 text-black' : 'text-black'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {renderRoleColorLegend()}
-              </div>
               {mpoReport.items.length === 0 ? (
                 <p className="py-8 text-center text-sm text-black">No MPO records found.</p>
               ) : (() => {
